@@ -1,0 +1,238 @@
+diff --git a/finanzas/crypto_book.py b/finanzas/crypto_book.py
+index c7470a7..8a7d071 100644
+--- a/finanzas/crypto_book.py
++++ b/finanzas/crypto_book.py
+@@ -15,6 +15,8 @@ _COMMON={'account','kind','occurred_at','status','verified'}
+ _FIELDS={
+     'spot_buy':{'order_id','trade_id','base_asset','quote_asset','quantity','quote_amount','fee_amount','fee_asset'},
+     'spot_sell':{'order_id','trade_id','base_asset','quote_asset','quantity','quote_amount','fee_amount','fee_asset'},
++    'deposit':{'transaction_id','txid','network','asset','amount','fee_amount','fee_asset'},
++    'withdrawal':{'transaction_id','txid','network','asset','amount','fee_amount','fee_asset'},
+     'yield':{'transaction_id','asset','amount','fee_amount','fee_asset'},
+     'derivative':{'order_id','trade_id','pair','contracts','contracts_unit','settlement_asset','realized_pnl','unrealized_pnl','funding','fee_amount','fee_asset'},
+     'bot_summary':{'bot_id','profit_amount','asset'},
+@@ -48,6 +50,7 @@ def _number(value):
+ def _canonical(platform,r):
+     if not isinstance(r,dict) or r.get('kind') not in _FIELDS:raise ValueError('Selecciona un tipo cripto admitido.')
+     kind=r['kind']
++    if platform=='wallet' and kind not in ('deposit','withdrawal'):raise ValueError('Wallet admite depósitos/retiros, no ejecuciones de exchange supuestas.')
+     if set(r)!=_COMMON|_FIELDS[kind]:raise ValueError('Campos cripto incompletos o desconocidos.')
+     if r['verified'] is not True:raise ValueError('Verifica los datos con la captura antes de preparar.')
+     account=' '.join(_text(r['account'],'Cuenta o subcuenta').casefold().split())
+@@ -57,7 +60,7 @@ def _canonical(platform,r):
+     except ValueError as exc:raise ValueError('Fecha/hora ISO inválida.') from exc
+     if when.tzinfo is None or when.utcoffset() is None:raise ValueError('La fecha requiere un desplazamiento horario explícito; no se supone la zona del usuario.')
+     occurred=when.astimezone(timezone.utc).isoformat()
+-    expected='snapshot' if kind=='bot_summary' else 'paid' if kind=='yield' else 'executed'
++    expected='snapshot' if kind=='bot_summary' else 'paid' if kind=='yield' else 'completed' if kind in ('deposit','withdrawal') else 'executed'
+     if r['status']!=expected:raise ValueError('Estado incompatible: se exige ejecución, pago o fotografía de resumen explícitos.')
+     data=dict(platform=platform,account=account,kind=kind,occurred_at=occurred,status=expected)
+     effects=[]
+@@ -71,6 +74,12 @@ def _canonical(platform,r):
+         effect(data['base_asset'],q if buy else q.copy_negate(),'base')
+         effect(data['quote_asset'],quote.copy_negate() if buy else quote,'quote')
+         identity=('spot',data['order_id'],data['trade_id'])
++    elif kind in ('deposit','withdrawal'):
++        data.update(transaction_id=_text(r['transaction_id'],'ID de operación'),txid=_text(r['txid'],'TXID',200) if r['txid'] is not None else None,
++            network=' '.join(_text(r['network'],'Red',50).casefold().split()),asset=_asset(r['asset']),amount=_amount(r['amount'],positive=True))
++        if platform=='wallet' and (data['txid'] is None or data['network']=='internal'):raise ValueError('Wallet requiere red y TXID publicados; no se supone un traslado interno.')
++        amount=Decimal(data['amount']);effect(data['asset'],amount if kind=='deposit' else amount.copy_negate(),'transfer_principal')
++        identity=(kind,data['network'],data['transaction_id'])
+     elif kind=='yield':
+         data.update(transaction_id=_text(r['transaction_id'],'ID de pago'),asset=_asset(r['asset']),amount=_amount(r['amount'],positive=True))
+         effect(data['asset'],Decimal(data['amount']),'yield');identity=('yield',data['transaction_id'])
+@@ -103,12 +112,13 @@ class CryptoBook:
+         self.db.execute('PRAGMA foreign_keys=ON')
+         self.db.executescript('''
+             CREATE TABLE IF NOT EXISTS crypto_operations(id TEXT PRIMARY KEY,canonical_json TEXT NOT NULL,effects_json TEXT NOT NULL);
++            CREATE TABLE IF NOT EXISTS crypto_transfers(id TEXT PRIMARY KEY,outgoing_id TEXT NOT NULL UNIQUE REFERENCES crypto_operations(id),incoming_id TEXT NOT NULL UNIQUE REFERENCES crypto_operations(id),plan_json TEXT NOT NULL);
+             CREATE TABLE IF NOT EXISTS crypto_evidence(document_id TEXT PRIMARY KEY,operation_id TEXT NOT NULL REFERENCES crypto_operations(id),source_revision INTEGER NOT NULL,review_json TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+         ''')
+     def close(self):self.db.close()
+     def __enter__(self):return self
+     def __exit__(self,*args):self.close()
+-    def _state(self):return _hash(dict(operations=self.db.execute('SELECT * FROM crypto_operations ORDER BY id').fetchall(),evidence=self.db.execute('SELECT * FROM crypto_evidence ORDER BY document_id').fetchall()))
++    def _state(self):return _hash(dict(transfers=self.db.execute('SELECT * FROM crypto_transfers ORDER BY id').fetchall(),operations=self.db.execute('SELECT * FROM crypto_operations ORDER BY id').fetchall(),evidence=self.db.execute('SELECT * FROM crypto_evidence ORDER BY document_id').fetchall()))
+     def _existing(self,identifier):
+         row=self.db.execute('SELECT operation_id,source_revision FROM crypto_evidence WHERE document_id=?',(identifier,)).fetchone()
+         return dict(status='confirmed',can_confirm=False,document_id=identifier,operation_id=row[0],revision=row[1],duplicate=True,issues=[]) if row else None
+@@ -118,8 +128,8 @@ class CryptoBook:
+                 'Spot y pagos documentados generan variaciones por activo, no saldo actual, ganancia realizada, conversión MXN ni ISR anual.',
+                 'Futuros y resúmenes de bot se conservan como observaciones: sus PnL/funding no se suman al efectivo ni al resultado spot. Comisión ausente permanece desconocida.'])
+         result=doc['result'];platform=result.get('institution');view=result['views'].get('investments',{})
+-        if platform not in ('bingx','pionex') or result.get('format')!='image' or view.get('status')!='extracted' or view.get('mode')!='ocr':
+-            p['issues'].append('Se requiere captura BingX/Pionex con lectura OCR disponible.');return p
++        if platform not in ('bingx','pionex','wallet') or result.get('format')!='image' or view.get('status')!='extracted' or view.get('mode')!='ocr':
++            p['issues'].append('Se requiere captura de exchange o wallet identificada con lectura OCR disponible.');return p
+         p['platform']=platform;p['candidates']=view.get('data',{}).get('fields',[]);p['ocr_issues']=view.get('issues',[])
+         if review is None:p['issues'].append('Completa y acredita los datos de la operación.');return p
+         try:identifier,data,effects=_canonical(platform,review)
+@@ -152,6 +162,15 @@ class CryptoBook:
+                 inbox.db.rollback()
+     def _save_evidence(self,identifier,operation,revision,review):
+         self.db.execute('INSERT INTO crypto_evidence(document_id,operation_id,source_revision,review_json) VALUES(?,?,?,?)',(identifier,operation,revision,json.dumps(review,ensure_ascii=False)))
++    def transfer_overview(self):
++        from .crypto_transfers import overview
++        return overview(self)
++    def transfer_plan(self,outgoing_id,incoming_id,*,ownership_confirmed=False):
++        from .crypto_transfers import plan
++        return plan(self,outgoing_id,incoming_id,ownership_confirmed)
++    def confirm_transfer(self,outgoing_id,incoming_id,*,ownership_confirmed,plan_hash):
++        from .crypto_transfers import confirm
++        return confirm(self,outgoing_id,incoming_id,ownership_confirmed,plan_hash)
+     def summary(self):
+         self.db.execute('BEGIN')
+         try:
+@@ -162,9 +181,13 @@ class CryptoBook:
+                 operations.append(data|dict(id=identifier,effects=effects,sources=sources))
+                 for e in effects:
+                     key=(data['platform'],data['account'],e['asset']);groups.setdefault(key,[]).append(Decimal(e['amount']))
++            transfers=self.transfer_overview()
++            linked={identifier:p['transfer_id'] for p in transfers['links'] for identifier in (p['outgoing']['id'],p['incoming']['id'])}
++            for op in operations:
++                if op['kind'] in ('deposit','withdrawal'):op['own_transfer_id']=linked.get(op['id'])
+             operations.sort(key=lambda o:(o['occurred_at'],o['id']))
+             deltas=[dict(platform=p,account=a,asset=asset,recorded_change=_number(_sum(values))) for (p,a,asset),values in sorted(groups.items())]
+-            return dict(operations=operations,asset_changes=deltas,documents=self.db.execute('SELECT COUNT(*) FROM crypto_evidence').fetchone()[0],
++            return dict(operations=operations,asset_changes=deltas,transfers=transfers['links'],pending_transfer_operations=len(transfers['outgoing'])+len(transfers['incoming']),documents=self.db.execute('SELECT COUNT(*) FROM crypto_evidence').fetchone()[0],
+                 unknown_fee_operations=sum(o['kind']!='bot_summary' and o['fee_amount'] is None for o in operations),
+                 note='Variaciones de operaciones registradas, no saldos. Historial y aperturas no acreditados; comisiones desconocidas hacen parcial el neto. Activos/plataformas/cuentas permanecen separados. Futuros y bots son observaciones sin efecto patrimonial automático.')
+         finally:self.db.rollback()
+diff --git a/finanzas/crypto_images.py b/finanzas/crypto_images.py
+index 4ede861..7037005 100644
+--- a/finanzas/crypto_images.py
++++ b/finanzas/crypto_images.py
+@@ -16,7 +16,11 @@ def _fold(value):
+ ALIASES = {
+     "order_id": ("order id", "id de orden", "id de la orden"),
+     "trade_id": ("trade id", "execution id", "fill id", "id de ejecucion"),
+-    "transaction_id": ("transaction id", "txid", "id de transaccion"),
++    "transaction_id": ("transaction id", "id de transaccion", "record id", "id de operacion"),
++    "txid": ("txid", "tx hash", "transaction hash", "hash de transaccion"),
++    "network": ("network", "chain", "red"),
++    "operation_type": ("transaction type", "type", "tipo de operacion"),
++    "amount": ("amount", "transfer amount", "principal", "importe transferido"),
+     "bot_id": ("bot id", "id del bot"),
+     "time": ("time", "date", "fecha", "fecha y hora", "order time", "execution time", "hora"),
+     "pair": ("trading pair", "pair", "symbol", "par", "simbolo"),
+@@ -35,7 +39,7 @@ ALIASES = {
+     "yield": ("interest", "yield", "rendimiento", "interes"),
+     "status": ("status", "estado"),
+ }
+-_NUMERIC = {"quantity", "contracts", "price", "total", "fee", "realized_pnl",
++_NUMERIC = {"amount", "quantity", "contracts", "price", "total", "fee", "realized_pnl",
+             "unrealized_pnl", "pnl_displayed", "bot_profit", "funding", "yield"}
+ 
+ 
+@@ -140,7 +144,7 @@ def _label(line):
+ 
+ class CryptoImageReader:
+     def __init__(self, platform, *, account=None, timezone=None, decimal_mode="auto"):
+-        if platform not in ("bingx", "pionex"):
++        if platform not in ("bingx", "pionex", "wallet"):
+             raise ValueError("Plataforma no admitida")
+         if decimal_mode not in ("auto", "international", "spanish"):
+             raise ValueError("Convención decimal no admitida")
+@@ -165,7 +169,8 @@ class CryptoImageReader:
+         issues = list(evidence.issues)
+         if other in full and self.platform in full:
+             issues.append("Varias plataformas visibles: comprobar el alcance de la captura")
+-        if self.platform not in full:
++        if self.platform=="wallet":issues.append("Wallet seleccionada por el usuario; verificar aplicación, cuenta y red con la imagen")
++        elif self.platform not in full:
+             issues.append("Marca de plataforma no visible: confirmar selección contra la imagen")
+         fields = []
+         for index, line in enumerate(lines):
+@@ -208,7 +213,10 @@ class CryptoImageReader:
+         market = _fold(str(by_name["market"].value)) if "market" in by_name else ""
+         side = _fold(str(by_name["side"].value)) if "side" in by_name else ""
+         kind = "unknown"
+-        if "bot_id" in by_name or "bot_profit" in by_name:
++        transfer_type=_fold(str(by_name["operation_type"].value)) if "operation_type" in by_name else side
++        if transfer_type in ("deposit","deposito","receive","received"):kind="deposit"
++        elif transfer_type in ("withdrawal","withdraw","retiro","send","sent"):kind="withdrawal"
++        elif "bot_id" in by_name or "bot_profit" in by_name:
+             kind = "bot_summary"
+             issues.append("Resumen de bot: no duplicar con operaciones ni asumir beneficio realizado")
+         elif "yield" in by_name:
+diff --git a/finanzas/intake.py b/finanzas/intake.py
+index ed16546..ce0ba45 100644
+--- a/finanzas/intake.py
++++ b/finanzas/intake.py
+@@ -23,9 +23,9 @@ CATEGORIES = ('Bancos', 'SOFIPOs', 'SOFOMes', 'Instituciones de préstamo',
+ GROUPS = dict.fromkeys(('bancoppel', 'openbank', 'plata', 'mifel', 'hey', 'kapital'), 'Bancos')
+ GROUPS.update(nu='SOFIPOs', didi='SOFIPOs', doopla='Instituciones de préstamo',
+               yotepresto='Instituciones de préstamo', alpaca='Acciones',
+-              bingx='Criptomonedas', pionex='Criptomonedas',
++              bingx='Criptomonedas', pionex='Criptomonedas', wallet='Criptomonedas',
+               fintual='Fondos y deuda', cetesdirecto='Fondos y deuda')
+-NAMES = {p.key: p.name for p in PROFILES} | {'bingx': 'BingX', 'pionex': 'Pionex'}
++NAMES = {p.key: p.name for p in PROFILES} | {'bingx': 'BingX', 'pionex': 'Pionex','wallet':'Wallet propia'}
+ 
+ 
+ def canonical_result(result):
+@@ -106,7 +106,10 @@ def analyze(content, *, institution=None, password=None, engine=None):
+     if 'alpaca' in found and all(k in ('fintual','alpaca') for k in found) and institution in (None,'fintual','alpaca'):
+         institution='alpaca' if 'fintual' not in found or re.search(r'Alpaca.*Monthly Statement|Account No:',text,re.I) else 'fintual'
+     if institution:
+-        if institution not in found:
++        if institution=='wallet' and not found and result['format']=='image':
++            result['issues']=['Wallet identificada manualmente; verifica la procedencia de la captura.']
++            result['source_confirmation']='user_wallet_review'
++        elif institution not in found:
+             result['issues'] = ['La institución elegida no está acreditada por el contenido.']
+             return result
+     elif len(found) == 1:
+@@ -116,7 +119,7 @@ def analyze(content, *, institution=None, password=None, engine=None):
+         return result
+     result['institution'] = institution
+     for lane in ('debit', 'investments'):
+-        if institution in ('bingx', 'pionex') and lane == 'debit':
++        if institution in ('bingx', 'pionex','wallet') and lane == 'debit':
+             result['views'][lane] = dict(status='not_applicable', issues=['No aplica cuenta bancaria de débito.'])
+             continue
+         reader = reader_for(institution, lane)
+@@ -126,7 +129,7 @@ def analyze(content, *, institution=None, password=None, engine=None):
+                     def read(self, _): return evidence
+                 preview = reader.read_image(content, engine=CachedOcr())
+                 mode = 'ocr'
+-            elif institution in ('bingx', 'pionex'):
++            elif institution in ('bingx', 'pionex','wallet'):
+                 raise ValueError('Este lector requiere una captura de la operación.')
+             else:
+                 try:
+diff --git a/finanzas/readers.py b/finanzas/readers.py
+index 5615daf..8a6243f 100644
+--- a/finanzas/readers.py
++++ b/finanzas/readers.py
+@@ -392,17 +392,18 @@ class StatementReader:
+ 
+ 
+ def reader_for(institution, lane):
+-    if institution in ("bingx", "pionex"):
++    if institution in ("bingx", "pionex", "wallet"):
+         if lane != "investments":
+             raise ReaderError("Esta plataforma usa capturas de operaciones; débito bancario no aplica")
+-        from .crypto_images import BingXImageReader, PionexImageReader
++        from .crypto_images import BingXImageReader, PionexImageReader,CryptoImageReader
++        if institution=="wallet":return CryptoImageReader("wallet")
+         return (BingXImageReader if institution == "bingx" else PionexImageReader)()
+     return StatementReader(institution, lane)
+ 
+ 
+ def available_readers():
+     return tuple((p.key, lane) for p in PROFILES for lane in ("debit", "investments")) + (
+-        ("bingx", "investments"), ("pionex", "investments"))
++        ("bingx", "investments"), ("pionex", "investments"),("wallet","investments"))
+ 
+ 
+ def main(argv=None):
+@@ -414,7 +415,7 @@ def main(argv=None):
+ 
+     parser = argparse.ArgumentParser(description="Lectores locales por institución y vista")
+     parser.add_argument("pdf", nargs="?", metavar="ARCHIVO")
+-    parser.add_argument("--institution", choices=tuple(_BY_KEY) + ("bingx", "pionex"))
++    parser.add_argument("--institution", choices=tuple(_BY_KEY) + ("bingx", "pionex","wallet"))
+     parser.add_argument("--lane", choices=("debit", "investments"))
+     parser.add_argument("--list", action="store_true", dest="list_readers")
+     parser.add_argument("--details", action="store_true")

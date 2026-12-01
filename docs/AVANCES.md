@@ -772,3 +772,10 @@
 - Chrome completó lectura de la captura original, revisión y confirmación spot, consulta por activo y ancho móvil, además de Nu y traspasos. Se inspeccionaron capturas ficticias de revisión, escritorio y móvil.
 - Se corrigió la sincronización de la prueba de navegador: espera a que termine la confirmación visual antes de abrir Registro cripto. El fallo anterior no requería modificar los datos ni la contabilidad.
 - Manual y código publicados. No se importaron operaciones personales. Las variaciones registradas siguen separadas de saldos completos, fiscalidad/costo por lote y contabilidad de futuros/wallets; no se inventan datos de esas etapas.
+
+
+## 2026-12-01 — Continuidad para Codex local
+
+- Instrucciones duraderas en AGENTS.md y estado/encargo en CODEX-CONTINUIDAD.md. Última base publicada y comprobaciones históricas identificadas por commit/ejecución, sin atribuirles una nueva prueba local.
+- Borrador parcial de depósitos/retiros/wallets conservado como patch documental. No se aplica al código estable: faltan módulo de conciliación, API, interfaz y pruebas. Ninguna función nueva se declara terminada.
+- El titular solicita acceso al PC mediante Codex local. La sesión remota no se ha conectado a su Windows ni ha cambiado su modelo o permisos. La selección de equipo/carpeta se realiza en la app del titular, una acción por vez.
