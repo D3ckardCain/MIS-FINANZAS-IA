@@ -34,6 +34,21 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     assert.equal(await evaluate(`document.querySelector('${checkbox}').checked`),false);
     await evaluate(`(()=>{const c=document.querySelector('${checkbox}');c.checked=true;c.dispatchEvent(new Event('change'));})()`);
     assert.equal(await evaluate('document.querySelector("#confirm").hidden'),true,'Cambiar selección invalida el plan visible');
+    await evaluate("(()=>{const native=window.fetch.bind(window);window.__holdPlan=false;window.__planHeld=null;window.fetch=(...args)=>native(...args).then(async response=>{if(window.__holdPlan && String(args[0]).includes('/plan')){window.__holdPlan=false;await new Promise(resolve=>window.__planHeld=()=>{window.__planHeld=null;resolve();});}return response;});})()");
+    const holdNextPlan=async buttonExpr=>{
+      await evaluate('window.__holdPlan=true;window.__planHeld=null;');
+      await evaluate(buttonExpr);
+      await until('window.__planHeld!==null');
+      await evaluate(`(()=>{const c=document.querySelector('${checkbox}');c.checked=false;c.dispatchEvent(new Event('change'));})()`);
+      await evaluate('window.__planHeld()');
+      await delay(100);
+      assert.equal(await evaluate('document.querySelector("#confirm").hidden'),true,'Respuesta retrasada no debe restaurar la confirmación');
+      assert.equal(await evaluate(`document.querySelector('${checkbox}').checked`),false,'Respuesta retrasada no debe restaurar la selección');
+    };
+    await holdNextPlan("[...document.querySelectorAll('#financial-plan button')].find(b=>b.textContent==='Aplicar revisión de renovaciones Hey').click()");
+    await evaluate(`(()=>{const c=document.querySelector('${checkbox}');c.checked=true;c.dispatchEvent(new Event('change'));})()`);
+    await holdNextPlan('document.querySelector("#prepare").click()');
+    await evaluate(`(()=>{const c=document.querySelector('${checkbox}');c.checked=true;c.dispatchEvent(new Event('change'));})()`);
     await evaluate("[...document.querySelectorAll('#financial-plan button')].find(b=>b.textContent==='Aplicar revisión de renovaciones Hey').click()");
     await until('financialPlan?.renewal_proposals?.[0]?.status==="confirmed_in_plan" && !document.querySelector("#confirm").hidden');
     const state=await evaluate('financialPlan');
