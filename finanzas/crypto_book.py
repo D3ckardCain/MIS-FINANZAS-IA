@@ -155,6 +155,8 @@ def _canonical(platform,r):
         cross_asset_transfer_fee=kind in ('deposit','withdrawal') and positive_fee and data['fee_asset']!=data['asset']
         if positive_fee and kind in ('deposit','withdrawal') and data['fee_payer'] not in ('sender','recipient','platform'):
             raise ValueError('Comisión positiva requiere identificar quién la soporta.')
+        if kind in ('deposit','withdrawal') and (data.get('fee_account') is not None or data.get('fee_reference') is not None) and not cross_asset_transfer_fee:
+            raise ValueError('La cuenta y referencia de cargo solo aplican a una comisión separada en otro activo; tratamiento incluido o desconocido queda pendiente.')
         if cross_asset_transfer_fee:
             expected_payers=('sender',) if kind=='withdrawal' else ('recipient',)
             if data['fee_treatment']!='separate':raise ValueError('Una comisión en otro activo no puede explicar ni descontarse del principal transferido.')
