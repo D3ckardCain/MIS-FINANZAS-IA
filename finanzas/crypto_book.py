@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 import sqlite3
+from decimal import localcontext
 
 from .book import _hash
 from .intake import Inbox
@@ -15,8 +16,8 @@ _COMMON={'account','kind','occurred_at','status','verified'}
 _FIELDS={
     'spot_buy':{'order_id','trade_id','base_asset','quote_asset','quantity','quote_amount','fee_amount','fee_asset'},
     'spot_sell':{'order_id','trade_id','base_asset','quote_asset','quantity','quote_amount','fee_amount','fee_asset'},
-    'deposit':{'transaction_id','event_id','txid','network','asset','principal_amount','amount_basis','fee_treatment','fee_amount','fee_asset'},
-    'withdrawal':{'transaction_id','event_id','txid','network','asset','principal_amount','amount_basis','fee_treatment','fee_amount','fee_asset'},
+    'deposit':{'transaction_id','event_id','txid','network','asset','principal_amount','amount_sent','amount_received','amount_basis','fee_treatment','fee_amount','fee_asset','fee_payer','transfer_reference'},
+    'withdrawal':{'transaction_id','event_id','txid','network','asset','principal_amount','amount_sent','amount_received','amount_basis','fee_treatment','fee_amount','fee_asset','fee_payer','transfer_reference'},
     'yield':{'transaction_id','asset','amount','fee_amount','fee_asset'},
     'derivative':{'order_id','trade_id','pair','contracts','contracts_unit','settlement_asset','realized_pnl','unrealized_pnl','funding','fee_amount','fee_asset'},
     'bot_summary':{'bot_id','profit_amount','asset'},
@@ -58,6 +59,12 @@ def _amount(value,*,signed=False,positive=False):
     return _number(v)
 
 
+def _decimal_difference(left,right):
+    with localcontext() as ctx:
+        ctx.prec=150
+        return left-right
+
+
 def _number(value):
     if not value:return '0'
     text=format(value,'f')
@@ -95,15 +102,23 @@ def _canonical(platform,r):
         data.update(transaction_id=_text(r['transaction_id'],'ID del evento'),event_id=_text(r['event_id'],'ID específico del evento'),
             txid=_text(r['txid'],'TXID',200) if r['txid'] is not None else None,
             network=' '.join(_text(r['network'],'Red',50).casefold().split()),asset=_asset(r['asset']),
-            principal_amount=_amount(r['principal_amount'],positive=True),amount_basis=r['amount_basis'],fee_treatment=r['fee_treatment'])
+            principal_amount=_amount(r['principal_amount'],positive=True),amount_sent=_amount(r['amount_sent'],positive=True) if r['amount_sent'] is not None else None,
+            amount_received=_amount(r['amount_received'],positive=True) if r['amount_received'] is not None else None,amount_basis=r['amount_basis'],fee_treatment=r['fee_treatment'],
+            fee_payer=r['fee_payer'],transfer_reference=_text(r['transfer_reference'],'Referencia interna',120) if r['transfer_reference'] is not None else None)
         if data['amount_basis'] not in ('net','gross'):raise ValueError('Indica si el principal acreditado/enviado es neto o bruto.')
+        if data['amount_sent'] is not None and data['amount_received'] is None or data['amount_received'] is not None and data['amount_sent'] is None:
+            raise ValueError('Importes enviado y recibido deben acreditarse ambos, o permanecer ambos desconocidos.')
+        if data['fee_payer'] not in (None,'sender','recipient','platform','unknown'):
+            raise ValueError('Identifica quién soporta la comisión: remitente, destinatario, plataforma o desconocido.')
+        expected_principal=data['amount_sent'] if kind=='withdrawal' else data['amount_received']
+        if expected_principal is not None and Decimal(data['principal_amount'])!=Decimal(expected_principal):raise ValueError('Principal reportado no coincide con importe enviado/recibido acreditado.')
         if data['fee_treatment'] not in ('separate','included','unknown'):raise ValueError('Indica si la comisión es un cargo separado, está incluida en el principal o es desconocida.')
         if data['txid'] is not None:
             if data['network'] in _EVM_NETWORKS:
                 if not re.fullmatch(r'(?:0x)?[A-Fa-f0-9]{64}',data['txid']):raise ValueError('En redes EVM el TXID debe ser un hash de 32 bytes hexadecimal, con o sin prefijo 0x.')
             elif not re.fullmatch(r'[A-Fa-f0-9]{16,200}',data['txid']):
                 raise ValueError('TXID debe conservarse como hash hexadecimal; el formato 0x solo se admite en redes EVM.')
-        if platform=='wallet' and data['txid'] is None:raise ValueError('Wallet requiere TXID publicado; transferencias internas no se concilian en este flujo.')
+        if platform=='wallet' and data['txid'] is None and not data['transfer_reference']:raise ValueError('Wallet requiere TXID o referencia interna acreditada; selección manual obligatoria.')
         amount=Decimal(data['principal_amount']);effect(data['asset'],amount if kind=='deposit' else amount.copy_negate(),'transfer_principal')
         identity=(kind,data['network'],data['transaction_id'],data['event_id'])
     elif kind=='yield':
@@ -126,11 +141,18 @@ def _canonical(platform,r):
         data['fee_amount']=_amount(r['fee_amount']) if r['fee_amount'] is not None else None
         data['fee_asset']=_asset(r['fee_asset']) if r['fee_asset'] is not None else None
         if (data['fee_amount'] is None)!=(data['fee_asset'] is None):raise ValueError('Comisión y su activo deben acreditarse juntos, o quedar ambos desconocidos.')
-        if kind in ('deposit','withdrawal') and data['fee_treatment']!='separate' and (data['fee_amount'] is None or Decimal(data['fee_amount'])!=0):
-            raise ValueError('Comisión incluida o de tratamiento desconocido: no se calcula el principal neto; deja esta operación pendiente.')
-        if data['fee_amount'] is not None and kind!='derivative' and Decimal(data['fee_amount']):effect(data['fee_asset'],Decimal(data['fee_amount']).copy_negate(),'fee')
-        if kind in ('deposit','withdrawal') and data['fee_amount'] is not None and data['fee_asset']!=data['asset']:
-            raise ValueError('La comisión de red debe estar en el mismo activo para conciliar el principal neto; otra unidad requiere otro modelo.')
+        if kind in ('deposit','withdrawal') and (data['fee_treatment']=='unknown' or (data['fee_treatment']=='included' and (data['fee_amount'] is None or Decimal(data['fee_amount'])!=0))):
+            explained=(data['amount_sent'] is not None and data['amount_received'] is not None and data['fee_asset']==data['asset']
+                and data['fee_payer'] in ('sender','recipient','platform')
+                and _decimal_difference(Decimal(data['amount_sent']),Decimal(data['amount_received']))==Decimal(data['fee_amount']))
+            if not explained or data['fee_treatment']!='included' or data['fee_payer']!='sender':raise ValueError('El tratamiento desconocido o incluido no se infiere; la comisión debe explicar exactamente los importes enviados/recibidos con activo y pagador acreditados; deja pendiente.')
+        if data['fee_amount'] is not None and kind!='derivative' and Decimal(data['fee_amount']) and not (kind in ('deposit','withdrawal') and data['fee_treatment']=='included'):
+            fee_on_account=(kind not in ('deposit','withdrawal') or (kind=='withdrawal' and data['fee_payer']=='sender') or (kind=='deposit' and data['fee_payer']=='recipient'))
+            if fee_on_account:effect(data['fee_asset'],Decimal(data['fee_amount']).copy_negate(),'fee')
+        if kind in ('deposit','withdrawal') and data['fee_amount'] is not None and Decimal(data['fee_amount']) and data['fee_payer']=='unknown':
+            raise ValueError('Comisión acreditada requiere identificar quién la soporta.')
+        if kind in ('deposit','withdrawal') and data['fee_amount'] is not None and Decimal(data['fee_amount']) and data['fee_asset']!=data['asset']:
+            raise ValueError('Comisión en otro activo: la operación queda pendiente hasta implementar su efecto multidivisa.')
     identifier=_hash([platform,account,*identity])
     return identifier,data,effects
 
@@ -212,9 +234,36 @@ class CryptoBook:
         for oid,o in outgoing:
             for iid,i in incoming:
                 if (o['platform'],o['account'])==(i['platform'],i['account']):continue
-                if (o['asset'],o['network'],o['principal_amount'],o['amount_basis'])==(i['asset'],i['network'],i['principal_amount'],i['amount_basis']) and o['txid'] is not None and _txid_key(o['network'],o['txid'])==_txid_key(i['network'],i['txid']):
+                if (o['asset'],o['network'])==(i['asset'],i['network']) and self._explained_group_fee([o],[i]) is not None and (o['amount_basis']==i['amount_basis'] or (o.get('amount_sent') is not None and self._explained_group_fee([o],[i]) not in (None,Decimal(0)))) and o['txid'] is not None and i['txid'] is not None and _txid_key(o['network'],o['txid'])==_txid_key(i['network'],i['txid']):
                     candidates.append(dict(outgoing_id=oid,incoming_id=iid,asset=o['asset'],network=o['network'],principal=o['principal_amount'],amount_basis=o['amount_basis'],txid=o['txid'],outgoing_account=o['platform']+':'+o['account'],incoming_account=i['platform']+':'+i['account']))
         return candidates
+    @staticmethod
+    def _exact_sum(values):
+        values=list(values)
+        with localcontext() as ctx:
+            ctx.prec=max(100,len(values)*70+10)
+            return sum(values,Decimal(0))
+
+    @staticmethod
+    def _leg_amount(data,role):
+        key='amount_sent' if role=='withdrawal' else 'amount_received'
+        return Decimal(data[key]) if data.get(key) is not None else Decimal(data['principal_amount'])
+
+    @staticmethod
+    def _explained_group_fee(out_rows,in_rows):
+        with localcontext() as ctx:
+            ctx.prec=max(100,(len(out_rows)+len(in_rows))*70+10)
+            outgoing=sum((CryptoBook._leg_amount(d,'withdrawal') for d in out_rows),Decimal(0))
+            incoming=sum((CryptoBook._leg_amount(d,'deposit') for d in in_rows),Decimal(0))
+        if outgoing==incoming:return Decimal(0)
+        if not all(d.get('amount_sent') is not None and d.get('amount_received') is not None for d in out_rows+in_rows):return None
+        with localcontext() as ctx:
+            ctx.prec=150
+            delta=outgoing-incoming
+        if delta<=0:return None
+        fees=[Decimal(d['fee_amount']) for d in out_rows if d.get('fee_treatment')=='included' and d.get('fee_payer')=='sender' and d.get('fee_amount') is not None and d.get('fee_asset')==d.get('asset')]
+        return delta if CryptoBook._exact_sum(fees)==delta else None
+
     def transfer_suggestions(self):
         candidates=self._transfer_candidates()
         outgoing_counts={}
@@ -235,7 +284,7 @@ class CryptoBook:
         for identifier,data in operations:
             if identifier in linked:continue
             if data['txid'] is None:
-                reason='Sin TXID; los traslados internos siguen pendientes y no se admiten en este flujo.'
+                reason='Sin TXID: falta una referencia interna compartida o evidencia explícita seleccionada para conciliar.'
             elif identifier in ambiguous:
                 reason='Varios candidatos comparten TXID/principal; falta evidencia para distinguir las patas. No se enlaza automáticamente.'
             else:
@@ -253,16 +302,22 @@ class CryptoBook:
         if len(rows)==2:
             a,b=rows[0][1],rows[1][1]
             if (a['platform'],a['account'])==(b['platform'],b['account']):issues.append('El origen y destino deben ser cuentas distintas.')
-            for k in ('asset','network','principal_amount','amount_basis'):
+            for k in ('asset','network'):
                 if a[k]!=b[k]:issues.append('No coincide '+k+'; no se infiere red, puente, comisión ni conversión.')
-            if a['txid'] is not None and _txid_key(a['network'],a['txid'])!=_txid_key(b['network'],b['txid']):issues.append('No coincide txid; no se infiere red, puente, comisión ni conversión.')
-            if a['txid'] is None:issues.append('TXID ausente: traslado interno fuera del flujo admitido.')
+            if a.get('amount_sent') is None and a['principal_amount']!=b['principal_amount']:issues.append('No coincide principal exacto; la diferencia requiere envío/recepción y fee evidenciados.')
+            if a['amount_basis']!=b['amount_basis'] and (a.get('amount_sent') is None or self._explained_group_fee([a],[b]) in (None,Decimal(0))):issues.append('La diferencia bruto/neto no está explicada exactamente por una comisión evidenciada.')
+            if a['amount_basis']==b['amount_basis'] and a['principal_amount']!=b['principal_amount'] and (a.get('amount_sent') is None or self._explained_group_fee([a],[b]) in (None,Decimal(0))):issues.append('No coincide principal exacto y la diferencia no está explicada por una comisión evidenciada.')
+            if a['txid'] is not None or b['txid'] is not None:
+                if a['txid'] is None or b['txid'] is None or _txid_key(a['network'],a['txid'])!=_txid_key(b['network'],b['txid']):issues.append('No coincide txid; falta una referencia/evidencia interna compartida.')
+            elif not a.get('transfer_reference') or a.get('transfer_reference')!=b.get('transfer_reference'):
+                issues.append('Sin TXID: se requiere la misma referencia interna explícita en ambas patas.')
             matches=self._transfer_candidates()
             selected=next((candidate for candidate in matches if candidate['outgoing_id']==outgoing_id and candidate['incoming_id']==incoming_id),None)
             if selected and (sum(candidate['outgoing_id']==outgoing_id for candidate in matches)!=1 or sum(candidate['incoming_id']==incoming_id for candidate in matches)!=1):
                 issues.append('Coincidencia ambigua: hay varias patas compatibles con el mismo TXID/principal; requiere evidencia adicional.')
         if ownership_confirmed is not True:issues.append('Acredita expresamente que controlas ambas cuentas.')
-        plan=dict(outgoing_id=outgoing_id,incoming_id=incoming_id,ownership_confirmed=ownership_confirmed,issues=issues,can_confirm=not issues,state_hash=self._state())
+        reconciled_fee=self._explained_group_fee([a],[b]) if len(rows)==2 else None
+        plan=dict(outgoing_id=outgoing_id,incoming_id=incoming_id,ownership_confirmed=ownership_confirmed,reconciled_fee=_number(reconciled_fee) if reconciled_fee is not None else None,issues=issues,can_confirm=not issues,state_hash=self._state())
         if plan['can_confirm']:plan['plan_hash']=_hash(plan)
         return plan
     def confirm_transfer(self,outgoing_id,incoming_id,*,ownership_confirmed,plan_hash):
@@ -301,24 +356,30 @@ class CryptoBook:
                 data=json.loads(row[0]);effects=json.loads(row[1]);rows.append((ident,expected,data,effects))
                 if data['kind']!=expected:issues.append('Tipo de pata incompatible con la dirección seleccionada.')
                 if self._transfer_linked(ident):issues.append('Una pata seleccionada ya fue conciliada y no se puede reutilizar.')
-                if data.get('txid') is None:issues.append('Cada pata requiere su TXID publicado; traslados internos sin TXID siguen pendientes.')
+                if data.get('txid') is None and not data.get('transfer_reference'):issues.append('Sin TXID: la pata requiere referencia interna explícita acreditada en ambas partes.')
         if rows:
+            if any(row[2].get('txid') is None for row in rows):
+                refs={row[2].get('transfer_reference') for row in rows}
+                if None in refs or len(refs)!=1:issues.append('Sin TXID: todas las patas requieren la misma referencia interna explícita y selección manual.')
             assets={row[2]['asset'] for row in rows};networks={row[2]['network'] for row in rows};bases={row[2]['amount_basis'] for row in rows}
             if len(assets)!=1:issues.append('Las patas deben usar el mismo activo; no se convierte automáticamente.')
             if len(networks)!=1:issues.append('Las patas deben usar la misma red; puentes y cambios de red siguen pendientes.')
-            if len(bases)!=1:issues.append('Las patas deben declarar la misma base neto/bruto para sumar importes comparables.')
+            if len(bases)!=1 and (any(r[2].get('amount_sent') is None for r in rows) or self._explained_group_fee([r[2] for r in rows if r[1]=='withdrawal'],[r[2] for r in rows if r[1]=='deposit']) in (None,Decimal(0))):
+                issues.append('Las patas deben declarar la misma base neto/bruto; diferencias requieren fee acreditada.')
             out_accounts={(row[2]['platform'],row[2]['account']) for row in rows if row[1]=='withdrawal'}
             in_accounts={(row[2]['platform'],row[2]['account']) for row in rows if row[1]=='deposit'}
             if out_accounts & in_accounts:issues.append('La cuenta origen y destino deben ser distintas.')
             try:
-                outgoing_total=_sum(Decimal(row[2]['principal_amount']) for row in rows if row[1]=='withdrawal')
-                incoming_total=_sum(Decimal(row[2]['principal_amount']) for row in rows if row[1]=='deposit')
+                outgoing_total=self._exact_sum(self._leg_amount(row[2],'withdrawal') for row in rows if row[1]=='withdrawal')
+                incoming_total=self._exact_sum(self._leg_amount(row[2],'deposit') for row in rows if row[1]=='deposit')
             except (KeyError,TypeError,ValueError):
                 outgoing_total=incoming_total=None;issues.append('No se pudo calcular el total exacto de las patas.')
             if outgoing_total is not None and incoming_total is not None and outgoing_total!=incoming_total:
-                issues.append('La suma de los principales no coincide exactamente; diferencias no explicadas permanecen pendientes.')
+                explained=self._explained_group_fee([r[2] for r in rows if r[1]=='withdrawal'],[r[2] for r in rows if r[1]=='deposit'])
+                if explained is None:issues.append('La diferencia entre enviado y recibido no coincide exactamente con fees evidenciadas; permanece pendiente.')
         else:outgoing_total=incoming_total=None
-        plan=dict(outgoing_ids=out_ids,incoming_ids=in_ids,ownership_confirmed=ownership_confirmed,
+        reconciled_fee=self._explained_group_fee([r[2] for r in rows if r[1]=='withdrawal'],[r[2] for r in rows if r[1]=='deposit']) if rows else None
+        plan=dict(outgoing_ids=out_ids,incoming_ids=in_ids,ownership_confirmed=ownership_confirmed,reconciled_fee=_number(reconciled_fee) if reconciled_fee is not None else None,
             outgoing_total=_number(outgoing_total) if outgoing_total is not None else None,
             incoming_total=_number(incoming_total) if incoming_total is not None else None,
             asset=next(iter({row[2]['asset'] for row in rows}),None),network=next(iter({row[2]['network'] for row in rows}),None),
@@ -371,6 +432,16 @@ class CryptoBook:
                 for e in op['effects']:
                     if op['id'] in linked_ids and e['component']=='transfer_principal':continue
                     key=(op['platform'],op['account'],e['asset']);external.setdefault(key,[]).append(Decimal(e['amount']))
+            for link in links:
+                fee=Decimal(link['plan']['plan'].get('reconciled_fee') or '0')
+                if fee:
+                    sender=link['outgoing']
+                    external.setdefault((sender['platform'],sender['account'],sender['asset']),[]).append(fee.copy_negate())
+            for group in transfer_groups:
+                fee=Decimal(group['plan'].get('reconciled_fee') or '0')
+                if fee:
+                    sender=next((op for op in group['outgoing'] if op.get('fee_payer')=='sender' and op.get('fee_treatment')=='included'),group['outgoing'][0])
+                    external.setdefault((sender['platform'],sender['account'],sender['asset']),[]).append(fee.copy_negate())
             external_deltas=[dict(platform=p,account=a,asset=asset,recorded_change=_number(_sum(values))) for (p,a,asset),values in sorted(external.items())]
             return dict(operations=operations,asset_changes=deltas,external_asset_changes=external_deltas,transfers=links,transfer_groups=transfer_groups,pending_transfer_operations=sum(1 for o in operations if o['kind'] in ('deposit','withdrawal') and o['id'] not in linked_ids),pending_transfer_details=self.pending_transfer_details(),transfer_suggestions=self.transfer_suggestions(),documents=self.db.execute('SELECT COUNT(*) FROM crypto_evidence').fetchone()[0],
                 unknown_fee_operations=sum(o['kind']!='bot_summary' and o['fee_amount'] is None for o in operations),

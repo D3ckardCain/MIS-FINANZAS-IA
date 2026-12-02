@@ -73,3 +73,14 @@ Chrome automatizado prueba apertura de la captura original, edición/revisión s
 [707 pruebas y flujos Chrome de Nu, traspasos y cripto aprobados](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42381269241). Capturas de revisión de la imagen, registro en escritorio y móvil inspeccionadas con datos ficticios. El flujo de navegador confirma una ejecución spot y comprueba sus variaciones nativas sin crear movimientos bancarios.
 
 Entorno Tesseract 5.5.5/Leptonica 1.87.0 y modelos `eng`/`spa`: procedimiento reproducible local en [ENTORNO-TESSERACT-WINDOWS.md](ENTORNO-TESSERACT-WINDOWS.md). Las capturas/operaciones de esta rama son ficticias; la lectura OCR no equivale a conciliar un saldo completo.
+
+
+## Fees que explican importe recibido y traslados internos
+
+Los eventos de depósito/retiro pueden conservar `principal_amount` y, por separado, `amount_sent`, `amount_received`, `fee_amount`, `fee_asset`, `fee_treatment` y `fee_payer`. Importes enviados/recibidos solo se aceptan como pareja completa; ausencia conserva `null` y no se interpreta como cero. La captura/documento original se preserva. No se calcula una comisión desde la diferencia: para una fee incluida solo se admite la reconciliación estrecha de una fee en el mismo activo, pagada por el remitente y exactamente igual a la diferencia Decimal de los importes acreditados. El principal reportado debe corresponder al envío en el retiro y a la recepción en el depósito.
+
+Si se confirma la pareja/tramo, la vista global neutraliza el monto recibido y conserva la diferencia acreditada como salida externa por comisión; la variación real de cada cuenta sigue visible. Fees separadas requieren activo y pagador; solo se cargan a la cuenta que corresponde al lado acreditado. Fees desconocidas, contradicciones, fee en otro activo, pagador que no sea remitente para la diferencia incluida o diferencia no exacta permanecen pendientes. No se infieren puentes, conversiones, proporciones ni comisiones por red.
+
+Para traslados internos sin TXID, cada pata requiere una referencia interna explícita idéntica y selección manual. El selector no propone parejas basadas en esa referencia ni en fecha/importe; el usuario selecciona, declara propiedad, consulta evidencia, revisa origen/destino, principal, fees y hash del plan antes de confirmar. Plan versionado, transacción, idempotencia, rollback y bloqueo de patas reutilizadas se mantienen. Falta una referencia/evidencia común o una cuenta propia no acreditada: queda pendiente.
+
+Validación local del incremento (2 de diciembre de 2026): suite completa **736 aprobadas** con Tesseract local; 41 pruebas de libro cripto y prueba HTTP de fee explicativa/traslado interno sin TXID aprobadas. Chrome real prueba selección y confirmación interna sin TXID con referencia ficticia, además de registros y tramos, escritorio/móvil sin desbordamiento. La aprobación remota aún depende de Actions para el commit del PR.

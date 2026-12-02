@@ -264,3 +264,12 @@
 **Problema:** una respuesta demorada de `group-plan` podía restaurar en la interfaz un plan calculado para patas anteriores a la selección visible. El plan podía confirmar A+B aunque el usuario ya había cambiado a A+C.
 **Control:** cambios en patas o propiedad avanzan un contador de versión. Cada petición guarda versión y snapshot de IDs/propiedad; su respuesta solo se muestra si ambos siguen iguales. El estado preparado guarda ese snapshot y versión, y el handler de confirmación los compara de nuevo antes de enviar IDs y hash. La petición de confirmación usa los IDs del snapshot verificado.
 **Prueba:** Chrome retiene la respuesta HTTP de `group-plan`, cambia selección de retiro+A+B a retiro+A+C, libera la respuesta y comprueba que no aparece botón de confirmar. Luego prepara y confirma A+C; el payload observado y grupo final no contienen B. No es agrupación automática.
+
+
+## D036 — Cantidades cripto enviadas/recibidas y fee explicativa
+
+Conservar por evento principal reportado, cantidad enviada, cantidad recibida, fee/activo, tratamiento y pagador como datos independientes; nulos permanecen desconocidos. No deducir fees a partir de diferencias. Solo admitir fee incluida del remitente en mismo activo cuya cantidad coincida exactamente con la diferencia acreditada; contradicción u otro activo permanece pendiente. Neutralizar la porción transferida y retener la fee en el cambio externo.
+
+## D037 — Traspasos internos sin TXID
+
+El usuario debe seleccionar explícitamente ambas patas, acreditar cuentas propias y revisar evidencia. Se requiere una referencia interna común en ambas; no se sugiere automáticamente por fecha o importe. Persisten hash/versiones, atomicidad, idempotencia y bloqueo de reuso. Sin referencia o evidencia coincidente, pendiente.
