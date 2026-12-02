@@ -18,6 +18,11 @@ if __name__=='__main__':
                     'Time: 2026-01-06 12:00:00','Status: Completed']
                 filename=platform+(' TRANSFER PENDIENTE.png' if event=='in-pending-row' else ' TRANSFER FICTICIO.png')
                 inbox.upload(picture(transfer),filename,engine=FixedEngine(evidence(transfer)))
+            for platform,kind,event in (('BingX','Withdrawal','internal-out'),('Pionex','Deposit','internal-in')):
+                transfer=[platform,'Type: '+kind,'Transaction ID: platform-'+event,'Event ID: '+event,
+                    'Network: Ethereum','Amount: 5 USDT','Internal reference: REF-INTERNAL-FICTITIOUS',
+                    'Time: 2026-01-06 12:00:00','Status: Completed']
+                inbox.upload(picture(transfer),platform+' INTERNAL '+event+'.png',engine=FixedEngine(evidence(transfer)))
             for platform,kind,event,amount,txid in (
                 ('BingX','Withdrawal','tranche-out','10','f'),
                 ('Pionex','Deposit','tranche-in-a','4','1'),
