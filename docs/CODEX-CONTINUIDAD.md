@@ -1,10 +1,10 @@
-# Continuidad local en Codex — 2026-12-01
+# Continuidad local en Codex — 2026-12-02
 
 Repositorio: https://github.com/D3ckardCain/MIS-FINANZAS-IA
 
 ## Punto validado
 
-Base de código/documentación al preparar esta entrega: `49d821ec35ef9d5355f02ac798997adaa4727820` en main. La última validación de código es `302c149cd3d4fcf5371d4591c6dfc29664a08334`: [707 pruebas sin omisiones y Chrome aprobado](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42381269241). La cifra es un resultado histórico verificable, no una nueva ejecución de diciembre.
+Base de código/documentación: `d6e71c379a4359f44be03327862ca577a919b696` en `main`, donde se integró PR #3. Trabajo actual: rama `codex-crypto-transfer-tranches`, descendiente de esa base; cambios locales aún no publicados al iniciar este incremento.
 
 - App local Python/SQLite, bandeja PDF/imagen, OCR local y evidencia original.
 - Integración de efectivo de instituciones, con reglas y límites en `docs/PLAN.md` y manuales específicos. Nu admite agregado o Cajitas individuales acreditadas. Fintual mantiene sus portafolios MXN/USD separados.
@@ -12,22 +12,11 @@ Base de código/documentación al preparar esta entrega: `49d821ec35ef9d5355f02a
 - Registro cripto BingX/Pionex: spot/pagos con variaciones nativas; futuros/bots como observaciones. Deduplicación por fill/pago/instante, comisiones desconocidas preservadas. No certifica saldos, costos fiscales o posiciones completas.
 - Los tres flujos Chrome (Nu, traspasos y cripto) se validaron. Pruebas y capturas exclusivamente ficticias. No se han importado movimientos personales.
 
-## Siguiente tarea concreta
+## Tarea actual y alcance de esta rama
 
-Completar depósitos/retiros cripto y conciliación de traspasos propios entre exchanges, subcuentas y wallets, separando principal y comisión. El trabajo se interrumpió para trasladar la ejecución al PC del titular.
+Implementar traspasos propios por tramos con selección expresa de todas las patas: uno-a-varios o varios-a-uno, propiedad confirmada, activo/red/base compartidos, igualdad Decimal exacta, TXID/fecha/evidencia/fee por pata, confirmación atómica versionada, reintento idempotente y bloqueo de reuso. Implementación y validación local completas: 729 pruebas totales (41 cripto/libro/API), Chrome escritorio/móvil y comprobaciones estáticas aprobadas. La rama está publicada como PR #4; queda esperar Actions para el SHA final y revisión antes de integrar.
 
-Se conserva el diff de cuatro archivos en `borradores/cripto-traspasos-wallets-incompleto.patch`. NO está aplicado al código de main ni validado. Incluye un primer diseño de tipos deposit/withdrawal, red/TXID y wallet manual. Todavía faltan `crypto_transfers.py`, API, interfaz, nuevas pruebas y ajustes de catálogo. Aplicarlo directamente dejaría referencias a un módulo inexistente y rompería consultas. Leer y reutilizar solo lo que corresponda al diseño final.
-
-### Criterios de aceptación
-
-1. Depósito/retiro con captura revisada, operación local identificada, cuenta, activo, red, fecha con desplazamiento y estado completado. TXID conserva su caso; no identifica por sí solo todos los eventos de una transacción.
-2. Principal enviado/recibido y comisión separados, con semántica explícita de bruto/neto. Comisión ausente no es cero; no deducir redes, activos, propietarios o comisiones por diferencia de saldos.
-3. Capturas de wallet identificadas expresamente por el usuario, sin reclasificar una captura reconocida de otra institución ni inventar datos de la wallet. El borrador no es un conector blockchain ni una API de retiros.
-4. Proponer pares compatibles; exigir acreditación de propiedad de ambas cuentas. Una pareja completa, mismo activo/red y principal exacto, con TXID compatible. No mezclar redes/puentes, eventos múltiples o tramos sin un modelo explícito. Traslados internos sin TXID necesitan reglas/evidencia propias.
-5. Registrar ambas patas reales, neutralizar solo el principal en la clasificación global y conservar comisiones y dos fechas. Si falta la contraparte, mantener pendiente. No crear otra operación al enlazar.
-6. Acta y confirmación atómicas, planes ligados al estado/versiones, reintentos, varias fotos, conflictos y reapertura. Una pata no se reutiliza ni se borra la auditoría.
-7. UI profesional con evidencia, estados pendientes/confirmados y comprobación en escritorio/móvil. Mantener los flujos Nu/traspasos/cripto existentes.
-8. Pruebas ficticias de identidad, red, unidades, comisión/desconocido, pares ambiguos, contraparte ausente, conflictos, rollback y repetición. Manual, decisión y avances actualizados. Nada de mover fondos reales.
+El archivo `borradores/cripto-traspasos-wallets-incompleto.patch` se conserva como evidencia histórica sin aplicar literalmente: el diseño funcional se implementó en el módulo existente y con el catálogo actual. La descripción/criterios del borrador quedan supersedidos por `docs/DECISIONES.md` D033/D034 y `docs/REGISTRO-CRIPTO.md`; no reutilizar sus referencias a un módulo ausente.
 
 ## Trabajo en el PC
 
@@ -35,6 +24,12 @@ Esta documentación no concede acceso al PC. El titular debe abrir Codex en la a
 
 La carpeta local debe corresponder a este repositorio y a su estado real; inspeccionar rama y cambios antes de actualizar. No tocar OPENMONTAGE-IA, GeeLark-IA u otros proyectos del PC. No sobrescribir trabajo local ni subir documentos financieros al repositorio público.
 
-Arranque de la app: `python -m finanzas.app` o `iniciar.bat`. En esta rama, `iniciar.bat` usa `.venv` si existe y habilita Tesseract local si está en `.venv\tesseract`; instalación reproducible en `docs/ENTORNO-TESSERACT-WINDOWS.md`. Extras en `requirements-pdf.txt` y `requirements-image.txt`. Suite local completa: 720 aprobadas con Tesseract 5.5.5, Leptonica 1.87.0, `eng`/`spa` y `tzdata` en el venv (sin modificar Python global). Flujos de navegador Nu/traspasos/cripto aprobados en escritorio y móvil. PR #3 abierto; Actions aprobó el SHA `1260d0683e001bd31c1845ee67c8792fe8c3b665`. Hallazgo actual del PR: admitir `0x` solo en redes EVM expresamente reconocidas, preservar la cadena fuente y normalizar prefijo/case solo para comparación de conciliación; el commit de corrección requiere su propia ejecución de Actions. Issue #2 continúa abierto y sin fusionar. Pruebas de navegador: scripts `tests/browser_*_smoke.js`, con Node/WebSocket nativo y Chrome; variable `FINANZAS_TEST_PYTHON` si se usa un venv.
+Arranque de la app: `python -m finanzas.app` o `iniciar.bat`. `.venv` local, Tesseract 5.5.5/Leptonica 1.87.0 y modelos `eng`/`spa` se configuran según `docs/ENTORNO-TESSERACT-WINDOWS.md`; no modificar Python global. Extras PDF/imagen y `tzdata` están documentados. Suite completa: **729 aprobadas**; módulo cripto/API: **41 aprobadas**, incluye HTTP con OCR real. Chrome cripto con selector y confirmación de tramos aprobado en escritorio/móvil; `py_compile`, `node --check`, `git diff --check` aprobados. PR #3 está integrado en `main` como `d6e71c3`; TXID EVM `0x` preserva la fuente y normaliza solo al conciliar. El review encontró carrera por respuesta antigua de `group-plan`: corregida con versiones/snapshot de patas y propiedad; respuesta descartada y confirmación revalidada. Chrome prueba A+B→A+C con respuesta HTTP retenida. Actions aprobó las correcciones en runs 46829819635 y 46831576673. Hallazgo respondido y resuelto en PR #4, aún abierto; issue #2 también sigue abierto.
 
-El objetivo siguiente es implementar y validar el flujo anterior en una rama. No instalar servicios de pago ni claves de API para conseguirlo; no detener servicios ajenos del PC. Guiar al titular una acción por vez cuando sea imprescindible su intervención.
+Limitaciones de tramos: sin TXID, propiedad no confirmada, base/comisión sin resolver, diferencias no explicadas, redes/activos distintos, puentes y conversiones siguen pendientes; no hay consulta blockchain ni prueba independiente de propiedad. Próximo caso después de este incremento: modelar evidencia suficiente para traspasos por puentes/conversiones y diferencias neto/bruto, como trabajo separado. No instalar servicios de pago ni claves de API; no detener servicios ajenos del PC. Issue #2 queda abierto.
+
+## Registro de este incremento — 2026-12-02
+
+- Rama `codex-crypto-transfer-tranches`, creada desde `main` en `d6e71c3`. Implementación local: selector explícito one-to-many/many-to-one, plan/hash, propiedad por declaración, validación de activo/red/base, suma Decimal exacta, patas indivisibles, idempotencia, rollback, bloqueo de reuso y neutralidad de principal manteniendo fees.
+- Validación final local: 729 pruebas completas, de las cuales 41 son cripto libro/API; Chrome cripto escritorio/móvil con tramo one-to-many aprobado; `py_compile`, `node --check` y `git diff --check` aprobados. Los 720 de `main` eran el hito anterior; este incremento añade nueve métodos de prueba.
+- Pendiente publicar commit/PR y obtener Actions para SHA final. GitHub issue #2 debe actualizarse con SHA, PR y límites; no cerrar ni fusionar.

@@ -62,6 +62,13 @@ class CryptoBookTests(unittest.TestCase):
         self.assertTrue(p['can_confirm'],p['issues'])
         return self.book.confirm(doc['id'],revision=doc['revision'],review=r,plan_hash=p['plan_hash'])
 
+    def transfer_leg(self,kind,account,event,amount,*,network='ethereum',asset='USDT',basis='net',txid_char='a',fee='0.01'):
+        doc=self.upload(extra='Pata ficticia '+event)
+        row=transfer_review(kind,account,event,principal_amount=amount,network=network,asset=asset,amount_basis=basis,
+            txid=txid_char*64,fee_amount=fee,fee_asset=asset)
+        self.confirm(doc,row)
+        return next(op['id'] for op in self.book.summary()['operations'] if op.get('event_id')==event)
+
     def test_ocr_is_candidate_only_and_review_required(self):
         p=self.book.preview(self.doc['id']);self.assertFalse(p['can_confirm']);self.assertTrue(p['candidates'])
         self.assertEqual(self.book.summary()['operations'],[])
@@ -341,6 +348,88 @@ class CryptoBookTests(unittest.TestCase):
         self.assertFalse(plan['can_confirm'])
         self.assertTrue(any('txid' in issue for issue in plan['issues']))
 
+    def test_explicit_one_withdrawal_to_multiple_deposits_is_exact_and_preserves_each_leg(self):
+        out=self.transfer_leg('withdrawal','Cuenta origen','tramo-out','10',txid_char='a',fee='0.1')
+        in_a=self.transfer_leg('deposit','Cuenta destino','tramo-in-1','4',txid_char='b',fee='0.03')
+        in_b=self.transfer_leg('deposit','Cuenta destino','tramo-in-2','6',txid_char='c',fee='0.02')
+        before=self.book.summary()
+        self.assertEqual(before['transfer_groups'],[]);self.assertEqual(before['transfers'],[])
+        self.assertEqual(before['transfer_suggestions'],[])
+        blocked=self.book.transfer_group_plan([out],[in_a,in_b])
+        self.assertFalse(blocked['can_confirm']);self.assertTrue(any('controlas' in issue for issue in blocked['issues']))
+        plan=self.book.transfer_group_plan([out],[in_a,in_b],ownership_confirmed=True)
+        self.assertTrue(plan['can_confirm'],plan['issues']);self.assertEqual(plan['outgoing_total'],'10');self.assertEqual(plan['incoming_total'],'10')
+        result=self.book.confirm_transfer_group([out],[in_a,in_b],ownership_confirmed=True,plan_hash=plan['plan_hash'])
+        self.assertFalse(result['duplicate'])
+        reused_pair=self.book.transfer_plan(out,in_a,ownership_confirmed=True)
+        self.assertFalse(reused_pair['can_confirm'])
+        linked=self.book.summary();self.assertEqual(len(linked['transfer_groups']),1);self.assertEqual(linked['pending_transfer_operations'],0)
+        group=linked['transfer_groups'][0]
+        self.assertEqual([x['id'] for x in group['outgoing']],[out]);self.assertEqual({x['id'] for x in group['incoming']},{in_a,in_b})
+        self.assertEqual({x['txid'] for x in group['outgoing']+group['incoming']},{'a'*64,'b'*64,'c'*64})
+        self.assertTrue(all(x['occurred_at'] and x['sources'] for x in group['outgoing']+group['incoming']))
+        fee_effects={(x['account'],effect['amount']) for x in group['outgoing']+group['incoming'] for effect in x['effects'] if effect['component']=='fee'}
+        self.assertEqual(fee_effects,{('cuenta origen','-0.1'),('cuenta destino','-0.03'),('cuenta destino','-0.02')})
+        self.assertEqual(sum((Decimal(x['recorded_change']) for x in linked['external_asset_changes']),Decimal(0)),Decimal('-0.15'))
+        self.assertEqual(sum((Decimal(x['recorded_change']) for x in linked['asset_changes']),Decimal(0)),Decimal('-0.15'))
+        reuse_a=self.transfer_leg('deposit','Cuenta nueva','tramo-reuse-1','4',txid_char='d')
+        reuse_b=self.transfer_leg('deposit','Cuenta nueva','tramo-reuse-2','6',txid_char='e')
+        reuse=self.book.transfer_group_plan([out],[reuse_a,reuse_b],ownership_confirmed=True)
+        self.assertFalse(reuse['can_confirm']);self.assertTrue(any('reutilizar' in issue for issue in reuse['issues']))
+        self.assertTrue(self.book.confirm_transfer_group([out],[in_b,in_a],ownership_confirmed=True,plan_hash='retry')['duplicate'])
+        with CryptoBook(self.path) as reopened:
+            self.assertEqual(len(reopened.summary()['transfer_groups']),1)
+            self.assertTrue(reopened.confirm_transfer_group([out],[in_a,in_b],ownership_confirmed=True,plan_hash='retry')['duplicate'])
+
+    def test_multiple_withdrawals_to_one_deposit_is_supported(self):
+        out_a=self.transfer_leg('withdrawal','Cuenta origen A','tramo-r-out-a','2.25',txid_char='1')
+        out_b=self.transfer_leg('withdrawal','Cuenta origen B','tramo-r-out-b','3.75',txid_char='2')
+        incoming=self.transfer_leg('deposit','Cuenta destino','tramo-r-in','6',txid_char='3')
+        plan=self.book.transfer_group_plan([out_a,out_b],[incoming],ownership_confirmed=True)
+        self.assertTrue(plan['can_confirm'],plan['issues']);self.assertEqual(plan['outgoing_total'],plan['incoming_total'])
+        self.book.confirm_transfer_group([out_a,out_b],[incoming],ownership_confirmed=True,plan_hash=plan['plan_hash'])
+        group=self.book.summary()['transfer_groups'][0]
+        self.assertEqual({x['id'] for x in group['outgoing']},{out_a,out_b});self.assertEqual(len(group['incoming']),1)
+
+    def test_transfer_group_rejects_unexplained_decimal_network_asset_basis_and_shape(self):
+        out=self.transfer_leg('withdrawal','Cuenta origen','tramo-check-out','0.3',txid_char='4')
+        in_a=self.transfer_leg('deposit','Cuenta destino','tramo-check-a','0.1',txid_char='5')
+        in_b=self.transfer_leg('deposit','Cuenta destino','tramo-check-b','0.200000000000000000000000000001',txid_char='6')
+        plan=self.book.transfer_group_plan([out],[in_a,in_b],ownership_confirmed=True)
+        self.assertFalse(plan['can_confirm']);self.assertTrue(any('no coincide exactamente' in issue for issue in plan['issues']))
+        polygon=self.transfer_leg('deposit','Cuenta destino','tramo-check-network','0.2',network='polygon',txid_char='7')
+        plan=self.book.transfer_group_plan([out],[in_a,polygon],ownership_confirmed=True)
+        self.assertFalse(plan['can_confirm']);self.assertTrue(any('misma red' in issue for issue in plan['issues']))
+        btc=self.transfer_leg('deposit','Cuenta destino','tramo-check-asset','0.2',asset='BTC',txid_char='8')
+        plan=self.book.transfer_group_plan([out],[in_a,btc],ownership_confirmed=True)
+        self.assertFalse(plan['can_confirm']);self.assertTrue(any('mismo activo' in issue for issue in plan['issues']))
+        gross=self.transfer_leg('deposit','Cuenta destino','tramo-check-basis','0.2',basis='gross',txid_char='9')
+        plan=self.book.transfer_group_plan([out],[in_a,gross],ownership_confirmed=True)
+        self.assertFalse(plan['can_confirm']);self.assertTrue(any('misma base' in issue for issue in plan['issues']))
+        self.assertFalse(self.book.transfer_group_plan([out],[in_a],ownership_confirmed=True)['can_confirm'])
+        self.assertFalse(self.book.transfer_group_plan([out,out],[in_a,in_b],ownership_confirmed=True)['can_confirm'])
+
+    def test_transfer_group_stale_plan_rollback_and_retry(self):
+        out=self.transfer_leg('withdrawal','Cuenta origen','tramo-atomic-out','10',txid_char='a')
+        in_a=self.transfer_leg('deposit','Cuenta destino','tramo-atomic-a','4',txid_char='b')
+        in_b=self.transfer_leg('deposit','Cuenta destino','tramo-atomic-b','6',txid_char='c')
+        stale=self.book.transfer_group_plan([out],[in_a,in_b],ownership_confirmed=True)
+        self.assertTrue(stale['can_confirm'])
+        self.confirm(self.upload(extra='Cambio de estado ajeno al grupo'),review(trade_id='tramo-atomic-state-change'))
+        with self.assertRaises(ValueError):self.book.confirm_transfer_group([out],[in_a,in_b],ownership_confirmed=True,plan_hash=stale['plan_hash'])
+        self.assertEqual(self.book.summary()['transfer_groups'],[])
+        plan=self.book.transfer_group_plan([out],[in_a,in_b],ownership_confirmed=True)
+        save=self.book._save_transfer_group
+        def fail_after_write(*args):save(*args);raise ValueError('synthetic failure after group legs insert')
+        with patch.object(self.book,'_save_transfer_group',side_effect=fail_after_write):
+            with self.assertRaisesRegex(ValueError,'after group legs insert'):
+                self.book.confirm_transfer_group([out],[in_a,in_b],ownership_confirmed=True,plan_hash=plan['plan_hash'])
+        self.assertEqual(self.book.summary()['transfer_groups'],[])
+        self.assertEqual(self.book.summary()['pending_transfer_operations'],3)
+        plan=self.book.transfer_group_plan([out],[in_a,in_b],ownership_confirmed=True)
+        self.book.confirm_transfer_group([out],[in_a,in_b],ownership_confirmed=True,plan_hash=plan['plan_hash'])
+        self.assertEqual(len(self.book.summary()['transfer_groups']),1)
+
 
 class CryptoHttpTests(unittest.TestCase):
     setUp=test_intake.LocalHttpTests.setUp
@@ -395,6 +484,36 @@ class CryptoHttpTests(unittest.TestCase):
         self.request('/api/crypto/transfers/confirm',dict(outgoing_id=ids['withdrawal'],incoming_id=ids['deposit'],ownership_confirmed=True,plan_hash=plan['plan_hash']))
         registry=self.request('/api/crypto');self.assertEqual(registry['pending_transfer_operations'],0);self.assertEqual(len(registry['transfers']),1)
         self.assertEqual({x['recorded_change'] for x in registry['external_asset_changes']},{'-0.1','-0.2'})
+
+    def test_transfer_group_plan_confirmation_and_idempotent_retry_over_http(self):
+        operations=[]
+        for platform,kind,event,account,amount,txid in (
+            ('BingX','Withdrawal','http-group-out','Cuenta origen','10','a'),
+            ('Pionex','Deposit','http-group-in-a','Cuenta destino','4','b'),
+            ('Pionex','Deposit','http-group-in-b','Cuenta destino','6','c')):
+            lines=[platform,'Type: '+kind,'Transaction ID: platform-'+event,'Event ID: '+event,'TXID: '+txid*64,
+                'Network: Ethereum','Amount: '+amount+' USDT','Fee: 0.01 USDT','Time: 2026-01-06 12:00:00','Status: Completed']
+            raw=picture(lines)
+            with Inbox(Path(self.tmp.name)/'inbox.db') as inbox:doc=inbox.upload(raw,'CAPTURA FICTICIA '+event+'.png',engine=FixedEngine(evidence(lines)))
+            reviewed=transfer_review('withdrawal' if kind=='Withdrawal' else 'deposit',account,event,
+                transaction_id='platform-'+event,principal_amount=amount,txid=txid*64,fee_amount='0.01',fee_asset='USDT')
+            plan=self.request('/api/documents/'+doc['id']+'/crypto-plan',dict(revision=1,review=reviewed))
+            self.assertTrue(plan['can_confirm'],plan['issues'])
+            self.request('/api/documents/'+doc['id']+'/crypto-confirm',dict(revision=1,review=reviewed,plan_hash=plan['plan_hash']))
+            operations.append(plan['operation_id'])
+        registry=self.request('/api/crypto');self.assertEqual(registry['transfer_groups'],[]);self.assertEqual(registry['transfer_suggestions'],[])
+        body=dict(outgoing_ids=[operations[0]],incoming_ids=operations[1:],ownership_confirmed=True)
+        plan=self.request('/api/crypto/transfers/group-plan',body)
+        self.assertTrue(plan['can_confirm'],plan['issues']);self.assertEqual(plan['outgoing_total'],plan['incoming_total'])
+        body['plan_hash']=plan['plan_hash']
+        confirmation=self.request('/api/crypto/transfers/group-confirm',body)
+        self.assertFalse(confirmation['duplicate'])
+        retry=self.request('/api/crypto/transfers/group-confirm',body)
+        self.assertTrue(retry['duplicate'])
+        registry=self.request('/api/crypto')
+        self.assertEqual(len(registry['transfer_groups']),1);self.assertEqual(registry['pending_transfer_operations'],0)
+        self.assertEqual(len(registry['transfer_groups'][0]['incoming']),2)
+        self.assertTrue(all(leg['txid'] and leg['occurred_at'] and leg['sources'] for leg in registry['transfer_groups'][0]['outgoing']+registry['transfer_groups'][0]['incoming']))
 
     def test_ambiguous_transfer_matches_remain_pending_over_http(self):
         operations=[]

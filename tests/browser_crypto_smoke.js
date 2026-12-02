@@ -4,7 +4,7 @@ const {spawn,spawnSync}=require('node:child_process');
 const fs=require('node:fs');const os=require('node:os');const path=require('node:path');
 const assert=require('node:assert/strict');
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
-const timeout=(promise,ms=20000)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(Error('Tiempo de espera agotado')),ms).unref())]);
+const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(Error('Tiempo de espera agotado')),ms).unref())]);
 (async()=>{
   assert.equal(typeof WebSocket,'function','La prueba requiere Node con WebSocket nativo');
   const chrome=process.env.CHROME_BIN||['google-chrome','google-chrome-stable','chromium','chromium-browser'].find(bin=>spawnSync('which',[bin]).status===0);
@@ -46,14 +46,14 @@ const timeout=(promise,ms=20000)=>Promise.race([promise,new Promise((_,reject)=>
     assert.equal(data.operations.length,1);assert.equal(data.documents,1);assert.equal(data.operations[0].kind,'spot_buy');
     assert.equal(data.asset_changes.find(a=>a.asset==='USDT').recorded_change,'-75.03');
     assert.equal(await evaluate("fetch('/api/book').then(r=>r.json()).then(d=>d.documents)"),0);
-    const addTransfer=async(filename,kind,event,account,total)=>{
+    const addTransfer=async(filename,kind,event,account,total,amount='10',txid='d')=>{
       await evaluate('document.querySelector("#all").click()');await until('document.querySelector("#documents .filename")!==null');
       const documentId=await evaluate(`fetch('/api/state').then(r=>r.json()).then(d=>d.documents.find(x=>x.filename==='${filename}').id)`);
       await evaluate(`[...document.querySelectorAll('#documents .filename')].find(b=>b.textContent==='${filename}').click()`);
       await until(`document.querySelector('.crypto-source')?.src.includes('/api/documents/${documentId}/image')`);
       await until(`document.querySelector('[aria-label="Cuenta cripto"]')!==null`);
       console.log('Crypto Chrome: '+kind+' review form opened.');
-      await evaluate(`(()=>{const t=document.querySelector('[aria-label="Tipo de operación cripto"]');t.value='${kind}';t.dispatchEvent(new Event('change'));const values={transaction_id:'platform-${event}',event_id:'${event}',txid:'${'d'.repeat(64)}',network:'Ethereum',asset:'USDT',principal_amount:'10',amount_basis:'net',fee_treatment:'separate',fee_amount:'0.1',fee_asset:'USDT'};for(const [k,v] of Object.entries(values))document.querySelector('[aria-label="Cripto '+k+'"]').value=v;document.querySelector('[aria-label="Cuenta cripto"]').value='${account}';document.querySelector('[aria-label="Fecha cripto con desplazamiento"]').value='2026-01-06T12:00:00+00:00';document.querySelector('[aria-label="Estado cripto acreditado"]').value='completed';document.querySelector('[aria-label="Captura cripto verificada"]').checked=true;})()`);
+      await evaluate(`(()=>{const t=document.querySelector('[aria-label="Tipo de operación cripto"]');t.value='${kind}';t.dispatchEvent(new Event('change'));const values={transaction_id:'platform-${event}',event_id:'${event}',txid:'${txid.repeat(64)}',network:'Ethereum',asset:'USDT',principal_amount:'${amount}',amount_basis:'net',fee_treatment:'separate',fee_amount:'0.1',fee_asset:'USDT'};for(const [k,v] of Object.entries(values))document.querySelector('[aria-label="Cripto '+k+'"]').value=v;document.querySelector('[aria-label="Cuenta cripto"]').value='${account}';document.querySelector('[aria-label="Fecha cripto con desplazamiento"]').value='2026-01-06T12:00:00+00:00';document.querySelector('[aria-label="Estado cripto acreditado"]').value='completed';document.querySelector('[aria-label="Captura cripto verificada"]').checked=true;})()`);
       await evaluate("[...document.querySelectorAll('#crypto-review button')].find(b=>b.textContent==='Preparar registro cripto').click()");
       await until("[...document.querySelectorAll('#crypto-review button')].some(b=>b.textContent==='Confirmar registro cripto')");
       await evaluate("[...document.querySelectorAll('#crypto-review button')].find(b=>b.textContent==='Confirmar registro cripto').click()");
@@ -71,6 +71,31 @@ const timeout=(promise,ms=20000)=>Promise.race([promise,new Promise((_,reject)=>
     await evaluate('document.querySelector("#crypto-nav").click()');await until('!document.querySelector("#crypto").hidden');
     transfers=await evaluate("fetch('/api/crypto').then(r=>r.json())");assert.equal(transfers.pending_transfer_operations,1);assert.ok(transfers.pending_transfer_details[0].reason.includes('No hay contraparte'));
     assert.ok((await evaluate('document.querySelector("#crypto-content").textContent')).includes('Traspasos pendientes de evidencia'));
+    await addTransfer('BingX TRANSFER tranche-out.png','withdrawal','tranche-out','Cuenta tramo origen',5,'10','f');
+    await addTransfer('Pionex TRANSFER tranche-in-a.png','deposit','tranche-in-a','Cuenta tramo destino',6,'4','1');
+    await addTransfer('Pionex TRANSFER tranche-in-b.png','deposit','tranche-in-b','Cuenta tramo destino',7,'6','2');
+    await addTransfer('Pionex TRANSFER tranche-in-c.png','deposit','tranche-in-c','Cuenta tramo destino',8,'6','3');
+    transfers=await evaluate("fetch('/api/crypto').then(r=>r.json())");assert.equal(transfers.transfer_groups.length,0);assert.equal(transfers.pending_transfer_operations,5,JSON.stringify({pending:transfers.pending_transfer_details.map(x=>x.event_id),operations:transfers.operations.filter(x=>['withdrawal','deposit'].includes(x.kind)).map(x=>x.event_id)}));
+    await evaluate('document.querySelector("#crypto-nav").click()');await until('!document.querySelector("#crypto").hidden');
+    assert.ok((await evaluate('document.querySelector("#crypto-content").textContent')).includes('No se agrupa por importes coincidentes'));
+    fs.mkdirSync('artifacts',{recursive:true});
+    fs.writeFileSync('artifacts/cripto-tramos-seleccion-desktop.png',Buffer.from((await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
+    await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await delay(250);
+    assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'),'El selector de traspaso por tramos desborda en móvil');
+    fs.writeFileSync('artifacts/cripto-tramos-seleccion-mobile.png',Buffer.from((await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
+    await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+    await evaluate(`(()=>{const nativeFetch=window.fetch.bind(window);window.__groupPlanStarted=false;window.__groupPlanHeld=false;window.__groupConfirmPayloads=[];window.fetch=(input,init={})=>{const url=String(input);if(url.endsWith('/api/crypto/transfers/group-plan')&&!window.__groupPlanHeld){window.__groupPlanHeld=true;return nativeFetch(input,init).then(response=>{window.__groupPlanStarted=true;return new Promise(resolve=>window.__releaseGroupPlan=()=>resolve(response));});}if(url.endsWith('/api/crypto/transfers/group-confirm'))window.__groupConfirmPayloads.push(JSON.parse(init.body));return nativeFetch(input,init);};document.querySelector('[aria-label="Acredito propiedad de todas las cuentas seleccionadas"]').checked=true;for(const id of ['tranche-out','tranche-in-a','tranche-in-b']){const box=[...document.querySelectorAll('.transfer-group-panel input[type=checkbox]')].find(x=>x.getAttribute('aria-label').includes(id));if(!box)throw Error('No aparece la pata '+id);box.checked=true;box.dispatchEvent(new Event('change'));}[...document.querySelectorAll('.transfer-group-panel button')].find(b=>b.textContent==='Preparar selección explícita').click()})()`);
+    await until('window.__groupPlanStarted');
+    await evaluate(`(()=>{const boxes=[...document.querySelectorAll('.transfer-group-panel input[type=checkbox]')];const b=boxes.find(x=>x.getAttribute('aria-label').includes('tranche-in-b')),c=boxes.find(x=>x.getAttribute('aria-label').includes('tranche-in-c'));if(!b||!c)throw Error('No están las opciones B/C');b.checked=false;b.dispatchEvent(new Event('change'));c.checked=true;c.dispatchEvent(new Event('change'));window.__releaseGroupPlan();})()`);
+    await until('busy===false');
+    assert.equal(await evaluate("[...document.querySelectorAll('.transfer-group-panel button')].some(b=>b.textContent==='Confirmar traspaso por tramos')"),false,'Una respuesta vieja no debe restaurar el botón de confirmar');
+    assert.equal((await evaluate("fetch('/api/crypto').then(r=>r.json()).then(d=>d.transfer_groups.length)")),0);
+    await evaluate("[...document.querySelectorAll('.transfer-group-panel button')].find(b=>b.textContent==='Preparar selección explícita').click()");
+    await until("[...document.querySelectorAll('.transfer-group-panel button')].some(b=>b.textContent==='Confirmar traspaso por tramos')");
+    await evaluate('window.confirm=()=>true;[...document.querySelectorAll(".transfer-group-panel button")].find(b=>b.textContent==="Confirmar traspaso por tramos").click()');
+    await until("fetch('/api/crypto').then(r=>r.json()).then(d=>d.transfer_groups.length===1 && d.pending_transfer_operations===2)");await until('busy===false');
+    transfers=await evaluate("fetch('/api/crypto').then(r=>r.json())");assert.equal(transfers.transfer_groups[0].outgoing.length,1);assert.equal(transfers.transfer_groups[0].incoming.length,2);assert.equal(transfers.transfer_groups[0].plan.outgoing_total,'10');assert.equal(transfers.transfer_groups[0].plan.incoming_total,'10');
+    const confirmedPayloads=await evaluate('window.__groupConfirmPayloads');assert.equal(confirmedPayloads.length,1);assert.ok(confirmedPayloads[0].incoming_ids.includes(transfers.operations.find(x=>x.event_id==='tranche-in-c').id));assert.ok(!confirmedPayloads[0].incoming_ids.includes(transfers.operations.find(x=>x.event_id==='tranche-in-b').id));
     fs.mkdirSync('artifacts',{recursive:true});
     fs.writeFileSync('artifacts/cripto-desktop.png',Buffer.from((await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
     await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await delay(250);

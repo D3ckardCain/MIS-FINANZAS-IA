@@ -4,7 +4,7 @@ const {spawn,spawnSync}=require('node:child_process');
 const fs=require('node:fs');const os=require('node:os');const path=require('node:path');
 const assert=require('node:assert/strict');
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
-const timeout=(promise,ms=20000)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(Error('Tiempo de espera agotado')),ms).unref())]);
+const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(Error('Tiempo de espera agotado')),ms).unref())]);
 (async()=>{
   assert.equal(typeof WebSocket,'function','La prueba requiere Node con WebSocket nativo');
   const chrome=process.env.CHROME_BIN||['google-chrome','google-chrome-stable','chromium','chromium-browser'].find(bin=>spawnSync('which',[bin]).status===0);

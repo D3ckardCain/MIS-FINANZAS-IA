@@ -129,6 +129,13 @@ def make_server(path, port=0):
                             fn=book.confirm_transfer if route.endswith('/confirm') else book.transfer_plan
                             self.reply(200,fn(payload.get('outgoing_id'),payload.get('incoming_id'),**args))
                         return
+                    if route in ('/api/crypto/transfers/group-plan','/api/crypto/transfers/group-confirm'):
+                        with CryptoBook(path) as book:
+                            args=dict(outgoing_ids=payload.get('outgoing_ids'),incoming_ids=payload.get('incoming_ids'),ownership_confirmed=payload.get('ownership_confirmed'))
+                            if route.endswith('/group-confirm'):args['plan_hash']=payload.get('plan_hash')
+                            fn=book.confirm_transfer_group if route.endswith('/group-confirm') else book.transfer_group_plan
+                            self.reply(200,fn(**args))
+                        return
                     if route == '/api/group':
                         inbox.set_group(payload['institution'], payload['category'])
                         self.reply(200, inbox.catalog()); return
