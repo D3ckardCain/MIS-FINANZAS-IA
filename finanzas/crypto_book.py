@@ -16,8 +16,8 @@ _COMMON={'account','kind','occurred_at','status','verified'}
 _FIELDS={
     'spot_buy':{'order_id','trade_id','base_asset','quote_asset','quantity','quote_amount','fee_amount','fee_asset'},
     'spot_sell':{'order_id','trade_id','base_asset','quote_asset','quantity','quote_amount','fee_amount','fee_asset'},
-    'deposit':{'transaction_id','event_id','txid','network','asset','principal_amount','amount_sent','amount_received','amount_basis','fee_treatment','fee_amount','fee_asset','fee_payer','fee_account','fee_reference','transfer_reference'},
-    'withdrawal':{'transaction_id','event_id','txid','network','asset','principal_amount','amount_sent','amount_received','amount_basis','fee_treatment','fee_amount','fee_asset','fee_payer','fee_account','fee_reference','transfer_reference'},
+    'deposit':{'transaction_id','event_id','txid','network','asset','principal_amount','amount_sent','amount_received','amount_basis','fee_treatment','fee_amount','fee_asset','fee_payer','transfer_reference'},
+    'withdrawal':{'transaction_id','event_id','txid','network','asset','principal_amount','amount_sent','amount_received','amount_basis','fee_treatment','fee_amount','fee_asset','fee_payer','transfer_reference'},
     'yield':{'transaction_id','asset','amount','fee_amount','fee_asset'},
     'derivative':{'order_id','trade_id','pair','contracts','contracts_unit','settlement_asset','realized_pnl','unrealized_pnl','funding','fee_amount','fee_asset'},
     'bot_summary':{'bot_id','profit_amount','asset'},
@@ -88,10 +88,7 @@ def _canonical(platform,r):
     if r['status']!=expected:raise ValueError('Estado incompatible: se exige ejecución, pago o fotografía de resumen explícitos.')
     data=dict(platform=platform,account=account,kind=kind,occurred_at=occurred,status=expected)
     effects=[]
-    def effect(asset,amount,component,account=None):
-        value=dict(asset=asset,amount=_number(amount),component=component)
-        if account is not None and account!=data['account']:value['account']=account
-        effects.append(value)
+    def effect(asset,amount,component):effects.append(dict(asset=asset,amount=_number(amount),component=component))
     if kind.startswith('spot_'):
         for k in ('order_id','trade_id'):data[k]=_text(r[k],k)
         for k in ('base_asset','quote_asset'):data[k]=_asset(r[k])
@@ -107,9 +104,7 @@ def _canonical(platform,r):
             network=' '.join(_text(r['network'],'Red',50).casefold().split()),asset=_asset(r['asset']),
             principal_amount=_amount(r['principal_amount'],positive=True),amount_sent=_amount(r['amount_sent'],positive=True) if r['amount_sent'] is not None else None,
             amount_received=_amount(r['amount_received'],positive=True) if r['amount_received'] is not None else None,amount_basis=r['amount_basis'],fee_treatment=r['fee_treatment'],
-            fee_payer=r['fee_payer'],fee_account=' '.join(_text(r['fee_account'],'Cuenta de cargo',120).casefold().split()) if r['fee_account'] is not None else None,
-            fee_reference=_text(r['fee_reference'],'Referencia del cargo',120) if r['fee_reference'] is not None else None,
-            transfer_reference=_text(r['transfer_reference'],'Referencia interna',120) if r['transfer_reference'] is not None else None)
+            fee_payer=r['fee_payer'],transfer_reference=_text(r['transfer_reference'],'Referencia interna',120) if r['transfer_reference'] is not None else None)
         if data['amount_basis'] not in ('net','gross'):raise ValueError('Indica si el principal acreditado/enviado es neto o bruto.')
         if data['amount_sent'] is not None and data['amount_received'] is None or data['amount_received'] is not None and data['amount_sent'] is None:
             raise ValueError('Importes enviado y recibido deben acreditarse ambos, o permanecer ambos desconocidos.')
@@ -151,19 +146,13 @@ def _canonical(platform,r):
                 and data['fee_payer'] in ('sender','recipient','platform')
                 and _decimal_difference(Decimal(data['amount_sent']),Decimal(data['amount_received']))==Decimal(data['fee_amount']))
             if not explained or data['fee_treatment']!='included' or data['fee_payer']!='sender':raise ValueError('El tratamiento desconocido o incluido no se infiere; la comisión debe explicar exactamente los importes enviados/recibidos con activo y pagador acreditados; deja pendiente.')
-        positive_fee=data['fee_amount'] is not None and Decimal(data['fee_amount'])>0
-        cross_asset_transfer_fee=kind in ('deposit','withdrawal') and positive_fee and data['fee_asset']!=data['asset']
-        if positive_fee and kind in ('deposit','withdrawal') and data['fee_payer'] not in ('sender','recipient','platform'):
+        if data['fee_amount'] is not None and kind!='derivative' and Decimal(data['fee_amount']) and not (kind in ('deposit','withdrawal') and data['fee_treatment']=='included'):
+            fee_on_account=(kind not in ('deposit','withdrawal') or (kind=='withdrawal' and data['fee_payer']=='sender') or (kind=='deposit' and data['fee_payer']=='recipient'))
+            if fee_on_account:effect(data['fee_asset'],Decimal(data['fee_amount']).copy_negate(),'fee')
+        if kind in ('deposit','withdrawal') and data['fee_amount'] is not None and Decimal(data['fee_amount']) and data['fee_payer'] not in ('sender','recipient','platform'):
             raise ValueError('Comisión positiva requiere identificar quién la soporta.')
-        if cross_asset_transfer_fee:
-            expected_payers=('sender',) if kind=='withdrawal' else ('recipient',)
-            if data['fee_treatment']!='separate':raise ValueError('Una comisión en otro activo no puede explicar ni descontarse del principal transferido.')
-            if data['fee_payer']=='platform':raise ValueError('La comisión en otro activo declarada a cargo de la plataforma no se carga a una cuenta propia; queda pendiente.')
-            if data['fee_payer'] not in expected_payers:raise ValueError('El pagador declarado no corresponde a la pata; deja la comisión pendiente.')
-            if not data['fee_account'] or not data['fee_reference']:raise ValueError('Una comisión en otro activo requiere cuenta de cargo y referencia del cargo explícitas.')
-        if positive_fee and kind!='derivative' and not (kind in ('deposit','withdrawal') and data['fee_treatment']=='included'):
-            fee_on_account=(kind not in ('deposit','withdrawal') or (kind=='withdrawal' and data['fee_payer']=='sender') or (kind=='deposit' and data['fee_payer']=='recipient') or cross_asset_transfer_fee)
-            if fee_on_account:effect(data['fee_asset'],Decimal(data['fee_amount']).copy_negate(),'fee',data.get('fee_account'))
+        if kind in ('deposit','withdrawal') and data['fee_amount'] is not None and Decimal(data['fee_amount']) and data['fee_asset']!=data['asset']:
+            raise ValueError('Comisión en otro activo: la operación queda pendiente hasta implementar su efecto multidivisa.')
     identifier=_hash([platform,account,*identity])
     return identifier,data,effects
 
@@ -201,22 +190,8 @@ class CryptoBook:
         try:identifier,data,effects=_canonical(platform,review)
         except (ValueError,TypeError,OverflowError) as error:p['issues'].append(str(error));return p
         p.update(operation_id=identifier,operation=data,effects=effects)
-        fee_reference=data.get('fee_reference')
-        if fee_reference and data.get('fee_amount') is not None and Decimal(data['fee_amount'])>0:
-            for other_id,canonical_json in self.db.execute('SELECT id,canonical_json FROM crypto_operations WHERE id<>?',(identifier,)):
-                other=json.loads(canonical_json)
-                if str(other.get('fee_reference') or '').casefold()==fee_reference.casefold():
-                    p['issues'].append('La referencia de comisión ya está asociada a otra operación; no se duplica el cargo.')
-                    return p
         prior=self.db.execute('SELECT canonical_json FROM crypto_operations WHERE id=?',(identifier,)).fetchone()
-        if prior:
-            prior_data=json.loads(prior[0])
-            comparable_data=dict(data)
-            if data['kind'] in ('deposit','withdrawal'):
-                for field in ('fee_account','fee_reference'):
-                    prior_data.setdefault(field,None)
-                    comparable_data.setdefault(field,None)
-            if prior_data!=comparable_data:p['issues'].append('La misma identidad de ejecución/pago ya tiene datos distintos; no se sobrescribe ni se duplica.');return p
+        if prior and json.loads(prior[0])!=data:p['issues'].append('La misma identidad de ejecución/pago ya tiene datos distintos; no se sobrescribe ni se duplica.');return p
         p.update(duplicate_operation=bool(prior),state_hash=self._state(),status='ready',can_confirm=True)
         p['plan_hash']=_hash(p);return p
     def preview(self,identifier,*,review=None,revision=None):
@@ -437,7 +412,7 @@ class CryptoBook:
                 sources=[dict(document_id=doc,revision=rev) for doc,rev in self.db.execute('SELECT document_id,source_revision FROM crypto_evidence WHERE operation_id=? ORDER BY document_id',(identifier,))]
                 operations.append(data|dict(id=identifier,effects=effects,sources=sources))
                 for e in effects:
-                    key=(data['platform'],e.get('account',data['account']),e['asset']);groups.setdefault(key,[]).append(Decimal(e['amount']))
+                    key=(data['platform'],data['account'],e['asset']);groups.setdefault(key,[]).append(Decimal(e['amount']))
             operation_by_id={o['id']:o for o in operations};links=[]
             for tid,out_id,in_id,plan_json in self.db.execute('SELECT * FROM crypto_transfers'):
                 outgoing=operation_by_id.get(out_id);incoming=operation_by_id.get(in_id)
@@ -456,7 +431,7 @@ class CryptoBook:
             for op in operations:
                 for e in op['effects']:
                     if op['id'] in linked_ids and e['component']=='transfer_principal':continue
-                    key=(op['platform'],e.get('account',op['account']),e['asset']);external.setdefault(key,[]).append(Decimal(e['amount']))
+                    key=(op['platform'],op['account'],e['asset']);external.setdefault(key,[]).append(Decimal(e['amount']))
             for link in links:
                 fee=Decimal(link['plan']['plan'].get('reconciled_fee') or '0')
                 if fee:
