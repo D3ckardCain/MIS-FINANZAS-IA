@@ -72,3 +72,11 @@ Siguiente rama remota: `codex/supertasas-historical-terms`, desde `main` `53534e
 - Validación local: 751/751; 61 pruebas ledger/Hey; Chrome nuevo Hey escritorio/móvil, y smokes Nu/traspasos/cripto aprobados. node --check, py_compile y git diff --check OK. Capturas sintéticas no publicadas.
 - Checkout sigue en `codex/crypto-fees-reconciliation`, HEAD `633858d`, con commits/cambios previos; evitar sobrescrituras, reset/clean y ACL. Publicar rama desde main usando GitHub API.
 - Pendiente Actions en SHA final, revisión automática, actualizar PR/issue #2 e integrar solo con validaciones aprobadas.
+
+## Reconciliación local completada — 2026-12-02
+
+- `main` local y `origin/main`: `8f2c568a525f8a267c38e07e20982dceed847975` al inicio de la verificación. Checkout limpio antes de actualizar esta nota.
+- Rama de recuperación preservada: `codex/recovery-checkout-20261202` (snapshot `596a4c6`; conserva cambios locales anteriores al fast-forward).
+- Suite completa: 751 pruebas aprobadas durante la reconciliación. No se repitió en esta comprobación porque no hubo cambios de código.
+- `iniciar.bat`: `Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8766/` devolvió HTTP 200 y contenido de la app. Datos dirigidos a `%TEMP%\\MIS-FINANZAS-IA-recovery-20261202-110647\\iniciar-sandbox`; la base personal no se usó.
+- El `finally` cerró el `cmd.exe` de prueba y su hijo Python directo; restauró `PATH`, `TESSDATA_PREFIX`, `LOCALAPPDATA` y `BROWSER`.
