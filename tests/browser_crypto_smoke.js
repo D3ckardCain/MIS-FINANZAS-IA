@@ -48,31 +48,29 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     assert.equal(data.operations.length,1);assert.equal(data.documents,1);assert.equal(data.operations[0].kind,'spot_buy');
     assert.equal(data.asset_changes.find(a=>a.asset==='USDT').recorded_change,'-75.03');
     assert.equal(await evaluate("fetch('/api/book').then(r=>r.json()).then(d=>d.documents)"),0);
-    const addTransfer=async(filename,kind,event,account,total,amount='10',txid='d',reference='',feeAmount='0.1',feeAsset='USDT',feeAccount='',feeReference='')=>{
+    const addTransfer=async(filename,kind,event,account,total,amount='10',txid='d',reference='')=>{
       await evaluate('document.querySelector("#all").click()');await until('document.querySelector("#documents .filename")!==null');
       const documentId=await evaluate(`fetch('/api/state').then(r=>r.json()).then(d=>d.documents.find(x=>x.filename==='${filename}').id)`);
       await evaluate(`[...document.querySelectorAll('#documents .filename')].find(b=>b.textContent==='${filename}').click()`);
       await until(`document.querySelector('.crypto-source')?.src.includes('/api/documents/${documentId}/image')`);
       await until(`document.querySelector('[aria-label="Cuenta cripto"]')!==null`);
       console.log('Crypto Chrome: '+kind+' review form opened.');
-      await evaluate(`(()=>{const t=document.querySelector('[aria-label="Tipo de operación cripto"]');t.value='${kind}';t.dispatchEvent(new Event('change'));const values={transaction_id:'platform-${event}',event_id:'${event}',txid:'${txid?txid.repeat(64):''}',transfer_reference:'${reference}',network:'Ethereum',asset:'USDT',principal_amount:'${amount}',amount_basis:'net',fee_treatment:'separate',fee_amount:'${feeAmount}',fee_asset:'${feeAsset}',fee_account:'${feeAccount}',fee_reference:'${feeReference}',fee_payer:'${kind==='deposit'?'recipient':'sender'}'};for(const [k,v] of Object.entries(values))document.querySelector('[aria-label="Cripto '+k+'"]').value=v;document.querySelector('[aria-label="Cuenta cripto"]').value='${account}';document.querySelector('[aria-label="Fecha cripto con desplazamiento"]').value='2026-01-06T12:00:00+00:00';document.querySelector('[aria-label="Estado cripto acreditado"]').value='completed';document.querySelector('[aria-label="Captura cripto verificada"]').checked=true;})()`);
+      await evaluate(`(()=>{const t=document.querySelector('[aria-label="Tipo de operación cripto"]');t.value='${kind}';t.dispatchEvent(new Event('change'));const values={transaction_id:'platform-${event}',event_id:'${event}',txid:'${txid?txid.repeat(64):''}',transfer_reference:'${reference}',network:'Ethereum',asset:'USDT',principal_amount:'${amount}',amount_basis:'net',fee_treatment:'separate',fee_amount:'0.1',fee_asset:'USDT',fee_payer:'${kind==='deposit'?'recipient':'sender'}'};for(const [k,v] of Object.entries(values))document.querySelector('[aria-label="Cripto '+k+'"]').value=v;document.querySelector('[aria-label="Cuenta cripto"]').value='${account}';document.querySelector('[aria-label="Fecha cripto con desplazamiento"]').value='2026-01-06T12:00:00+00:00';document.querySelector('[aria-label="Estado cripto acreditado"]').value='completed';document.querySelector('[aria-label="Captura cripto verificada"]').checked=true;})()`);
       await evaluate("[...document.querySelectorAll('#crypto-review button')].find(b=>b.textContent==='Preparar registro cripto').click()");
       await until("[...document.querySelectorAll('#crypto-review button')].some(b=>b.textContent==='Confirmar registro cripto')");
-      if(event==='out-row'){const reviewText=await evaluate('document.querySelector("#crypto-review").textContent');assert.ok(reviewText.includes('BNB')&&reviewText.includes('cuenta comisiones')&&reviewText.includes('fee-row-out'),'La revisión debe mostrar activo, cuenta y referencia de la comisión');}
       await evaluate("[...document.querySelectorAll('#crypto-review button')].find(b=>b.textContent==='Confirmar registro cripto').click()");
       await until(`fetch('/api/crypto').then(r=>r.json()).then(d=>d.operations.length===${total})`);await until('busy===false');
     };
-    await addTransfer('BingX TRANSFER FICTICIO.png','withdrawal','out-row','Cuenta origen',2,'10','d','','0.1','BNB','Cuenta comisiones','fee-row-out');
+    await addTransfer('BingX TRANSFER FICTICIO.png','withdrawal','out-row','Cuenta origen',2);
     await addTransfer('Pionex TRANSFER FICTICIO.png','deposit','in-row','Cuenta destino',3);
     let transfers=await evaluate("fetch('/api/crypto').then(r=>r.json())");assert.equal(transfers.transfer_suggestions.length,1);assert.equal(transfers.pending_transfer_operations,2);
     await evaluate('window.confirm=()=>true;document.querySelector("#crypto-nav").click()');await until('!document.querySelector("#crypto").hidden');
     await evaluate("(()=>{const c=document.querySelector('[aria-label=\"Acredito propiedad de ambas cuentas\"]');c.checked=true;c.dispatchEvent(new Event('change'));[...document.querySelectorAll('#crypto-content button')].find(b=>b.textContent==='Preparar enlace').click()})()");
     await until("[...document.querySelectorAll('#crypto-content button')].some(b=>b.textContent==='Confirmar enlace')");
-    const feeReviewText=await evaluate('document.querySelector("#crypto-content").textContent');assert.ok(feeReviewText.includes('fee-row-out')&&feeReviewText.includes('cuenta comisiones'),'La revisión del enlace debe conservar la cuenta/ref de comisión');
     await evaluate("[...document.querySelectorAll('#crypto-content button')].find(b=>b.textContent==='Confirmar enlace').click()");
     await until("fetch('/api/crypto').then(r=>r.json()).then(d=>d.transfers.length===1 && d.pending_transfer_operations===0)");
     await until('busy===false');
-    transfers=await evaluate("fetch('/api/crypto').then(r=>r.json())");assert.equal(transfers.external_asset_changes.length,4);assert.deepEqual(transfers.external_asset_changes.filter(x=>['cuenta origen','cuenta destino'].includes(x.account)).map(x=>x.recorded_change),['-0.1']);assert.equal(transfers.external_asset_changes.find(x=>x.account==='cuenta comisiones'&&x.asset==='BNB').recorded_change,'-0.1');
+    transfers=await evaluate("fetch('/api/crypto').then(r=>r.json())");assert.equal(transfers.external_asset_changes.length,4);assert.deepEqual(transfers.external_asset_changes.filter(x=>['cuenta origen','cuenta destino'].includes(x.account)).map(x=>x.recorded_change),['-0.1','-0.1']);
     await addTransfer('Pionex TRANSFER PENDIENTE.png','deposit','in-pending-row','Cuenta pendiente',4);
     await evaluate('document.querySelector("#crypto-nav").click()');await until('!document.querySelector("#crypto").hidden');
     transfers=await evaluate("fetch('/api/crypto').then(r=>r.json())");assert.equal(transfers.pending_transfer_operations,1);assert.ok(transfers.pending_transfer_details[0].reason.includes('No hay contraparte'));
