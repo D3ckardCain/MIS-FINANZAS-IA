@@ -273,3 +273,8 @@ Conservar por evento principal reportado, cantidad enviada, cantidad recibida, f
 ## D037 — Traspasos internos sin TXID
 
 El usuario debe seleccionar explícitamente ambas patas, acreditar cuentas propias y revisar evidencia. Se requiere una referencia interna común en ambas; no se sugiere automáticamente por fecha o importe. Persisten hash/versiones, atomicidad, idempotencia y bloqueo de reuso. Sin referencia o evidencia coincidente, pendiente.
+
+
+## D038 — Procedencia histórica de términos y estimaciones
+
+Hey y SuperTasas etiquetan sus posiciones como observaciones documentales con documento, página/línea, corte y fechas contractuales publicadas. Fechas reportadas se preservan si se contradicen, pero no se afirman como período efectivo. Tasas son declaradas, nunca se aplican retrospectivamente para recalcular intereses. Importes proyectados son estimaciones; rendimiento realizado/reinversión confirmada permanecen desconocidos sin evidencia conciliada. No se completan condiciones no visibles; un catálogo futuro requiere fuentes oficiales fechadas por ejercicio y producto.
