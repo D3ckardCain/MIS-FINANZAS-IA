@@ -28,7 +28,7 @@ const labels = {
   valid_from:'Oferta válida desde',valid_to:'Oferta válida hasta',calculated_on:'Calculada al',term_days:'Plazo (días)',
   payout_mode:'Frecuencia de pago',annual_rate:'Tasa anual fija (%)',gat_nominal:'GAT nominal (%)',gat_real:'GAT real (%)',
   min_amount:'Importe mínimo',max_balance_per_client:'Saldo máximo por cliente',commission:'Comisión',before_tax:'Antes de impuestos',
-  conditions:'Condiciones publicadas',source_organization:'Institución fuente',source_url:'Fuente oficial',source_page:'Página fuente',
+  conditions:'Condiciones publicadas',note:'Alcance',source_organization:'Institución fuente',source_url:'Fuente oficial',source_page:'Página fuente',
   source_calculated_on:'Fecha de cálculo de la fuente',supertasas_empresarial:'SuperTasas Empresarial',
   persona_moral:'Persona moral',every_28_days:'Cada 28 días',on_demand:'A la vista',
   gat_nominal_reported:'GAT nominal publicado', gat_real_reported:'GAT real publicado',
@@ -223,7 +223,7 @@ function renderObject(data, container, level=0) {
     const val=data[key];
     if (Array.isArray(val) && !val.length) continue;
     const details=el('details',undefined,'data-section');
-    details.open = ['summary','rows','entries','observations','fields','movements','periods'].includes(key) && level<2;
+    details.open = ['summary','rows','entries','observations','fields','movements','periods','conditions'].includes(key) && level<2;
     details.append(el('summary',label(key)+(Array.isArray(val)?' · '+val.length:'')));
     const content=el('div',undefined,'nested');renderObject(val,content,level+1);details.append(content);container.append(details);
   }
@@ -661,6 +661,7 @@ $('book-refresh').onclick=()=>run(openBook);
 async function openRateConditions(){
   financialPassword=null;
   const data=await api('/api/rate-conditions');
+  $('notice').textContent='';
   for(const id of ['overview','detail','book','crypto'])$(id).hidden=true;
   $('book-nav').classList.remove('selected');$('crypto-nav').classList.remove('selected');$('all').classList.remove('selected');
   $('rate-conditions').hidden=false;$('rate-nav').classList.add('selected');$('crumb').textContent='Tasas históricas';

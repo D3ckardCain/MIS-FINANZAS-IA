@@ -46,6 +46,7 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
     await evaluate('document.querySelector("#rate-nav").click()');await until('document.querySelector("#rate-conditions").hidden===false');
     await until('document.querySelectorAll("#rate-conditions table tbody tr").length===6');
+    assert.equal(await evaluate('document.querySelector("#rate-conditions-content details").open'),true);
     assert.equal(await evaluate('document.querySelector("#rate-conditions-content").textContent.includes("persona moral")'),true);
     assert.equal(await evaluate('document.querySelector("#rate-conditions-content").textContent.includes("2026-04-30")'),true);
     assert.equal(await evaluate('document.querySelector("#rate-conditions-content").textContent.includes("9.00")'),true);
