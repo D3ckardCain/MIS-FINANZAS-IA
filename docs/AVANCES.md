@@ -824,4 +824,5 @@
 - Suite completa: **720 aprobadas en 58.4 s**, con Tesseract 5.5.5/Leptonica 1.87.0 y modelos `eng`/`spa`. `py_compile`, `node --check` y `git diff --check` aprobados.
 - Chrome local: spot, depósitos/retiros, enlace único, fee por pata y caso incompatible visible como pendiente; móvil sin desbordamiento, capturas ficticias inspeccionadas. Flujos Nu y traspasos bancarios también pasan.
 - Procedimiento con versiones/commits/huellas y TLS estricto en `docs/ENTORNO-TESSERACT-WINDOWS.md`. Herramientas, binarios y modelos siguen solo dentro de `.venv`.
-- Pendiente: publicar el commit de esta rama, abrir el PR vinculado a #2 y esperar Actions del SHA final. El issue permanece abierto; no fusionar ni cerrar.
+- Commit inicial `238b3e1920fda30af453e7d248d4900f47975c94` publicado y validado por [Actions](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/46821604970): suite completa, JavaScript/Chrome y capturas ficticias aprobadas. PR #3 abierto y relacionado con #2. La edición de este registro requiere una ejecución final de Actions sobre el SHA actualizado.
+- Issue #2 permanece abierto; no se fusiona ni cierra. No se importaron ni publicaron documentos ni datos financieros personales.
