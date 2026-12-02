@@ -864,3 +864,11 @@
 - Hey/SuperTasas ahora presentan localizador del documento, fecha de observación, fechas contractuales publicadas, tasa como observación, proyección como estimación y campos desconocidos para rendimiento realizado/reinversión. Contradicciones de fechas quedan visibles sin declarar vigencia válida.
 - Pruebas afectadas: 40 OK. Suite completa: 739 OK en 67.9 s (736 base + 3 nuevas). `node --check`, `py_compile`, `git diff --check` OK. Chrome real con datos ficticios: Nu, traspasos y cripto desktop/móvil OK. No hay fixture visual dedicado de términos Hey/SuperTasas.
 - Sin recalcular períodos históricos ni añadir condiciones comerciales sin fuente oficial fechada. Pendientes: escalones, topes, elegibilidad y vigencias externas históricas; revisión de reinversiones entre instituciones.
+
+
+## 2026-12-02 — Catálogo local fechado de tasas SuperTasas Empresarial
+
+- Se consultó la ficha pública oficial de Crediclub, folleto de abril 2026, página 16. Se documentaron tasas, GAT, plazos/frecuencia, mínimo, máximo por cliente y vigencia 01–30 abril 2026. Segmento publicado: persona moral.
+- Nuevo catálogo sin llamadas de red en ejecución, API local protegida y vista de escritorio/móvil. La búsqueda requiere fecha, producto/segmento, plazo, frecuencia, importe y saldo global explícitos; fuera de vigencia/segmento/tope no hay fallback. Sin cálculo de rendimiento ni asociación automática a cuenta.
+- Suite de condiciones/API: 6 tests OK; smoke Chrome Nu revisó catálogo, segmento, fechas, tasa y responsive. Suite completa pendiente.
+- Fuente directa, interpretación y límites en `docs/FUENTES-TASAS.md`. Tasas no se trasladan a persona física ni a fechas no cubiertas.

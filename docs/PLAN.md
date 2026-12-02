@@ -67,3 +67,8 @@ Nu: integración financiera de agregados implementada con revisión explícita p
 ## Tasas históricas y reinversión
 
 Hey y SuperTasas conservan tasas y contratos publicados por fecha; propuestas de renovación no confirman reinversión. El ledger ya separa reinversión explícita vinculada del capital externo. Este incremento uniforma origen/localizador, observación de tasa, estimación proyectada y valores desconocidos para realizado/reinversión. No calcula rendimientos ni incorpora catálogo externo. Siguen pendientes vigencias comerciales, escalones, topes, plazos y elegibilidad por producto desde fuentes oficiales fechadas, además de una revisión visual específica de estos planes.
+
+
+## Tasas por producto
+
+Referencia inicial local para Crediclub SuperTasas.com Empresarial, dirigida a persona moral y válida solo del 1 al 30 de abril de 2026, con seis combinaciones de plazo/frecuencia y datos de la fuente oficial. No se asocia automáticamente a productos/personas ni calcula interés; se exige saldo total confirmado para evaluar máximo por cliente. Falta validar más productos/segmentos con fuentes oficiales fechadas, vigencias anteriores, topes/condiciones restantes y evidencia de resultado/reinversión. Fuera de vigencia no se extrapola.

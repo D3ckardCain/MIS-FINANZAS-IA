@@ -43,6 +43,16 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await delay(250);
     assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'),'La página móvil desborda el ancho; las tablas deben desplazar internamente');
     fs.writeFileSync('artifacts/nu-mobile.png',Buffer.from((await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
+    await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+    await evaluate('document.querySelector("#rate-nav").click()');await until('document.querySelector("#rate-conditions").hidden===false');
+    await until('document.querySelectorAll("#rate-conditions table tbody tr").length===6');
+    assert.equal(await evaluate('document.querySelector("#rate-conditions-content").textContent.includes("persona moral")'),true);
+    assert.equal(await evaluate('document.querySelector("#rate-conditions-content").textContent.includes("2026-04-30")'),true);
+    assert.equal(await evaluate('document.querySelector("#rate-conditions-content").textContent.includes("9.00")'),true);
+    fs.writeFileSync('artifacts/rates-desktop.png',Buffer.from((await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
+    await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await delay(250);
+    assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'),'El catálogo de tasas desborda el ancho móvil');
+    fs.writeFileSync('artifacts/rates-mobile.png',Buffer.from((await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
     assert.deepEqual(errors,[]);console.log('Nu navegador: revisión individual, confirmación, evolución, monedas y móvil aprobados.');
   } finally {if(browser){const closed=browser.exitCode!==null?Promise.resolve():new Promise(r=>browser.once('exit',r));if(closeBrowser)await Promise.race([closeBrowser().catch(()=>{}),delay(1000)]);try{process.kill(process.platform==='win32'?browser.pid:-browser.pid,'SIGTERM');}catch(error){if(error.code!=='ESRCH')throw error;}await Promise.race([closed,delay(2000)]);}if(ws)ws.close();if(app)app.kill();try{fs.rmSync(profile,{recursive:true,force:true,maxRetries:3,retryDelay:200});}catch(error){if(!['ENOTEMPTY','EBUSY'].includes(error.code))throw error;console.log('Perfil ficticio temporal pendiente de la limpieza del ejecutor.');}}
 })().catch(error=>{console.error(error.message);process.exitCode=1;});

@@ -159,7 +159,7 @@ function renderInternalTransferSelection(data,target){
 }
 async function openCryptoBook(){
   financialPassword=null;selected=null;const data=await api('/api/crypto');renderNavigation();
-  for(const id of ['overview','detail','book'])$(id).hidden=true;$('crypto').hidden=false;$('all').classList.remove('selected');$('book-nav').classList.remove('selected');$('crypto-nav').classList.add('selected');$('crumb').textContent='Registro cripto';
+  for(const id of ['overview','detail','book','rate-conditions'])$(id).hidden=true;$('rate-nav').classList.remove('selected');$('crypto').hidden=false;$('all').classList.remove('selected');$('book-nav').classList.remove('selected');$('crypto-nav').classList.add('selected');$('crumb').textContent='Registro cripto';
   const target=$('crypto-content');target.replaceChildren(el('p',data.note,'footnote'));
   target.append(el('p',`${data.operations.length} operaciones/resúmenes · ${data.documents} capturas · ${data.unknown_fee_operations} comisiones desconocidas · ${data.pending_transfer_operations||0} patas de traspaso pendientes`,'subtitle'));
   if(data.pending_transfer_details?.length){const pending=el('section',undefined,'panel transfer-panel');pending.append(el('h2','Traspasos pendientes de evidencia'));for(const item of data.pending_transfer_details)pending.append(el('p',`${item.platform}:${item.account} · ${item.kind} · ${item.event_id||item.operation_id}: ${item.reason}`,'subtitle'));target.append(pending);}

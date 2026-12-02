@@ -152,5 +152,12 @@ class LocalHttpTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as caught:self.request('/api/absent')
         self.assertEqual(caught.exception.code,404)
 
+    def test_public_historical_rate_catalog_is_local_and_segmented(self):
+        data=self.request('/api/rate-conditions')
+        self.assertEqual(data['source_calculated_on'],'2026-04-01')
+        self.assertEqual(len(data['conditions']),6)
+        self.assertTrue(all(row['customer_segment']=='persona_moral' for row in data['conditions']))
+        self.assertTrue(all(row['valid_from']=='2026-04-01' and row['valid_to']=='2026-04-30' for row in data['conditions']))
+
 
 if __name__=='__main__':unittest.main()

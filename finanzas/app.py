@@ -10,6 +10,7 @@ from urllib.parse import unquote, urlsplit
 from .intake import Inbox, MAX_UPLOAD
 from .book import FinancialBook
 from .crypto_book import CryptoBook
+from .rate_conditions import published_conditions
 
 WEB = Path(__file__).with_name('web')
 
@@ -57,6 +58,8 @@ def make_server(path, port=0):
                 with Inbox(path) as inbox:
                     if route == '/api/state':
                         self.reply(200, dict(token=token, catalog=inbox.catalog(), documents=inbox.list())); return
+                    if route == '/api/rate-conditions':
+                        self.reply(200,published_conditions()); return
                     if route == '/api/crypto':
                         with CryptoBook(path) as book:self.reply(200,book.summary())
                         return

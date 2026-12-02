@@ -24,6 +24,13 @@ const labels = {
   rate_status:'Estado de la tasa',projected_yield_status:'Clasificación del rendimiento proyectado',
   realized_yield:'Rendimiento realizado conciliado',reinvested_amount:'Importe reinvertido confirmado',
   reinvestment_status:'Estado de reinversión',
+  product_id:'Identificador de producto',product_name:'Producto publicado',customer_segment:'Segmento',currency:'Moneda',
+  valid_from:'Oferta válida desde',valid_to:'Oferta válida hasta',calculated_on:'Calculada al',term_days:'Plazo (días)',
+  payout_mode:'Frecuencia de pago',annual_rate:'Tasa anual fija (%)',gat_nominal:'GAT nominal (%)',gat_real:'GAT real (%)',
+  min_amount:'Importe mínimo',max_balance_per_client:'Saldo máximo por cliente',commission:'Comisión',before_tax:'Antes de impuestos',
+  conditions:'Condiciones publicadas',source_organization:'Institución fuente',source_url:'Fuente oficial',source_page:'Página fuente',
+  source_calculated_on:'Fecha de cálculo de la fuente',supertasas_empresarial:'SuperTasas Empresarial',
+  persona_moral:'Persona moral',every_28_days:'Cada 28 días',on_demand:'A la vista',
   gat_nominal_reported:'GAT nominal publicado', gat_real_reported:'GAT real publicado',
   interest:'Interés', withholding:'Retención', fees:'Comisiones', vat:'IVA', isr:'ISR',
   cash_withdrawals:'Retiros en efectivo',other_charges:'Otros cargos',
@@ -175,7 +182,7 @@ function renderNavigation() {
 function showList() {
   financialPassword=null;
   $('overview').hidden = false; $('detail').hidden = true;
-  $('book').hidden = true; $('book-nav').classList.remove('selected');$('crypto').hidden=true;$('crypto-nav').classList.remove('selected');
+  $('book').hidden = true; $('book-nav').classList.remove('selected');$('crypto').hidden=true;$('crypto-nav').classList.remove('selected');$('rate-conditions').hidden=true;$('rate-nav').classList.remove('selected');
   $('page-title').textContent = selected ? name(selected) : 'Archivo financiero';
   $('crumb').textContent = selected ? name(selected) : 'Archivo financiero';
   renderNavigation(); renderDocuments();
@@ -628,7 +635,7 @@ function renderTransfers(data,target) {
 }
 async function openBook() {
   financialPassword=null;
-  $('crypto').hidden=true;$('crypto-nav').classList.remove('selected');
+  $('crypto').hidden=true;$('crypto-nav').classList.remove('selected');$('rate-conditions').hidden=true;$('rate-nav').classList.remove('selected');
   const [data,evolution,transfers]=await Promise.all([api('/api/book'),api('/api/book/evolution'),api('/api/book/transfers')]);
   selected=null;renderNavigation();
   $('overview').hidden=true;$('detail').hidden=true;$('book').hidden=false;
@@ -651,5 +658,15 @@ async function openBook() {
 }
 $('book-nav').onclick=()=>run(openBook);
 $('book-refresh').onclick=()=>run(openBook);
+async function openRateConditions(){
+  financialPassword=null;
+  const data=await api('/api/rate-conditions');
+  for(const id of ['overview','detail','book','crypto'])$(id).hidden=true;
+  $('book-nav').classList.remove('selected');$('crypto-nav').classList.remove('selected');$('all').classList.remove('selected');
+  $('rate-conditions').hidden=false;$('rate-nav').classList.add('selected');$('crumb').textContent='Tasas históricas';
+  const target=$('rate-conditions-content');target.replaceChildren();renderObject(data,target);
+}
+$('rate-nav').onclick=()=>run(openRateConditions);
+$('rate-refresh').onclick=()=>run(openRateConditions);
 run(async()=>{await refresh();showList();});
 window.addEventListener('focus',()=>{if(!busy)fetch('/api/state').then(r=>connection(r.ok)).catch(()=>connection(false));});
