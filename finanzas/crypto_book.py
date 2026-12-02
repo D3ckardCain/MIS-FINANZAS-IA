@@ -149,8 +149,8 @@ def _canonical(platform,r):
         if data['fee_amount'] is not None and kind!='derivative' and Decimal(data['fee_amount']) and not (kind in ('deposit','withdrawal') and data['fee_treatment']=='included'):
             fee_on_account=(kind not in ('deposit','withdrawal') or (kind=='withdrawal' and data['fee_payer']=='sender') or (kind=='deposit' and data['fee_payer']=='recipient'))
             if fee_on_account:effect(data['fee_asset'],Decimal(data['fee_amount']).copy_negate(),'fee')
-        if kind in ('deposit','withdrawal') and data['fee_amount'] is not None and Decimal(data['fee_amount']) and data['fee_payer']=='unknown':
-            raise ValueError('Comisión acreditada requiere identificar quién la soporta.')
+        if kind in ('deposit','withdrawal') and data['fee_amount'] is not None and Decimal(data['fee_amount']) and data['fee_payer'] not in ('sender','recipient','platform'):
+            raise ValueError('Comisión positiva requiere identificar quién la soporta.')
         if kind in ('deposit','withdrawal') and data['fee_amount'] is not None and Decimal(data['fee_amount']) and data['fee_asset']!=data['asset']:
             raise ValueError('Comisión en otro activo: la operación queda pendiente hasta implementar su efecto multidivisa.')
     identifier=_hash([platform,account,*identity])

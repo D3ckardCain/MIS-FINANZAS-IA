@@ -357,7 +357,7 @@ class CryptoBookTests(unittest.TestCase):
         self.assertEqual(self.book.summary()['pending_transfer_operations'],1)
 
     def test_transfer_principal_requires_known_fee_unit_and_event_identity(self):
-        for changes in (dict(amount_basis='unknown'),dict(fee_amount='0.1',fee_asset='BNB'),dict(txid='ABC'),dict(event_id='')):
+        for changes in (dict(amount_basis='unknown'),dict(fee_amount='0.1',fee_asset='BNB'),dict(fee_amount='0.1',fee_asset='USDT',fee_payer=None),dict(txid='ABC'),dict(event_id='')):
             r=transfer_review('withdrawal','Cuenta A','evento-7',**changes)
             self.assertFalse(self.book.preview(self.doc['id'],review=r)['can_confirm'])
 
