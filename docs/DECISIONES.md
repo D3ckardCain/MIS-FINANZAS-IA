@@ -283,3 +283,8 @@ Hey y SuperTasas etiquetan sus posiciones como observaciones documentales con do
 ## D039 — Condiciones históricas fechadas y segmentadas
 
 Una condición pública se identifica por producto, segmento legal, vigencia, fecha de cálculo/publicación, moneda, importe mínimo, saldo máximo por cliente, plazo, frecuencia de pago, tasa, GAT, comisiones y fuente/página oficial. No se resuelve la condición sin fecha, producto/segmento, plazo/frecuencia, importe y saldo total de cliente confirmados. Fecha fuera de la vigencia, otro segmento, dato ausente o ambigüedad deja el resultado sin coincidencia y sin fallback. La tasa y GAT publicados son referencia; no generan interés realizado ni sustituyen evidencia de cobro. Frecuencia de pago omitida por la fuente queda desconocida; no se infiere pago al vencimiento. Solo se registra una periodicidad cuando se publica explícitamente. El catálogo local no depende de red.
+
+
+## D040 — Fichas SuperTasas separadas por segmento
+
+La oferta de abril 2026 para persona física (p.15, tope MXN 5,000,000) y persona moral (p.16, tope MXN 8,000,000) se modela con IDs de producto, segmento, fuente y tope independientes, aunque las tasas coincidan. La ficha personal menciona que operaciones vía corresponsal pueden generar comisión adicional; se muestra como posibilidad condicional, sin valor ni cargo inferido. No aplicar reglas de un segmento al otro.

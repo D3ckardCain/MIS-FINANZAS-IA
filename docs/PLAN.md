@@ -72,3 +72,8 @@ Hey y SuperTasas conservan tasas y contratos publicados por fecha; propuestas de
 ## Tasas por producto
 
 Referencia inicial local para Crediclub SuperTasas.com Empresarial, dirigida a persona moral y válida solo del 1 al 30 de abril de 2026, con seis combinaciones de plazo/frecuencia y datos de la fuente oficial. No se asocia automáticamente a productos/personas ni calcula interés; se exige saldo total confirmado para evaluar máximo por cliente. Falta validar más productos/segmentos con fuentes oficiales fechadas, vigencias anteriores, topes/condiciones restantes y evidencia de resultado/reinversión. Fuera de vigencia no se extrapola.
+
+
+## SuperTasas segmentado por producto
+
+El catálogo local contiene dos fichas oficiales para abril de 2026: persona moral (p.16) y persona física (p.15). Se separan producto, segmento, topes y fuente/página. Los porcentajes coinciden en la publicación y no generan cálculos de rendimiento. Sigue pendiente incorporar otras vigencias y productos desde fuentes oficiales, así como conciliar rendimiento realmente cobrado y reinversiones con evidencia.

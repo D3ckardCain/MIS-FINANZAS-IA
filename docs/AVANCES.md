@@ -872,3 +872,11 @@
 - Nuevo catálogo sin llamadas de red en ejecución, API local protegida y vista de escritorio/móvil. Tarjetas legibles muestran tasas, GAT, plazo/frecuencia, topes y fuente. La resolución interna requiere fecha, producto/segmento, plazo/frecuencia, importe y saldo global explícitos; fuera de vigencia/segmento/tope no hay fallback. Frecuencia omitida por la fuente permanece desconocida, sin inferir pago al vencimiento. Sin cálculo ni asociación automática a cuenta.
 - Pruebas de condiciones/API: 7 nuevas; 47 afectadas OK. Suite completa: 746 OK en 68.8 s (739 base + 7). La primera ejecución tuvo un `ConnectionResetError` local en HTTP; la repetición completa inmediata pasó. `node --check`, `py_compile`, `git diff --check` OK. Chrome real: vista de tasas móvil/escritorio, Nu, traspasos y cripto aprobados con fixtures ficticios. Actions run 46846220318 aprobó el SHA `6f22b264d8ab63648c7876db4cafe6334735fb24`; se repetirá para el SHA documental final.
 - Fuente directa, interpretación y límites en `docs/FUENTES-TASAS.md`. Tasas no se trasladan a persona física ni a fechas no cubiertas.
+
+
+## 2026-12-02 — SuperTasas persona física segmentada
+
+- Se añadió la ficha oficial de abril 2026, página 15, como producto/segmento distinto de persona moral (p.16). Mismos plazos, tasas y GAT publicados; tope separado MXN 5,000,000 frente a MXN 8,000,000 empresarial, mínimo MXN 1 y requisitos publicados explícitos.
+- La advertencia sobre corresponsales se conserva como posibilidad de comisión adicional para persona física, sin importe ni cargo inferido. Requisitos no demuestran elegibilidad ni contratación. Sin extrapolación temporal, cálculo de intereses/ISR ni aplicación automática.
+- Pruebas afectadas: 20 OK; suite completa: 747 OK en 73.3 s. Chrome catálogo en escritorio/móvil, Nu, traspasos y cripto; `node --check`, `py_compile`, `git diff --check` OK. Artefactos solo sintéticos y locales.
+- Fuente: https://supertasas.com/costosycomisiones-04-26.pdf#page=15. PR y Actions del SHA final pendientes; issue #2 permanece abierto.

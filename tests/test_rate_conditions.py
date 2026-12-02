@@ -17,11 +17,12 @@ def find(**overrides):
 
 class HistoricalRateConditionsTests(unittest.TestCase):
     def test_official_card_is_dated_segmented_and_has_no_network_dependency(self):
-        data=published_conditions();self.assertEqual(len(data['conditions']),6)
+        data=published_conditions();self.assertEqual(len(data['conditions']),12)
         self.assertEqual(data['source_calculated_on'],'2026-04-01')
         self.assertTrue(all(row['valid_from']=='2026-04-01' and row['valid_to']=='2026-04-30' for row in data['conditions']))
-        self.assertTrue(all(row['customer_segment']=='persona_moral' for row in data['conditions']))
-        self.assertTrue(all(row['source_page']==16 and row['source_url'].startswith('https://') for row in data['conditions']))
+        self.assertEqual({row['customer_segment'] for row in data['conditions']},{'persona_moral','persona_fisica'})
+        self.assertTrue(all(row['source_page']==(15 if row['customer_segment']=='persona_fisica' else 16) for row in data['conditions']))
+        self.assertTrue(all(row['source_url'].startswith('https://') for row in data['conditions']))
 
     def test_selects_exact_term_and_interest_payout_mode(self):
         unspecified=find();every_28=find(payout_mode='every_28_days')
@@ -56,6 +57,14 @@ class HistoricalRateConditionsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'Fecha'):
             find(operation_date=None)
 
+    def test_personal_and_business_segments_are_separate_and_keep_commission_caveat(self):
+        personal=find(product_id='supertasas_personal',customer_segment='persona_fisica',
+            client_total_balance=D('5000000'))
+        self.assertEqual(personal.max_balance_per_client,D('5000000'))
+        self.assertIn('corresponsales',personal.commission_conditions)
+        self.assertIsNone(find(product_id='supertasas_personal',customer_segment='persona_fisica',
+            client_total_balance=D('5000000.01')))
+        self.assertIsNone(find(product_id='supertasas_empresarial',customer_segment='persona_fisica'))
 
 if __name__=='__main__':
     unittest.main()
