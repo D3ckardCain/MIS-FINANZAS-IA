@@ -1,8 +1,10 @@
 """Registro cripto ficticio: identidades, activos, comisiones y observaciones."""
 from pathlib import Path
 import copy
+from decimal import Decimal
 import tempfile
 import unittest
+from urllib.error import HTTPError
 from unittest.mock import patch
 
 from finanzas.crypto_book import CryptoBook
@@ -38,6 +40,12 @@ def derivative_review():
 def bot_review():
     return dict(account='Cuenta principal',kind='bot_summary',occurred_at='2026-01-06T12:00:00Z',status='snapshot',verified=True,
         bot_id='bot-FICTICIO',profit_amount='5',asset='USDT')
+
+def transfer_review(kind,account,event,**changes):
+    data=dict(account=account,kind=kind,occurred_at='2026-01-06T12:00:00Z',status='completed',verified=True,
+        transaction_id='evento-plataforma-'+event,event_id=event,txid='a'*64,network='ethereum',asset='USDT',
+        principal_amount='10',amount_basis='net',fee_treatment='separate',fee_amount=None,fee_asset=None)
+    data.update(changes);return data
 
 
 class CryptoBookTests(unittest.TestCase):
@@ -172,6 +180,120 @@ class CryptoBookTests(unittest.TestCase):
         self.confirm(self.upload(extra='Ejecución minúscula'),review(trade_id='fill-001'))
         self.assertEqual(len(self.book.summary()['operations']),4)
 
+    def test_deposit_withdrawal_keep_principal_fee_and_unknown_distinct(self):
+        out=self.upload(extra='Retiro ficticio');self.confirm(out,transfer_review('withdrawal','Cuenta A','evento-1',fee_amount='0.1',fee_asset='USDT'))
+        incoming=self.upload(extra='Depósito ficticio');self.confirm(incoming,transfer_review('deposit','Cuenta B','evento-2'))
+        summary=self.book.summary();self.assertEqual(summary['pending_transfer_operations'],2)
+        self.assertEqual({d['recorded_change'] for d in summary['asset_changes']},{'-10.1','10'})
+        self.assertIsNone(next(o for o in summary['operations'] if o['kind']=='deposit')['fee_amount'])
+
+    def test_transfer_requires_exact_pair_ownership_and_stale_plan_is_rejected(self):
+        out=self.upload(extra='Retiro');self.confirm(out,transfer_review('withdrawal','Cuenta A','evento-3',fee_amount='0.1',fee_asset='USDT'))
+        incoming=self.upload(extra='Depósito');self.confirm(incoming,transfer_review('deposit','Cuenta B','evento-4',fee_amount='0.1',fee_asset='USDT'))
+        self.assertEqual(len(self.book.transfer_suggestions()),1)
+        blocked=self.book.transfer_plan(self.book.summary()['operations'][0]['id'],self.book.summary()['operations'][1]['id'])
+        self.assertFalse(blocked['can_confirm'])
+        ids={o['kind']:o['id'] for o in self.book.summary()['operations']}
+        stale=self.book.transfer_plan(ids['withdrawal'],ids['deposit'],ownership_confirmed=True);self.assertTrue(stale['can_confirm'])
+        self.confirm(self.upload(extra='Resumen que cambia estado'),bot_review())
+        with self.assertRaises(ValueError):self.book.confirm_transfer(ids['withdrawal'],ids['deposit'],ownership_confirmed=True,plan_hash=stale['plan_hash'])
+        plan=self.book.transfer_plan(ids['withdrawal'],ids['deposit'],ownership_confirmed=True);self.assertTrue(plan['can_confirm'])
+        self.book.confirm_transfer(ids['withdrawal'],ids['deposit'],ownership_confirmed=True,plan_hash=plan['plan_hash'])
+        self.assertTrue(self.book.confirm_transfer(ids['withdrawal'],ids['deposit'],ownership_confirmed=True,plan_hash=plan['plan_hash'])['duplicate'])
+        summary=self.book.summary();self.assertEqual(summary['pending_transfer_operations'],0)
+        self.assertEqual({d['recorded_change'] for d in summary['asset_changes']},{'-10.1','9.9'})
+        self.assertEqual({d['recorded_change'] for d in summary['external_asset_changes']},{'-0.1','-0.1'})
+        with CryptoBook(self.path) as reopened:
+            self.assertEqual(len(reopened.summary()['transfers']),1)
+            self.assertTrue(reopened.confirm_transfer(ids['withdrawal'],ids['deposit'],ownership_confirmed=True,plan_hash='retry')['duplicate'])
+            self.assertEqual(len(reopened.summary()['transfers']),1)
+
+    def test_transfer_mismatched_network_asset_amount_basis_or_txid_stays_pending(self):
+        out=self.upload(extra='Retiro');self.confirm(out,transfer_review('withdrawal','Cuenta A','evento-5'))
+        variants=(dict(network='polygon'),dict(asset='BTC'),dict(principal_amount='9'),dict(amount_basis='gross'),dict(txid='b'*64))
+        for index,changes in enumerate(variants):
+            incoming=self.upload(extra='Depósito incompatible '+str(index))
+            self.confirm(incoming,transfer_review('deposit','Cuenta B','evento-6-'+str(index),**changes))
+            ids={o.get('event_id'):o['id'] for o in self.book.summary()['operations'] if o['kind'] in ('deposit','withdrawal')}
+            self.assertFalse(self.book.transfer_plan(ids['evento-5'],ids['evento-6-'+str(index)],ownership_confirmed=True)['can_confirm'])
+        self.assertEqual(self.book.summary()['transfer_suggestions'],[])
+        self.assertTrue(all('exactos' in x['reason'] for x in self.book.summary()['pending_transfer_details']))
+
+    def test_gross_fee_and_fee_altered_principal_stay_pending_without_net_inference(self):
+        out=self.upload(extra='Retiro bruto con comisión')
+        gross=transfer_review('withdrawal','Cuenta A','evento-bruto',amount_basis='gross',fee_treatment='included',fee_amount='0.1',fee_asset='USDT')
+        blocked=self.book.preview(out['id'],review=gross)
+        self.assertFalse(blocked['can_confirm']);self.assertIn('tratamiento desconocido',blocked['issues'][0])
+        for treatment,amount,asset in (('unknown',None,None),('included','0.1','USDT')):
+            unknown=transfer_review('withdrawal','Cuenta A','evento-tratamiento-'+treatment,fee_treatment=treatment,fee_amount=amount,fee_asset=asset)
+            self.assertFalse(self.book.preview(out['id'],review=unknown)['can_confirm'])
+        out=self.upload(extra='Retiro neto con comisión')
+        self.confirm(out,transfer_review('withdrawal','Cuenta A','evento-neto-out',principal_amount='10',fee_amount='0.1',fee_asset='USDT'))
+        incoming=self.upload(extra='Depósito neto menor por fee')
+        self.confirm(incoming,transfer_review('deposit','Cuenta B','evento-neto-in',principal_amount='9.9'))
+        summary=self.book.summary()
+        self.assertEqual(summary['transfer_suggestions'],[]);self.assertEqual(summary['pending_transfer_operations'],2)
+        self.assertTrue(all('principal' in x['reason'] for x in summary['pending_transfer_details']))
+
+    def test_gross_principal_and_separately_charged_fees_link_without_fee_netting(self):
+        outgoing=self.upload(extra='Retiro bruto fee separado')
+        self.confirm(outgoing,transfer_review('withdrawal','Cuenta A','evento-bruto-out',amount_basis='gross',fee_amount='0.1',fee_asset='USDT'))
+        incoming=self.upload(extra='Depósito bruto fee separado')
+        self.confirm(incoming,transfer_review('deposit','Cuenta B','evento-bruto-in',amount_basis='gross',fee_amount='0.2',fee_asset='USDT'))
+        summary=self.book.summary();self.assertEqual(len(summary['transfer_suggestions']),1)
+        ids={op['kind']:op['id'] for op in summary['operations']}
+        plan=self.book.transfer_plan(ids['withdrawal'],ids['deposit'],ownership_confirmed=True);self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.book.confirm_transfer(ids['withdrawal'],ids['deposit'],ownership_confirmed=True,plan_hash=plan['plan_hash'])
+        linked=self.book.summary()
+        self.assertEqual({(x['account'],x['asset'],x['recorded_change']) for x in linked['asset_changes']},{('cuenta a','USDT','-10.1'),('cuenta b','USDT','9.8')})
+        self.assertEqual(sum((Decimal(x['recorded_change']) for x in linked['external_asset_changes']),Decimal(0)),Decimal('-0.3'))
+
+    def test_ambiguous_txid_candidates_are_not_suggested_or_linkable(self):
+        out_a=self.upload(extra='Retiro cuenta A');self.confirm(out_a,transfer_review('withdrawal','Cuenta A','evento-amb-a'))
+        out_b=self.upload(extra='Retiro cuenta B');self.confirm(out_b,transfer_review('withdrawal','Cuenta B','evento-amb-b'))
+        incoming=self.upload(extra='Depósito cuenta C');self.confirm(incoming,transfer_review('deposit','Cuenta C','evento-amb-in'))
+        summary=self.book.summary();self.assertEqual(summary['transfer_suggestions'],[])
+        self.assertEqual(summary['pending_transfer_operations'],3)
+        self.assertTrue(all('Varios candidatos' in x['reason'] for x in summary['pending_transfer_details']))
+        operations={o['event_id']:o['id'] for o in summary['operations']}
+        plan=self.book.transfer_plan(operations['evento-amb-a'],operations['evento-amb-in'],ownership_confirmed=True)
+        self.assertFalse(plan['can_confirm']);self.assertTrue(any('ambigua' in x for x in plan['issues']))
+
+    def test_transfer_insert_failure_rolls_back_link_and_retry_preserves_neutrality(self):
+        out=self.upload(extra='Retiro rollback');self.confirm(out,transfer_review('withdrawal','Cuenta A','evento-rollback-out',fee_amount='0.1',fee_asset='USDT'))
+        incoming=self.upload(extra='Depósito rollback');self.confirm(incoming,transfer_review('deposit','Cuenta B','evento-rollback-in',fee_amount='0.2',fee_asset='USDT'))
+        ids={o['kind']:o['id'] for o in self.book.summary()['operations']}
+        plan=self.book.transfer_plan(ids['withdrawal'],ids['deposit'],ownership_confirmed=True)
+        save=self.book._save_transfer
+        def fail_after_write(*args):save(*args);raise ValueError('synthetic failure after link insert')
+        with patch.object(self.book,'_save_transfer',side_effect=fail_after_write):
+            with self.assertRaisesRegex(ValueError,'failure after link insert'):
+                self.book.confirm_transfer(ids['withdrawal'],ids['deposit'],ownership_confirmed=True,plan_hash=plan['plan_hash'])
+        after_failure=self.book.summary()
+        self.assertEqual(after_failure['transfers'],[]);self.assertEqual(after_failure['pending_transfer_operations'],2)
+        self.assertEqual({x['recorded_change'] for x in after_failure['asset_changes']},{'-10.1','9.8'})
+        plan=self.book.transfer_plan(ids['withdrawal'],ids['deposit'],ownership_confirmed=True)
+        self.book.confirm_transfer(ids['withdrawal'],ids['deposit'],ownership_confirmed=True,plan_hash=plan['plan_hash'])
+        linked=self.book.summary();self.assertEqual(len(linked['transfers']),1)
+        self.assertEqual({x['recorded_change'] for x in linked['asset_changes']},{'-10.1','9.8'})
+        external=sum((Decimal(x['recorded_change']) for x in linked['external_asset_changes']),Decimal(0))
+        self.assertEqual(external,Decimal('-0.3'))
+
+    def test_same_transfer_identity_conflict_does_not_overwrite_or_link(self):
+        first=self.upload(extra='Retiro original')
+        self.confirm(first,transfer_review('withdrawal','Cuenta A','evento-conflicto'))
+        conflict=self.upload(extra='Retiro corregido con otro principal')
+        review_conflict=transfer_review('withdrawal','Cuenta A','evento-conflicto',principal_amount='11')
+        plan=self.book.preview(conflict['id'],review=review_conflict)
+        self.assertFalse(plan['can_confirm']);self.assertIn('datos distintos',plan['issues'][0])
+        self.assertEqual(len(self.book.summary()['operations']),1)
+        self.assertEqual(self.book.summary()['pending_transfer_operations'],1)
+
+    def test_transfer_principal_requires_known_fee_unit_and_event_identity(self):
+        for changes in (dict(amount_basis='unknown'),dict(fee_amount='0.1',fee_asset='BNB'),dict(txid='ABC'),dict(event_id='')):
+            r=transfer_review('withdrawal','Cuenta A','evento-7',**changes)
+            self.assertFalse(self.book.preview(self.doc['id'],review=r)['can_confirm'])
+
 
 class CryptoHttpTests(unittest.TestCase):
     setUp=test_intake.LocalHttpTests.setUp
@@ -183,12 +305,83 @@ class CryptoHttpTests(unittest.TestCase):
         from urllib.request import urlopen
         with urlopen(self.url+'/api/documents/'+doc['id']+'/image') as image:
             self.assertEqual(image.headers['Content-Type'],'image/png');self.assertEqual(image.read(),raw)
+        from finanzas.intake import analyze
+        from finanzas.imaging import LocalOcr
+        reviewed=analyze(raw,engine=LocalOcr())
+        self.assertEqual(reviewed['format'],'image')
         p=self.request('/api/documents/'+doc['id']+'/crypto-plan');self.assertFalse(p['can_confirm'])
         p=self.request('/api/documents/'+doc['id']+'/crypto-plan',dict(revision=1,review=review()))
         self.assertTrue(p['can_confirm'],p['issues'])
         self.request('/api/documents/'+doc['id']+'/crypto-confirm',dict(revision=1,review=review(),plan_hash=p['plan_hash']))
         registry=self.request('/api/crypto');self.assertEqual(registry['documents'],1);self.assertEqual(len(registry['operations']),1)
         self.assertEqual(self.request('/api/book')['documents'],0)
+
+    def test_wallet_identification_is_explicit_versioned_and_not_catalog_institution(self):
+        raw=picture(['Aplicación propia ficticia','Tipo: Withdrawal','Amount: 1.25 USDT','Network: Ethereum','Transaction hash: '+'a'*64,'Status: Completed'])
+        doc=self.request('/api/upload',raw,raw=True)
+        catalog=self.request('/api/state')['catalog'];self.assertNotIn('wallet',{i['key'] for i in catalog['institutions']})
+        with self.assertRaises(HTTPError) as bypass:self.request('/api/documents/'+doc['id']+'/reprocess',dict(revision=1,institution='wallet'))
+        self.assertEqual(bypass.exception.code,400)
+        self.assertIsNone(self.request('/api/documents/'+doc['id'])['result']['institution'])
+        identified=self.request('/api/documents/'+doc['id']+'/wallet-identify',dict(revision=1,acknowledged=True))
+        self.assertEqual(identified['result']['institution'],'wallet');self.assertEqual(identified['revision'],2)
+        with self.assertRaises(Exception):self.request('/api/documents/'+doc['id']+'/wallet-identify',dict(revision=1,acknowledged=True))
+
+    def test_deposit_withdrawal_and_transfer_plan_confirmation_over_http_with_synthetic_ocr(self):
+        def upload(platform,kind,event,account,fee):
+            lines=[platform,'Type: '+kind,'Transaction ID: platform-'+event,'Event ID: '+event,'TXID: '+'b'*64,
+                'Network: Ethereum','Amount: 10 USDT','Fee: '+fee+' USDT','Time: 2026-01-06 12:00:00','Status: Completed']
+            raw=picture(lines)
+            with Inbox(Path(self.tmp.name)/'inbox.db') as inbox:return inbox.upload(raw,'CAPTURA FICTICIA.png',engine=FixedEngine(evidence(lines)))
+        outgoing=upload('BingX','Withdrawal','row-out','Cuenta origen','0.1')
+        incoming=upload('Pionex','Deposit','row-in','Cuenta destino','0.2')
+        out_review=transfer_review('withdrawal','Cuenta origen','row-out',transaction_id='platform-row-out',fee_amount='0.1',fee_asset='USDT')
+        in_review=transfer_review('deposit','Cuenta destino','row-in',transaction_id='platform-row-in',fee_amount='0.2',fee_asset='USDT')
+        for doc,review in ((outgoing,out_review),(incoming,in_review)):
+            plan=self.request('/api/documents/'+doc['id']+'/crypto-plan',dict(revision=1,review=review))
+            self.assertTrue(plan['can_confirm'],plan['issues'])
+            self.request('/api/documents/'+doc['id']+'/crypto-confirm',dict(revision=1,review=review,plan_hash=plan['plan_hash']))
+        registry=self.request('/api/crypto');self.assertEqual(registry['pending_transfer_operations'],2)
+        ids={op['kind']:op['id'] for op in registry['operations']}
+        plan=self.request('/api/crypto/transfers/plan',dict(outgoing_id=ids['withdrawal'],incoming_id=ids['deposit'],ownership_confirmed=True))
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.request('/api/crypto/transfers/confirm',dict(outgoing_id=ids['withdrawal'],incoming_id=ids['deposit'],ownership_confirmed=True,plan_hash=plan['plan_hash']))
+        registry=self.request('/api/crypto');self.assertEqual(registry['pending_transfer_operations'],0);self.assertEqual(len(registry['transfers']),1)
+        self.assertEqual({x['recorded_change'] for x in registry['external_asset_changes']},{'-0.1','-0.2'})
+
+    def test_ambiguous_transfer_matches_remain_pending_over_http(self):
+        operations=[]
+        for platform,kind,event,account in (('BingX','Withdrawal','http-out-a','Cuenta A'),('BingX','Withdrawal','http-out-b','Cuenta B'),('Pionex','Deposit','http-in','Cuenta C')):
+            lines=[platform,'Type: '+kind,'Transaction ID: platform-'+event,'Event ID: '+event,'TXID: '+'e'*64,
+                'Network: Ethereum','Amount: 4 USDT','Time: 2026-01-06 12:00:00','Status: Completed']
+            raw=picture(lines)
+            with Inbox(Path(self.tmp.name)/'inbox.db') as inbox:doc=inbox.upload(raw,'CAPTURA FICTICIA '+event+'.png',engine=FixedEngine(evidence(lines)))
+            review=transfer_review('withdrawal' if kind=='Withdrawal' else 'deposit',account,event,transaction_id='platform-'+event,txid='e'*64)
+            plan=self.request('/api/documents/'+doc['id']+'/crypto-plan',dict(revision=1,review=review))
+            self.assertTrue(plan['can_confirm'],plan['issues'])
+            self.request('/api/documents/'+doc['id']+'/crypto-confirm',dict(revision=1,review=review,plan_hash=plan['plan_hash']))
+            operations.append((event,plan['operation_id']))
+        registry=self.request('/api/crypto')
+        self.assertEqual(registry['transfer_suggestions'],[]);self.assertEqual(registry['pending_transfer_operations'],3)
+        self.assertTrue(all('Varios candidatos' in x['reason'] for x in registry['pending_transfer_details']))
+        out=next(identifier for event,identifier in operations if event=='http-out-a');incoming=next(identifier for event,identifier in operations if event=='http-in')
+        plan=self.request('/api/crypto/transfers/plan',dict(outgoing_id=out,incoming_id=incoming,ownership_confirmed=True))
+        self.assertFalse(plan['can_confirm']);self.assertTrue(any('ambigua' in x for x in plan['issues']))
+
+    def test_wallet_identification_and_crypto_confirmation_http_with_synthetic_ocr(self):
+        lines=['Cold storage','Type: Withdrawal','Transaction ID: wallet-op-001','Event ID: wallet-row-001','TXID: '+'c'*64,
+            'Network: Ethereum','Amount: 1.25 BTC','Time: 2026-01-06 12:00:00','Status: Completed']
+        raw=picture(lines)
+        with Inbox(Path(self.tmp.name)/'inbox.db') as inbox:doc=inbox.upload(raw,'WALLET FICTICIA.png',engine=FixedEngine(evidence(lines)))
+        from unittest.mock import patch
+        with patch('finanzas.imaging.LocalOcr',return_value=FixedEngine(evidence(lines))):
+            identified=self.request('/api/documents/'+doc['id']+'/wallet-identify',dict(revision=1,acknowledged=True))
+        self.assertEqual(identified['result']['institution'],'wallet')
+        review=transfer_review('withdrawal','cold wallet','wallet-row-001',transaction_id='wallet-op-001',asset='BTC',principal_amount='1.25',fee_amount=None,fee_asset=None)
+        plan=self.request('/api/documents/'+doc['id']+'/crypto-plan',dict(revision=2,review=review))
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.request('/api/documents/'+doc['id']+'/crypto-confirm',dict(revision=2,review=review,plan_hash=plan['plan_hash']))
+        self.assertEqual(self.request('/api/crypto')['operations'][0]['platform'],'wallet')
 
 
 if __name__=='__main__':unittest.main()

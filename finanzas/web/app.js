@@ -282,7 +282,7 @@ async function openDocument(id) {
   $('review-state').textContent=current.review==='reviewed'?'Documento marcado como revisado':'Revisión documental pendiente';
   $('review').textContent=current.review==='reviewed'?'Devolver a pendientes':'Marcar como revisado';
   renderView();
-  const isCrypto=['bingx','pionex'].includes(result.institution)&&result.format==='image';
+  const isCrypto=(['bingx','pionex','wallet'].includes(result.institution)||(!result.institution&&result.format==='image'&&!result.candidates?.length))&&result.format==='image';
   $('financial-import').hidden=isCrypto;$('crypto-review').hidden=!isCrypto;
   if(isCrypto)await showCryptoReview();
   if(['openbank','mifel','bancoppel','didi','fondeadora','plata','supertasas','hey','kapital','doopla','fintual','yotepresto','cetesdirecto','nu'].includes(result.institution) && result.format==='pdf')showPlan(await api('/api/documents/'+id+'/plan'));
