@@ -189,7 +189,7 @@ class CryptoBookTests(unittest.TestCase):
     def test_cross_asset_fee_missing_account_reference_or_separate_treatment_stays_pending(self):
         doc=self.upload(extra='Fee cruzada incompleta')
         base=dict(asset='ETH',principal_amount='10',fee_amount='0.01',fee_asset='BNB',fee_payer='sender',fee_account='Cuenta fees',fee_reference='fee-ref')
-        variants=(dict(fee_account=None),dict(fee_reference=None),dict(fee_treatment='included',amount_sent='10',amount_received='10'),dict(amount_sent='10',amount_received='9'))
+        variants=(dict(fee_account=None),dict(fee_reference=None),dict(fee_treatment='included',amount_sent='10',amount_received='10'),dict(amount_sent='10',amount_received='9'),dict(fee_asset='ETH',fee_treatment='included',fee_amount='1',amount_sent='10',amount_received='9',fee_account='Otra cuenta',fee_reference='fee-ref'))
         for index,changes in enumerate(variants):
             r=transfer_review('withdrawal','Cuenta A','fee-invalid-'+str(index),**(base|changes))
             result=self.book.preview(doc['id'],review=r)
