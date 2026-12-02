@@ -897,3 +897,12 @@
 - Validación local: suite completa **757/757 en 82.6 s**; módulo cripto/API **54/54 en 12.3 s**, incluye OCR HTTP real; Chrome cripto desktop/móvil, `py_compile`, `node --check` y `git diff --check` aprobados.
 - Entorno local: Python 3.11.9, SQLite 3.45.1, Pillow 13.0.0, pypdf 6.10.0, Tesseract 5.5.5/Leptonica 1.87.0 con modelos `eng`/`spa`; versión e instalación local reproducible en `ENTORNO-TESSERACT-WINDOWS.md`.
 - Datos y capturas de pruebas son ficticios/locales; no se subieron documentos ni datos personales. Pending: Actions y revisión del SHA final del PR; issue #2 abierto. Puentes, conversiones, pagadores externos no modelados y balances completos permanecen fuera/pendientes.
+
+
+## 2026-12-02 — Correcciones de revisión para comisiones cripto
+
+- Se atendieron los dos hallazgos P2 del PR #13: una fee en otro activo no justifica diferencias entre enviado/recibido del principal cuando ambos importes están acreditados; y la revisión de enlaces y tramos muestra cuenta efectiva por efecto, cuenta de cargo y referencia. Diferencias no explicadas permanecen pendientes.
+- Prueba regresiva para importes incompatibles; el smoke Chrome comprueba cuenta/ref y cuenta efectiva antes de confirmar pareja y tramo.
+- Suite completa local: **757/757 en 80.454 s**; módulo cripto/API: **54/54 en 12.124 s**, incluye OCR HTTP real; smoke Chrome cripto desktop/móvil. `node --check`, `py_compile` y `git diff --check` aprobados en la rama reconstruida. Fixtures ficticios/locales.
+- Entorno local: Python 3.11.9, SQLite 3.45.1, Pillow 13.0.0, pypdf 6.10.0, Tesseract 5.5.5, Leptonica 1.87.0 y modelos `eng`/`spa`; reproducción en `docs/ENTORNO-TESSERACT-WINDOWS.md`.
+- Actions y revisión del nuevo SHA pendientes. Checkout `main` y rama de recuperación intactos; PR #12 sustituido, issue #2 abierto.
