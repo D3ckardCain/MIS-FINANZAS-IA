@@ -1,6 +1,6 @@
 'use strict';
 const $ = id => document.getElementById(id);
-let state, current, financialPlan, financialPassword = null, selected = null, lane = 'debit', busy = false;
+let state, current, financialPlan, financialPassword = null, selected = null, lane = 'debit', busy = false, heyReinvestmentSelectionVersion = 0;
 const labels = {
   nu_summary_observation:'Resumen global Nu observado',nu_changes_observation:'Cambios documentales por Cajita',nu_freeze_observations:'Congelamientos y liberaciones observados',
   cajitas_aggregate:'Cajitas · agregado',cajita:'Cajita',collateral:'Crédito con garantía',guarantee:'Garantía',
@@ -506,15 +506,20 @@ function showPlan(plan) {
       const source=el('button','Abrir documento original');source.onclick=()=>run(()=>openDocument(current.id));evidence.append(source);field.append(evidence);
       const caption=el('label',undefined,'opening-review'),check=el('input');check.type='checkbox';
       check.checked=selected.includes(proposal.proposal_id);check.setAttribute('aria-label',`Confirmar reinversión Hey ${proposal.previous_contract} a ${proposal.next_contract}`);
-      check.addEventListener('change',()=>{financialPlan=null;$('confirm').hidden=true;$('confirm').disabled=true;});
+      check.addEventListener('change',()=>{heyReinvestmentSelectionVersion++;financialPlan=null;$('confirm').hidden=true;$('confirm').disabled=true;});
       caption.append(check,el('span',` Revisé las cuatro filas y confirmo esta renovación como reinversión (${proposal.status==='confirmed_in_plan'?'seleccionada para el plan':'pendiente de confirmación'}).`));field.append(caption);checks.push({proposal,check});group.append(field);
     }
     const apply=el('button','Aplicar revisión de renovaciones Hey');apply.onclick=()=>run(async()=>{
       const ids=checks.filter(item=>item.check.checked).map(item=>item.proposal.proposal_id);
+      const selectionVersion=heyReinvestmentSelectionVersion,documentId=current.id,revision=plan.revision;
       const operation_review={...(plan.operation_review||{}),hey_reinvestment_ids:ids};
-      showPlan(await api('/api/documents/'+current.id+'/plan',{revision:plan.revision,
+      const response=await api('/api/documents/'+documentId+'/plan',{revision,
         currency_confirmation:plan.currency_confirmation||null,cash_opening_confirmation:plan.cash_opening_confirmation||null,
-        operation_review,password:financialPassword}));
+        operation_review,password:financialPassword});
+      if(selectionVersion!==heyReinvestmentSelectionVersion || current?.id!==documentId || current?.revision!==revision) {
+        message('La selección de reinversión cambió durante la respuesta; el plan anterior se descartó. Aplica otra vez la selección visible.');return;
+      }
+      showPlan(response);
     });group.append(apply);panel.append(group);
   }
   const product=row=>row.role==='cajita'?'Cajita · '+row.product_name:row.role==='cajitas_aggregate'?'Cajitas · agregado':row.role==='collateral'?'Crédito con garantía':row.role==='fund_cash'?'Efectivo del portafolio':row.role==='transit'?'Cuenta de paso':row.shared_account?'Cuenta remunerada · ambas vistas':laneLabel(row.lane);

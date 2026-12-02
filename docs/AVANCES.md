@@ -885,7 +885,7 @@
 ## 2026-12-02 — Confirmación explícita de reinversión Hey
 
 - Hey detectaba una candidata con cuatro filas de la misma fecha, pero hasta ahora solo la mostraba pendiente. Se añade selección/revisión por propuesta, contratos, fecha, importe y referencias de evidencia.
-- Solo confirma si principal devuelto + interés pagado - ISR retenido coincide exactamente con apertura. Se enlazan solo devolución de principal y nueva apertura; interés cobrado e ISR siguen separados. Hash liga la selección, un cambio invalida el plan y la confirmación mantiene atomicidad/rollback/idempotencia.
+- Solo confirma si principal devuelto + interés pagado - ISR retenido coincide exactamente con apertura. Se enlazan solo devolución de principal y nueva apertura; interés cobrado e ISR siguen separados. Hash liga la selección y versión local descarta respuestas HTTP obsoletas; la prueba Chrome retrasa la respuesta y cambia la casilla antes de liberarla. La confirmación mantiene atomicidad/rollback/idempotencia.
 - El ledger admite la pareja de reinversión dentro de la misma cuenta/producto con importes distintos después de la revisión especializada; no cambian las reglas de transferencias propias.
 - Suite: 751/751 en 71.7 s; 61 pruebas afectadas; Chrome Hey desktop/móvil con revisión visual, y smokes Nu/traspasos/cripto desktop/móvil. node --check, py_compile, git diff --check OK. Datos/capturas sintéticos locales.
 - Pendiente Actions para el SHA del PR; otros formatos/productos de reinversión siguen fuera.
