@@ -62,3 +62,8 @@ YoTePresto: pagos múltiples y cancelaciones de préstamo, pago, comisión y ret
 
 
 Nu: integración financiera de agregados implementada con revisión explícita por producto; no asigna globales automáticamente ni deduce pagos diarios. Cajitas individuales con apertura/cierre/bruto/ISR acreditados y cashback explícito implementados. Datos no publicados, contratos/devengo e imágenes financieras conservan el alcance documental; no se inventan ni bloquean el desarrollo.
+
+
+## Tasas históricas y reinversión
+
+Hey y SuperTasas conservan tasas y contratos publicados por fecha; propuestas de renovación no confirman reinversión. El ledger ya separa reinversión explícita vinculada del capital externo. Este incremento uniforma origen/localizador, observación de tasa, estimación proyectada y valores desconocidos para realizado/reinversión. No calcula rendimientos ni incorpora catálogo externo. Siguen pendientes vigencias comerciales, escalones, topes, plazos y elegibilidad por producto desde fuentes oficiales fechadas, además de una revisión visual específica de estos planes.

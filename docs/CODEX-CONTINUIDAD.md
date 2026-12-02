@@ -40,3 +40,10 @@ Limitaciones: puentes/conversiones, fees en otro activo o no acreditadas, difere
 - Restricción local anterior: fetch remoto falla `Could not resolve host: github.com`; operaciones Git de índice/ORIG_HEAD fallan `Permission denied`. No cambiar ACL ni usar reset/clean. Se puede continuar con GitHub Git Database API y mantener la copia local intacta.
 - Configurar OCR por proceso de PowerShell antes de pruebas HTTP/Chrome: `.venv\tesseract\bin` y `.venv\build\msys64\mingw64\bin` al inicio de PATH; `TESSDATA_PREFIX=.venv\tesseract\share\tessdata`; navegador usa Python de `.venv`.
 - Límites no resueltos: reconciliación de fees en otro activo o soportadas por tercero, evidencia no concluyente, bridges/conversiones, saldo completo y declaración blockchain de propiedad. No crear sugerencias solo por fechas/importes. Después de validar fees y transferencias sin TXID, avanzar a tasas históricas/reinversión solo si resta ventana, documentando fuentes oficiales fechadas.
+
+
+## Continuidad posterior a PR #5 — 2026-12-02
+
+`main` remoto: `13aa82f4e50e248268b9cd0ecf108ca8e8946606`; PR #5 integrado con Actions aprobado para HEAD `6108955b818b233215cbb2e86232fdf1d1693f25`. Issue #2 permanece abierto. La rama `codex/historical-terms-provenance` parte de este main. El checkout local conserva cambios anteriores de PR #5 contra refs viejos; no se usó reset/clean ni se cambiaron permisos. Tesseract local 5.5.5/Leptonica 1.87.0 según `docs/ENTORNO-TESSERACT-WINDOWS.md`.
+
+Tasas/reinversión: Hey ya entrega contratos fechados y propuestas con evidencia; SuperTasas expone tasas y proyecciones; el ledger soporta vínculos explícitos de reinversión. El cambio normaliza su procedencia y estatus sin calcular rendimiento. 739 tests OK y Chrome desktop/móvil Nu/traspasos/cripto OK; CI/Actions del PR nuevo queda pendiente. Limitaciones y siguiente alcance, en D038/PLAN: catálogo de condiciones históricas oficiales (vigencia, plazos, topes, escalones y elegibilidad) y fixture visual específico de términos Hey/SuperTasas.

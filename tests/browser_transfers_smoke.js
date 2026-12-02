@@ -7,7 +7,9 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
 const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(Error('Tiempo de espera agotado')),ms).unref())]);
 (async()=>{
   assert.equal(typeof WebSocket,'function','La prueba requiere Node con WebSocket nativo');
-  const chrome=process.env.CHROME_BIN||['google-chrome','google-chrome-stable','chromium','chromium-browser'].find(bin=>spawnSync('which',[bin]).status===0);
+  const windowsCandidates=process.platform==='win32'?[path.join(process.env.PROGRAMFILES||'C:/Program Files','Google/Chrome/Application/chrome.exe'),path.join(process.env['PROGRAMFILES(X86)']||'C:/Program Files (x86)','Google/Chrome/Application/chrome.exe'),path.join(process.env.LOCALAPPDATA||'','Google/Chrome/Application/chrome.exe')]:[];
+  const finder=process.platform==='win32'?'where.exe':'which';
+  const chrome=process.env.CHROME_BIN||windowsCandidates.find(bin=>fs.existsSync(bin))||['google-chrome','google-chrome-stable','chromium','chromium-browser'].find(bin=>spawnSync(finder,[bin]).status===0);
   assert.ok(chrome,'Chrome no está instalado en este ejecutor');
   const profile=fs.mkdtempSync(path.join(os.tmpdir(),'transfers-browser-'));let app,browser,ws,closeBrowser;
   try {
@@ -46,5 +48,5 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'),'Desbordamiento del panel de traspasos en móvil');
     fs.writeFileSync('artifacts/traspasos-mobile.png',Buffer.from((await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
     assert.deepEqual(errors,[]);console.log('Traspasos navegador: selección, acreditación, plan, confirmación, evolución y móvil aprobados.');
-  } finally {if(browser){const closed=browser.exitCode!==null?Promise.resolve():new Promise(r=>browser.once('exit',r));if(closeBrowser)await Promise.race([closeBrowser().catch(()=>{}),delay(1000)]);try{process.kill(-browser.pid,'SIGTERM');}catch(error){if(error.code!=='ESRCH')throw error;}await Promise.race([closed,delay(2000)]);}if(ws)ws.close();if(app)app.kill();try{fs.rmSync(profile,{recursive:true,force:true,maxRetries:3,retryDelay:200});}catch(error){if(!['ENOTEMPTY','EBUSY'].includes(error.code))throw error;console.log('Perfil ficticio temporal pendiente de la limpieza del ejecutor.');}}
+  } finally {if(browser){const closed=browser.exitCode!==null?Promise.resolve():new Promise(r=>browser.once('exit',r));if(closeBrowser)await Promise.race([closeBrowser().catch(()=>{}),delay(1000)]);try{process.kill(process.platform==='win32'?browser.pid:-browser.pid,'SIGTERM');}catch(error){if(error.code!=='ESRCH')throw error;}await Promise.race([closed,delay(2000)]);}if(ws)ws.close();if(app)app.kill();try{fs.rmSync(profile,{recursive:true,force:true,maxRetries:3,retryDelay:200});}catch(error){if(!['ENOTEMPTY','EBUSY'].includes(error.code))throw error;console.log('Perfil ficticio temporal pendiente de la limpieza del ejecutor.');}}
 })().catch(error=>{console.error(error.message);process.exitCode=1;});

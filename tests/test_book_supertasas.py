@@ -56,6 +56,13 @@ class SuperTasasBookTests(unittest.TestCase):
         self.assertEqual(len(plan['term_snapshots']),1);snapshot=plan['term_snapshots'][0]
         self.assertEqual(snapshot['as_of'],'2026-01-31');self.assertEqual(snapshot['projected_gross'],'5.00')
         self.assertEqual(snapshot['unit'],'MXN');self.assertEqual(snapshot['status'],'documentary_observation')
+        self.assertEqual(snapshot['terms_effective_from'],snapshot['opened'])
+        self.assertEqual(snapshot['terms_effective_to'],snapshot['maturity'])
+        self.assertEqual(snapshot['rate_status'],'reported_observation')
+        self.assertEqual(snapshot['projected_yield_status'],'estimated')
+        self.assertIsNone(snapshot['reinvested_amount'])
+        self.assertEqual(snapshot['reinvestment_status'],'not_confirmed')
+        self.assertTrue(snapshot['source_locator'].startswith('pagina '))
         self.assertEqual(len(ledger.movements),4);self.assertEqual(len(self.book.summary()['accounts']),1)
         self.assertEqual(self.book.summary()['accounts'][0]['closing'],'71.00')
         self.assertFalse(any(m.kind==Kind.OPENING for m in ledger.movements))

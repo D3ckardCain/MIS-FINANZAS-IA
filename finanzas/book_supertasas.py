@@ -3,6 +3,7 @@ from .book import _hash
 from .intake import plain
 from .ledger import Evidence, Kind, Movement, Origin, _sum
 from .storage import movement_id
+from .term_evidence import document_term_observation
 from .supertasas import SuperTasasReader
 
 
@@ -23,8 +24,9 @@ def prepare(book,doc,content,*,currency_confirmation=None,password=None):
         plan['issues'].append(str(error));return plan,()
     summary=preview.summary
     plan['issues'].extend(preview.issues)
-    plan['term_snapshots']=[plain(c)|dict(as_of=str(preview.period_end),status='documentary_observation',
-        source_document=identifier,unit=summary.unit) for c in preview.contracts]
+    plan['term_snapshots']=[document_term_observation(plain(c)|dict(status='documentary_observation',unit=summary.unit),
+        as_of=preview.period_end,source_document=identifier,source_page=c.page,source_line=c.line,
+        effective_from=c.opened,effective_to=c.maturity) for c in preview.contracts]
     plan['reported_terms']={key:plain(getattr(summary,key)) for key in ('annual_rate_reported','average_balance')}
     plan['warnings'].extend([
         'Se confirma una sola cuenta de efectivo a la vista. Las dos pestañas no duplican su saldo ni generan una transferencia ficticia.',

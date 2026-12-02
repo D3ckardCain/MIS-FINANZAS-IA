@@ -4,6 +4,7 @@ from .hey import HeyReader
 from .intake import plain
 from .ledger import Evidence, Kind, Movement, Origin, _sum
 from .storage import movement_id
+from .term_evidence import document_term_observation
 
 
 def prepare(book,doc,content,*,currency_confirmation=None,password=None):
@@ -23,8 +24,9 @@ def prepare(book,doc,content,*,currency_confirmation=None,password=None):
         plan['issues'].append(str(error));return plan,()
     cash=preview.cash_summary;investment=preview.investment_summary
     plan['issues'].extend(preview.cash_issues+preview.investment_issues)
-    plan['term_snapshots']=[plain(c)|dict(as_of=str(preview.period_end),status='documentary_observation',unit=cash.unit)
-        for c in preview.contracts]
+    plan['term_snapshots']=[document_term_observation(plain(c)|dict(status='documentary_observation',unit=cash.unit),
+        as_of=preview.period_end,source_document=identifier,source_page=c.page,source_line=c.line,
+        effective_from=c.opened,effective_to=c.maturity) for c in preview.contracts]
     plan['renewal_proposals']=[plain(r)|dict(status='candidate_requires_review') for r in preview.renewal_proposals]
     plan['investment_summary_observation']=plain(investment)
     plan['portfolio_total_reported']=plain(preview.portfolio_total_reported)

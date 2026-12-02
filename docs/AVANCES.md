@@ -856,3 +856,11 @@
 - Pruebas de libro cripto: **41 OK**; API HTTP de fee explicativa y traslado interno sin TXID aprobada. Suite completa final: **736 pruebas OK en 70.5 s**. `node --check finanzas/web/crypto.js` y `node --check tests/browser_crypto_smoke.js` OK. Falta repetir HTTP con PATH/TESSDATA local; la primera ejecución sin entorno arrojó HTTP 404 por OCR no activo. No es un fallo del endpoint: la respuesta fue `El documento no es una imagen.`
 - Chrome desktop/móvil con patas ficticias y traslado sin TXID por referencia manual aprobado; preview incluye cantidades, fees/evidencia y neutralidad. Validación local final completada; Actions del SHA publicado quedan pendientes. Fees en activos distintos y referencias/evidencia internas sin clave compartida siguen sin soporte explícito.
 - PR #4 se fusionó en `main` como `72cf100`; el inicio de app mostró el proceso/listener, pero la petición local no respondió en el sandbox. Checkout no se pudo sincronizar por los bloqueos Git/network previamente registrados. Issue #2 permanece abierto; no se cierra hasta validar y resolver los límites listados.
+
+
+## 2026-12-02 — Procedencia uniforme de términos y estimaciones
+
+- Inventario: Hey conserva contratos (apertura/vencimiento, tasa, GAT, comisión) y propuestas de renovación con cuatro filas fuente en estado candidato; SuperTasas conserva posiciones, tasa/GAT y proyecciones; el ledger ya distingue reinversión vinculada de capital externo.
+- Hey/SuperTasas ahora presentan localizador del documento, fecha de observación, fechas contractuales publicadas, tasa como observación, proyección como estimación y campos desconocidos para rendimiento realizado/reinversión. Contradicciones de fechas quedan visibles sin declarar vigencia válida.
+- Pruebas afectadas: 40 OK. Suite completa: 739 OK en 67.9 s (736 base + 3 nuevas). `node --check`, `py_compile`, `git diff --check` OK. Chrome real con datos ficticios: Nu, traspasos y cripto desktop/móvil OK. No hay fixture visual dedicado de términos Hey/SuperTasas.
+- Sin recalcular períodos históricos ni añadir condiciones comerciales sin fuente oficial fechada. Pendientes: escalones, topes, elegibilidad y vigencias externas históricas; revisión de reinversiones entre instituciones.
