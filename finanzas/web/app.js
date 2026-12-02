@@ -85,7 +85,7 @@ const labels = {
   evidence_id:'Identificador de evidencia', name:'Campo', operation_kind:'Tipo de operación',
   timezone:'Zona horaria', account:'Cuenta', source_lines:'Líneas de origen',
   principal:'Capital', principal_paid:'Capital pagado', interest_paid:'Interés pagado',
-  maturity:'Vencimiento', rate:'Tasa', start:'Inicio', end:'Fin', quantity:'Cantidad',
+  maturity:'Al vencimiento', rate:'Tasa', start:'Inicio', end:'Fin', quantity:'Cantidad',
   debit:'Cargo', credit:'Abono', investments:'Inversiones', reconciled:'Conciliación',
   cuenta_a_la_vista_remunerada:'Cuenta a la vista remunerada',
   candidate_requires_review:'Candidato pendiente de revisión', interest_received:'Interés cobrado',
@@ -658,6 +658,26 @@ async function openBook() {
 }
 $('book-nav').onclick=()=>run(openBook);
 $('book-refresh').onclick=()=>run(openBook);
+function renderRateConditions(data,target){
+  target.replaceChildren(el('p',data.note,'footnote'));
+  const list=el('div',undefined,'condition-list');
+  for(const row of data.conditions){
+    const card=el('article',undefined,'condition-card');
+    const head=el('div',undefined,'condition-card-head');
+    const title=el('div');title.append(el('h2',row.term_days===null?'A la vista':String(row.term_days)+' días · '+value(row.payout_mode)));
+    title.append(el('p',row.product_name+' · '+value(row.customer_segment),'muted'));
+    head.append(title,el('strong',row.annual_rate+'%','condition-rate'));card.append(head);
+    const grid=el('dl',undefined,'condition-grid');
+    for(const key of ['valid_from','valid_to','calculated_on','currency','gat_nominal','gat_real','min_amount','max_balance_per_client','commission','before_tax','conditions']){
+      const field=el('div',undefined,key==='conditions'?'condition-field condition-terms':'condition-field');
+      field.append(el('dt',label(key)),el('dd',value(row[key])));grid.append(field);
+    }
+    card.append(grid);
+    const source=document.createElement('a');source.href=row.source_url;source.target='_blank';source.rel='noopener noreferrer';
+    source.textContent='Ver ficha oficial · página '+row.source_page;card.append(source);list.append(card);
+  }
+  target.append(list);
+}
 async function openRateConditions(){
   financialPassword=null;
   const data=await api('/api/rate-conditions');
@@ -665,7 +685,7 @@ async function openRateConditions(){
   for(const id of ['overview','detail','book','crypto'])$(id).hidden=true;
   $('book-nav').classList.remove('selected');$('crypto-nav').classList.remove('selected');$('all').classList.remove('selected');
   $('rate-conditions').hidden=false;$('rate-nav').classList.add('selected');$('crumb').textContent='Tasas históricas';
-  const target=$('rate-conditions-content');target.replaceChildren();renderObject(data,target);
+  renderRateConditions(data,$('rate-conditions-content'));
 }
 $('rate-nav').onclick=()=>run(openRateConditions);
 $('rate-refresh').onclick=()=>run(openRateConditions);
