@@ -1,642 +1,225 @@
-"""Registro cripto ficticio: identidades, activos, comisiones y observaciones."""
-from pathlib import Path
-import copy
-from decimal import Decimal
-import tempfile
-import unittest
-from urllib.error import HTTPError
-from unittest.mock import patch
-
-from finanzas.crypto_book import CryptoBook
-from finanzas.book import FinancialBook
-from finanzas.intake import Inbox
-from tests.test_crypto_images import spot
-from tests.test_images import picture,evidence,FixedEngine
-from tests import test_intake
-
-
-def capture(platform='BingX',extra=''):
-    lines=spot(platform)+([extra] if extra else [])
-    return picture(lines),FixedEngine(evidence(lines))
-
-
-def review(**changes):
-    data=dict(account='Cuenta principal',kind='spot_buy',occurred_at='2026-01-05T12:00:00+00:00',status='executed',verified=True,
-        order_id='Order-AbC-001',trade_id='Fill-XyZ-001',base_asset='BTC',quote_asset='USDT',quantity='0.0025',quote_amount='75.00',fee_amount='0.03',fee_asset='USDT')
-    data.update(changes);return data
-
-
-def yield_review():
-    return dict(account='Cuenta principal',kind='yield',occurred_at='2026-01-06T12:00:00Z',status='paid',verified=True,
-        transaction_id='pago-FICTICIO-001',asset='USDT',amount='0.25',fee_amount='0',fee_asset='USDT')
-
-
-def derivative_review():
-    return dict(account='Cuenta principal',kind='derivative',occurred_at='2026-01-06T12:00:00Z',status='executed',verified=True,
-        order_id='orden-FICTICIA',trade_id='ejecucion-FICTICIA',pair='BTC/USDT',contracts='2',contracts_unit='CONTRACTS',
-        settlement_asset='USDT',realized_pnl='-3',unrealized_pnl='8',funding='-0.02',fee_amount='0.01',fee_asset='USDT')
-
-
-def bot_review():
-    return dict(account='Cuenta principal',kind='bot_summary',occurred_at='2026-01-06T12:00:00Z',status='snapshot',verified=True,
-        bot_id='bot-FICTICIO',profit_amount='5',asset='USDT')
-
-def transfer_review(kind,account,event,**changes):
-    data=dict(account=account,kind=kind,occurred_at='2026-01-06T12:00:00Z',status='completed',verified=True,
-        transaction_id='evento-plataforma-'+event,event_id=event,txid='a'*64,network='ethereum',asset='USDT',
-        principal_amount='10',amount_basis='net',fee_treatment='separate',fee_amount=None,fee_asset=None,amount_sent=None,amount_received=None,fee_payer='recipient' if kind=='deposit' else 'sender',transfer_reference=None)
-    data.update(changes);return data
-
-
-class CryptoBookTests(unittest.TestCase):
-    def setUp(self):
-        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.path=Path(self.tmp.name)/'bandeja.sqlite3'
-        self.doc=self.upload();self.book=CryptoBook(self.path);self.addCleanup(self.book.close)
-
-    def upload(self,platform='BingX',extra=''):
-        raw,engine=capture(platform,extra)
-        with Inbox(self.path) as inbox:return inbox.upload(raw,'captura-FICTICIA.png',engine=engine)
-
-    def confirm(self,doc=None,r=None):
-        doc=doc or self.doc;r=r or review();p=self.book.preview(doc['id'],review=r,revision=doc['revision'])
-        self.assertTrue(p['can_confirm'],p['issues'])
-        return self.book.confirm(doc['id'],revision=doc['revision'],review=r,plan_hash=p['plan_hash'])
-
-    def transfer_leg(self,kind,account,event,amount,*,network='ethereum',asset='USDT',basis='net',txid_char='a',fee='0.01',txid=None,reference=None,**extra):
-        doc=self.upload(extra='Pata ficticia '+event)
-        row=transfer_review(kind,account,event,principal_amount=amount,network=network,asset=asset,amount_basis=basis,
-            txid=txid if txid is not None else (txid_char*64 if txid_char else None),fee_amount=fee,fee_asset=asset,transfer_reference=reference,**(dict(fee_payer='recipient' if kind=='deposit' else 'sender')|extra))
-        self.confirm(doc,row)
-        return next(op['id'] for op in self.book.summary()['operations'] if op.get('event_id')==event)
-
-    def test_ocr_is_candidate_only_and_review_required(self):
-        p=self.book.preview(self.doc['id']);self.assertFalse(p['can_confirm']);self.assertTrue(p['candidates'])
-        self.assertEqual(self.book.summary()['operations'],[])
-        p=self.book.preview(self.doc['id'],review=review(verified=False));self.assertFalse(p['can_confirm'])
-
-    def test_buy_records_native_flows_and_fee_without_bank_balance_or_mexican_income(self):
-        result=self.confirm();s=self.book.summary()
-        self.assertEqual(len(s['operations']),1);self.assertEqual(s['documents'],1)
-        changes={r['asset']:r['recorded_change'] for r in s['asset_changes']};self.assertEqual(changes,dict(BTC='0.0025',USDT='-75.03'))
-        self.assertEqual(result['operation']['account'],'cuenta principal')
-        with FinancialBook(self.path) as bank:self.assertEqual(bank.summary()['documents'],0)
-        self.assertNotIn('balance',s);self.assertNotIn('realized_gain',s)
-
-    def test_sell_and_fee_in_third_asset_do_not_convert_or_merge_units(self):
-        self.confirm(r=review(kind='spot_sell',fee_amount='0.1',fee_asset='BNB'))
-        changes={r['asset']:r['recorded_change'] for r in self.book.summary()['asset_changes']}
-        self.assertEqual(changes,dict(BTC='-0.0025',USDT='75',BNB='-0.1'))
-
-    def test_fee_missing_is_unknown_and_explicit_zero_is_distinct(self):
-        self.confirm(r=review(fee_amount=None,fee_asset=None));s=self.book.summary()
-        self.assertEqual(s['unknown_fee_operations'],1);self.assertIsNone(s['operations'][0]['fee_amount'])
-        other=self.upload(extra='segunda ejecuciÃ³n');self.confirm(other,review(trade_id='Fill-002',fee_amount='0.00',fee_asset='BTC'))
-        self.assertEqual(self.book.summary()['unknown_fee_operations'],1)
-        self.assertEqual(next(o['fee_amount'] for o in self.book.summary()['operations'] if o['trade_id']=='Fill-002'),'0')
-
-    def test_same_fill_two_images_add_evidence_not_another_operation(self):
-        first=self.confirm();crop=self.upload(extra='Variante ficticia recortada')
-        p=self.book.preview(crop['id'],review=review(quote_amount='75',quantity='0.0025000'))
-        self.assertTrue(p['duplicate_operation']);self.confirm(crop,review(quote_amount='75',quantity='0.0025000'))
-        s=self.book.summary();self.assertEqual(len(s['operations']),1);self.assertEqual(s['documents'],2)
-        self.assertEqual(len(s['operations'][0]['sources']),2)
-        self.assertEqual(s['operations'][0]['id'],first['operation_id'])
-
-    def test_same_order_different_fills_and_accounts_remain_distinct(self):
-        self.confirm()
-        for i,r in enumerate((review(trade_id='Fill-002'),review(account='Otra subcuenta'))):self.confirm(self.upload(extra='distinta '+str(i)),r)
-        self.assertEqual(len(self.book.summary()['operations']),3)
-        self.assertEqual({r['account'] for r in self.book.summary()['asset_changes']},{'cuenta principal','otra subcuenta'})
-
-    def test_platforms_and_usd_usdt_remain_separate(self):
-        self.confirm();pionex=self.upload('Pionex');self.confirm(pionex,review(quote_asset='USD',fee_asset='USD'))
-        s=self.book.summary();self.assertEqual(len(s['operations']),2)
-        self.assertEqual({r['asset'] for r in s['asset_changes']},{'BTC','USDT','USD'})
-        self.assertEqual({r['platform'] for r in s['asset_changes']},{'bingx','pionex'})
-
-    def test_conflicting_same_identity_cannot_overwrite_or_double_values(self):
-        self.confirm();crop=self.upload(extra='Conflicto ficticio');p=self.book.preview(crop['id'],review=review(quantity='0.003'))
-        self.assertFalse(p['can_confirm']);self.assertTrue(any('identidad' in i for i in p['issues']))
-        with self.assertRaises(ValueError):self.book.confirm(crop['id'],revision=1,review=review(quantity='0.003'),plan_hash='fake')
-        self.assertEqual(self.book.summary()['documents'],1)
-
-    def test_status_order_only_unknown_units_and_invalid_numbers_block(self):
-        for r in (review(trade_id=''),review(status='cancelled'),review(base_asset='USDT'),review(quantity='NaN'),review(quantity=0.2),
-                  review(quantity='-1'),review(quote_amount='0'),review(fee_amount='-0.01'),review(fee_amount='0',fee_asset=None),review(occurred_at='2026-01-05T12:00:00'),review(occurred_at='2026-01-05T12:00:00.0000001Z')):
-            self.assertFalse(self.book.preview(self.doc['id'],review=r)['can_confirm'],r)
-        r=review();r['inventado']='0';self.assertFalse(self.book.preview(self.doc['id'],review=r)['can_confirm'])
-
-    def test_offset_required_and_equivalent_instants_deduplicate_without_guessing_user_zone(self):
-        self.confirm();crop=self.upload(extra='Misma hora con desplazamiento explÃ­cito')
-        self.confirm(crop,review(occurred_at='2026-01-05T05:00:00-07:00'))
-        self.assertEqual(len(self.book.summary()['operations']),1)
-        self.assertEqual(self.book.summary()['operations'][0]['occurred_at'],'2026-01-05T12:00:00+00:00')
-
-    def test_precision_preserved_beyond_float_and_default_decimal_context(self):
-        quantity='0.123456789012345678901234567890';self.confirm(r=review(quantity=quantity,fee_amount='0.000000000000000000000000000001',fee_asset='BTC'))
-        delta=next(r['recorded_change'] for r in self.book.summary()['asset_changes'] if r['asset']=='BTC')
-        self.assertEqual(delta,'0.123456789012345678901234567889')
-
-    def test_yield_paid_transaction_changes_only_native_asset_without_sale(self):
-        self.confirm(r=yield_review());s=self.book.summary()
-        self.assertEqual(s['operations'][0]['kind'],'yield');self.assertEqual(s['asset_changes'][0]['recorded_change'],'0.25')
-        self.assertEqual(s['asset_changes'][0]['asset'],'USDT')
-
-    def test_derivative_and_bot_pnl_are_observations_not_spot_balances_or_yield(self):
-        self.confirm(r=derivative_review());self.confirm(self.upload(extra='Resumen ficticio bot'),bot_review())
-        s=self.book.summary();self.assertEqual(s['asset_changes'],[])
-        self.assertEqual({r['kind'] for r in s['operations']},{'derivative','bot_summary'})
-        self.assertTrue(all(not r['effects'] for r in s['operations']))
-        self.assertEqual(next(r['realized_pnl'] for r in s['operations'] if r['kind']=='derivative'),'-3')
-
-    def test_missing_pnl_unit_and_unknown_bot_profit_do_not_turn_into_zero(self):
-        r=derivative_review();r['settlement_asset']=None
-        self.assertFalse(self.book.preview(self.doc['id'],review=r)['can_confirm'])
-        r=bot_review();r.update(profit_amount=None,asset=None);self.confirm(r=r)
-        self.assertIsNone(self.book.summary()['operations'][0]['profit_amount'])
-
-    def test_failed_evidence_write_rolls_back_operation_then_retry_reopen_is_idempotent(self):
-        original=self.book._save_evidence
-        def fail(*args):original(*args);raise ValueError('Fallo ficticio')
-        with patch.object(self.book,'_save_evidence',side_effect=fail):
-            with self.assertRaises(ValueError):self.confirm()
-        self.assertEqual(self.book.summary()['documents'],0);self.assertEqual(self.book.summary()['operations'],[])
-        self.confirm();self.assertTrue(self.book.confirm(self.doc['id'],revision=1,review=None,plan_hash='retry')['duplicate'])
-        with CryptoBook(self.path) as reopened:self.assertEqual(reopened.summary()['documents'],1)
-
-    def test_revision_hash_and_new_operation_invalidate_stale_plan(self):
-        p=self.book.preview(self.doc['id'],review=review())
-        with self.assertRaises(ValueError):self.book.confirm(self.doc['id'],revision=1,review=review(quote_amount='76'),plan_hash=p['plan_hash'])
-        self.confirm(self.upload(extra='Otra operaciÃ³n'),review(trade_id='Fill-002'))
-        with self.assertRaises(ValueError):self.book.confirm(self.doc['id'],revision=1,review=review(),plan_hash=p['plan_hash'])
-        with Inbox(self.path) as inbox:inbox.review(self.doc['id'],expected_revision=1,decision='reviewed')
-        with self.assertRaises(ValueError):self.book.confirm(self.doc['id'],revision=1,review=review(),plan_hash=p['plan_hash'])
-
-
-    def test_non_crypto_pdf_cannot_be_manually_registered_as_capture(self):
-        from tests.test_book import content
-        with Inbox(self.path) as inbox:doc=inbox.upload(content(),'FICTICIO.pdf')
-        p=self.book.preview(doc['id'],review=review());self.assertFalse(p['can_confirm'])
-        self.assertEqual(self.book.summary()['operations'],[])
-
-    def test_snapshot_identity_uses_bot_time_and_separate_fills_keep_id_case(self):
-        self.confirm(r=bot_review())
-        second=bot_review();second['occurred_at']='2026-01-07T12:00:00Z'
-        self.confirm(self.upload(extra='Bot en otra fecha'),second)
-        self.confirm(self.upload(extra='EjecuciÃ³n mayÃºscula'),review(trade_id='FILL-001'))
-        self.confirm(self.upload(extra='EjecuciÃ³n minÃºscula'),review(trade_id='fill-001'))
-        self.assertEqual(len(self.book.summary()['operations']),4)
-
-    def test_deposit_withdrawal_keep_principal_fee_and_unknown_distinct(self):
-        out=self.upload(extra='Retiro ficticio');self.confirm(out,transfer_review('withdrawal','Cuenta A','evento-1',fee_amount='0.1',fee_asset='USDT'))
-        incoming=self.upload(extra='DepÃ³sito ficticio');self.confirm(incoming,transfer_review('deposit','Cuenta B','evento-2'))
-        summary=self.book.summary();self.assertEqual(summary['pending_transfer_operations'],2)
-        self.assertEqual({d['recorded_change'] for d in summary['asset_changes']},{'-10.1','10'})
-        self.assertIsNone(next(o for o in summary['operations'] if o['kind']=='deposit')['fee_amount'])
-
-    def test_transfer_requires_exact_pair_ownership_and_stale_plan_is_rejected(self):
-        out=self.upload(extra='Retiro');self.confirm(out,transfer_review('withdrawal','Cuenta A','evento-3',fee_amount='0.1',fee_asset='USDT'))
-        incoming=self.upload(extra='DepÃ³sito');self.confirm(incoming,transfer_review('deposit','Cuenta B','evento-4',fee_amount='0.1',fee_asset='USDT'))
-        self.assertEqual(len(self.book.transfer_suggestions()),1)
-        blocked=self.book.transfer_plan(self.book.summary()['operations'][0]['id'],self.book.summary()['operations'][1]['id'])
-        self.assertFalse(blocked['can_confirm'])
-        ids={o['kind']:o['id'] for o in self.book.summary()['operations']}
-        stale=self.book.transfer_plan(ids['withdrawal'],ids['deposit'],ownership_confirmed=True);self.assertTrue(stale['can_confirm'])
-        self.confirm(self.upload(extra='Resumen que cambia estado'),bot_review())
-        with self.assertRaises(ValueError):self.book.confirm_transfer(ids['withdrawal'],ids['deposit'],ownership_confirmed=True,plan_hash=stale['plan_hash'])
-        plan=self.book.transfer_plan(ids['withdrawal'],ids['deposit'],ownership_confirmed=True);self.assertTrue(plan['can_confirm'])
-        self.book.confirm_transfer(ids['withdrawal'],ids['deposit'],ownership_confirmed=True,plan_hash=plan['plan_hash'])
-        self.assertTrue(self.book.confirm_transfer(ids['withdrawal'],ids['deposit'],ownership_confirmed=True,plan_hash=plan['plan_hash'])['duplicate'])
-        summary=self.book.summary();self.assertEqual(summary['pending_transfer_operations'],0)
-        self.assertEqual({d['recorded_change'] for d in summary['asset_changes']},{'-10.1','9.9'})
-        self.assertEqual({d['recorded_change'] for d in summary['external_asset_changes']},{'-0.1','-0.1'})
-        with CryptoBook(self.path) as reopened:
-            self.assertEqual(len(reopened.summary()['transfers']),1)
-            self.assertTrue(reopened.confirm_transfer(ids['withdrawal'],ids['deposit'],ownership_confirmed=True,plan_hash='retry')['duplicate'])
-            self.assertEqual(len(reopened.summary()['transfers']),1)
-
-    def test_transfer_mismatched_network_asset_amount_basis_or_txid_stays_pending(self):
-        out=self.upload(extra='Retiro');self.confirm(out,transfer_review('withdrawal','Cuenta A','evento-5'))
-        variants=(dict(network='polygon'),dict(asset='BTC'),dict(principal_amount='9'),dict(amount_basis='gross'),dict(txid='b'*64))
-        for index,changes in enumerate(variants):
-            incoming=self.upload(extra='DepÃ³sito incompatible '+str(index))
-            self.confirm(incoming,transfer_review('deposit','Cuenta B','evento-6-'+str(index),**changes))
-            ids={o.get('event_id'):o['id'] for o in self.book.summary()['operations'] if o['kind'] in ('deposit','withdrawal')}
-            self.assertFalse(self.book.transfer_plan(ids['evento-5'],ids['evento-6-'+str(index)],ownership_confirmed=True)['can_confirm'])
-        self.assertEqual(self.book.summary()['transfer_suggestions'],[])
-        self.assertTrue(all('exactos' in x['reason'] for x in self.book.summary()['pending_transfer_details']))
-
-    def test_explicit_sent_received_fee_payer_and_unknown_amounts_are_preserved(self):
-        doc=self.upload(extra='Diferencia explicada con fee')
-        r=transfer_review('withdrawal','Cuenta A','evento-fee-explicita',principal_amount='10',amount_sent='10',amount_received='9.9',fee_treatment='included',fee_amount='0.1',fee_asset='USDT',fee_payer='sender',txid=None,transfer_reference='REF-FICTICIA-77')
-        p=self.book.preview(doc['id'],review=r);self.assertTrue(p['can_confirm'],p['issues'])
-        legacy=transfer_review('withdrawal','Cuenta A','evento-fee-desconocida')
-        self.assertIsNone(legacy['amount_sent']);self.assertIsNone(legacy['amount_received'])
-
-    def test_received_side_fee_requires_explicit_exact_evidence_and_stays_external(self):
-        out=self.transfer_leg('withdrawal','Cuenta A','fee-net-out','10',basis='gross',fee='0.1',txid_char='a',
-            amount_sent='10',amount_received='9.9',fee_treatment='included',fee_payer='sender')
-        incoming=self.transfer_leg('deposit','Cuenta B','fee-net-in','9.9',basis='net',fee='0',txid_char='a',
-            amount_sent='10',amount_received='9.9')
-        plan=self.book.transfer_plan(out,incoming,ownership_confirmed=True)
-        self.assertTrue(plan['can_confirm'],plan['issues'])
-        self.book.confirm_transfer(out,incoming,ownership_confirmed=True,plan_hash=plan['plan_hash'])
-        summary=self.book.summary()
-        self.assertEqual(summary['transfers'][0]['plan']['plan']['reconciled_fee'],'0.1')
-        self.assertEqual(sum((Decimal(x['recorded_change']) for x in summary['external_asset_changes']),Decimal(0)),Decimal('-0.1'))
-
-    def test_tranche_received_side_fee_exact_sum_is_neutral_except_documented_fee(self):
-        out=self.transfer_leg('withdrawal','Cuenta A','fee-tramo-out','10',basis='gross',fee='0.1',txid_char='a',
-            amount_sent='10',amount_received='9.9',fee_treatment='included',fee_payer='sender')
-        in_a=self.transfer_leg('deposit','Cuenta B','fee-tramo-a','4',basis='net',fee='0',txid_char='b',
-            amount_sent='4',amount_received='4')
-        in_b=self.transfer_leg('deposit','Cuenta C','fee-tramo-b','5.9',basis='net',fee='0',txid_char='c',
-            amount_sent='5.9',amount_received='5.9')
-        plan=self.book.transfer_group_plan([out],[in_a,in_b],ownership_confirmed=True)
-        self.assertTrue(plan['can_confirm'],plan['issues']);self.assertEqual(plan['reconciled_fee'],'0.1')
-        self.book.confirm_transfer_group([out],[in_a,in_b],ownership_confirmed=True,plan_hash=plan['plan_hash'])
-        summary=self.book.summary()
-        self.assertEqual(sum((Decimal(x['recorded_change']) for x in summary['external_asset_changes']),Decimal(0)),Decimal('-0.1'))
-
-    def test_fee_conflict_and_unknown_amounts_remain_pending(self):
-        out=self.transfer_leg('withdrawal','Cuenta A','fee-conflict-out','10',basis='gross',fee='0.1',txid_char='a',
-            amount_sent='10',amount_received='9.9',fee_treatment='included',fee_payer='sender')
-        incoming=self.transfer_leg('deposit','Cuenta B','fee-conflict-in','9.8',basis='net',fee='0',txid_char='a',
-            amount_sent='10',amount_received='9.8')
-        plan=self.book.transfer_plan(out,incoming,ownership_confirmed=True)
-        self.assertFalse(plan['can_confirm'])
-        self.assertTrue(any('principal' in issue.lower() or 'comisiÃ³n' in issue.lower() for issue in plan['issues']))
-
-    def test_internal_transfer_requires_reference_and_manual_selection(self):
-        out=self.transfer_leg('withdrawal','Cuenta A','interno-out','10',txid=None,reference='REF-INTERNA-001',txid_char='')
-        incoming=self.transfer_leg('deposit','Cuenta B','interno-in','10',txid=None,reference='REF-INTERNA-001',txid_char='')
-        ops={o['kind']:o['id'] for o in self.book.summary()['operations'] if o['kind'] in ('withdrawal','deposit')}
-        # No automatic suggestion: exact reference still requires manual selected plan and ownership.
-        self.assertEqual(self.book.transfer_suggestions(),[])
-        plan=self.book.transfer_plan(ops['withdrawal'],ops['deposit'],ownership_confirmed=True)
-        self.assertTrue(plan['can_confirm'],plan['issues'])
-        self.book.confirm_transfer(ops['withdrawal'],ops['deposit'],ownership_confirmed=True,plan_hash=plan['plan_hash'])
-        self.assertEqual(self.book.summary()['pending_transfer_operations'],0)
-
-    def test_internal_transfer_different_references_stays_pending(self):
-        out=self.transfer_leg('withdrawal','Cuenta A','ref-out','5',txid_char='',txid=None,reference='REF-A')
-        incoming=self.transfer_leg('deposit','Cuenta B','ref-in','5',txid_char='',txid=None,reference='REF-B')
-        plan=self.book.transfer_plan(out,incoming,ownership_confirmed=True)
-        self.assertFalse(plan['can_confirm'])
-        self.assertTrue(any('referencia interna' in issue.lower() for issue in plan['issues']))
-        self.assertEqual(self.book.transfer_suggestions(),[])
-
-    def test_gross_fee_and_fee_altered_principal_stay_pending_without_net_inference(self):
-        out=self.upload(extra='Retiro bruto con comisiÃ³n')
-        gross=transfer_review('withdrawal','Cuenta A','evento-bruto',amount_basis='gross',fee_treatment='included',fee_amount='0.1',fee_asset='USDT')
-        blocked=self.book.preview(out['id'],review=gross)
-        self.assertFalse(blocked['can_confirm']);self.assertIn('tratamiento desconocido',blocked['issues'][0])
-        for treatment,amount,asset in (('unknown',None,None),('unknown','0','USDT'),('included','0.1','USDT')):
-            unknown=transfer_review('withdrawal','Cuenta A','evento-tratamiento-'+treatment,fee_treatment=treatment,fee_amount=amount,fee_asset=asset)
-            self.assertFalse(self.book.preview(out['id'],review=unknown)['can_confirm'])
-        out=self.upload(extra='Retiro neto con comisiÃ³n')
-        self.confirm(out,transfer_review('withdrawal','Cuenta A','evento-neto-out',principal_amount='10',fee_amount='0.1',fee_asset='USDT'))
-        incoming=self.upload(extra='DepÃ³sito neto menor por fee')
-        self.confirm(incoming,transfer_review('deposit','Cuenta B','evento-neto-in',principal_amount='9.9'))
-        summary=self.book.summary()
-        self.assertEqual(summary['transfer_suggestions'],[]);self.assertEqual(summary['pending_transfer_operations'],2)
-        self.assertTrue(all('principal' in x['reason'] for x in summary['pending_transfer_details']))
-
-    def test_gross_principal_and_separately_charged_fees_link_without_fee_netting(self):
-        outgoing=self.upload(extra='Retiro bruto fee separado')
-        self.confirm(outgoing,transfer_review('withdrawal','Cuenta A','evento-bruto-out',amount_basis='gross',fee_amount='0.1',fee_asset='USDT'))
-        incoming=self.upload(extra='DepÃ³sito bruto fee separado')
-        self.confirm(incoming,transfer_review('deposit','Cuenta B','evento-bruto-in',amount_basis='gross',fee_amount='0.2',fee_asset='USDT'))
-        summary=self.book.summary();self.assertEqual(len(summary['transfer_suggestions']),1)
-        ids={op['kind']:op['id'] for op in summary['operations']}
-        plan=self.book.transfer_plan(ids['withdrawal'],ids['deposit'],ownership_confirmed=True);self.assertTrue(plan['can_confirm'],plan['issues'])
-        self.book.confirm_transfer(ids['withdrawal'],ids['deposit'],ownership_confirmed=True,plan_hash=plan['plan_hash'])
-        linked=self.book.summary()
-        self.assertEqual({(x['account'],x['asset'],x['recorded_change']) for x in linked['asset_changes']},{('cuenta a','USDT','-10.1'),('cuenta b','USDT','9.8')})
-        self.assertEqual(sum((Decimal(x['recorded_change']) for x in linked['external_asset_changes']),Decimal(0)),Decimal('-0.3'))
-
-    def test_ambiguous_txid_candidates_are_not_suggested_or_linkable(self):
-        out_a=self.upload(extra='Retiro cuenta A');self.confirm(out_a,transfer_review('withdrawal','Cuenta A','evento-amb-a'))
-        out_b=self.upload(extra='Retiro cuenta B');self.confirm(out_b,transfer_review('withdrawal','Cuenta B','evento-amb-b'))
-        incoming=self.upload(extra='DepÃ³sito cuenta C');self.confirm(incoming,transfer_review('deposit','Cuenta C','evento-amb-in'))
-        summary=self.book.summary();self.assertEqual(summary['transfer_suggestions'],[])
-        self.assertEqual(summary['pending_transfer_operations'],3)
-        self.assertTrue(all('Varios candidatos' in x['reason'] for x in summary['pending_transfer_details']))
-        operations={o['event_id']:o['id'] for o in summary['operations']}
-        plan=self.book.transfer_plan(operations['evento-amb-a'],operations['evento-amb-in'],ownership_confirmed=True)
-        self.assertFalse(plan['can_confirm']);self.assertTrue(any('ambigua' in x for x in plan['issues']))
-
-    def test_transfer_insert_failure_rolls_back_link_and_retry_preserves_neutrality(self):
-        out=self.upload(extra='Retiro rollback');self.confirm(out,transfer_review('withdrawal','Cuenta A','evento-rollback-out',fee_amount='0.1',fee_asset='USDT'))
-        incoming=self.upload(extra='DepÃ³sito rollback');self.confirm(incoming,transfer_review('deposit','Cuenta B','evento-rollback-in',fee_amount='0.2',fee_asset='USDT'))
-        ids={o['kind']:o['id'] for o in self.book.summary()['operations']}
-        plan=self.book.transfer_plan(ids['withdrawal'],ids['deposit'],ownership_confirmed=True)
-        save=self.book._save_transfer
-        def fail_after_write(*args):save(*args);raise ValueError('synthetic failure after link insert')
-        with patch.object(self.book,'_save_transfer',side_effect=fail_after_write):
-            with self.assertRaisesRegex(ValueError,'failure after link insert'):
-                self.book.confirm_transfer(ids['withdrawal'],ids['deposit'],ownership_confirmed=True,plan_hash=plan['plan_hash'])
-        after_failure=self.book.summary()
-        self.assertEqual(after_failure['transfers'],[]);self.assertEqual(after_failure['pending_transfer_operations'],2)
-        self.assertEqual({x['recorded_change'] for x in after_failure['asset_changes']},{'-10.1','9.8'})
-        plan=self.book.transfer_plan(ids['withdrawal'],ids['deposit'],ownership_confirmed=True)
-        self.book.confirm_transfer(ids['withdrawal'],ids['deposit'],ownership_confirmed=True,plan_hash=plan['plan_hash'])
-        linked=self.book.summary();self.assertEqual(len(linked['transfers']),1)
-        self.assertEqual({x['recorded_change'] for x in linked['asset_changes']},{'-10.1','9.8'})
-        external=sum((Decimal(x['recorded_change']) for x in linked['external_asset_changes']),Decimal(0))
-        self.assertEqual(external,Decimal('-0.3'))
-
-    def test_same_transfer_identity_conflict_does_not_overwrite_or_link(self):
-        first=self.upload(extra='Retiro original')
-        self.confirm(first,transfer_review('withdrawal','Cuenta A','evento-conflicto'))
-        conflict=self.upload(extra='Retiro corregido con otro principal')
-        review_conflict=transfer_review('withdrawal','Cuenta A','evento-conflicto',principal_amount='11')
-        plan=self.book.preview(conflict['id'],review=review_conflict)
-        self.assertFalse(plan['can_confirm']);self.assertIn('datos distintos',plan['issues'][0])
-        self.assertEqual(len(self.book.summary()['operations']),1)
-        self.assertEqual(self.book.summary()['pending_transfer_operations'],1)
-
-    def test_transfer_principal_requires_known_fee_unit_and_event_identity(self):
-        for changes in (dict(amount_basis='unknown'),dict(fee_amount='0.1',fee_asset='BNB'),dict(fee_amount='0.1',fee_asset='USDT',fee_payer=None),dict(txid='ABC'),dict(event_id='')):
-            r=transfer_review('withdrawal','Cuenta A','evento-7',**changes)
-            self.assertFalse(self.book.preview(self.doc['id'],review=r)['can_confirm'])
-
-    def test_evm_txid_accepts_0x_and_preserves_the_published_value(self):
-        published='0x'+'aB'*32
-        doc=self.upload(extra='Retiro EVM con prefijo')
-        prepared=transfer_review('withdrawal','Cuenta EVM','evento-evm-prefijo',txid=published)
-        plan=self.book.preview(doc['id'],review=prepared)
-        self.assertTrue(plan['can_confirm'],plan['issues'])
-        self.book.confirm(doc['id'],revision=doc['revision'],review=prepared,plan_hash=plan['plan_hash'])
-        operation=next(x for x in self.book.summary()['operations'] if x['event_id']=='evento-evm-prefijo')
-        self.assertEqual(operation['txid'],published)
-
-    def test_malformed_evm_and_non_evm_0x_txids_are_rejected(self):
-        for network,txid in (('ethereum','0x'+'a'*63),('ethereum','0x'+'g'*64),('solana','0x'+'a'*64)):
-            doc=self.upload(extra='TXID invÃ¡lido '+network+txid[-2:])
-            candidate=transfer_review('withdrawal','Cuenta A','evento-invalid-'+network+txid[-2:],network=network,txid=txid)
-            plan=self.book.preview(doc['id'],review=candidate)
-            self.assertFalse(plan['can_confirm'],(network,txid,plan['issues']))
-            self.assertTrue(any('TXID' in issue or 'hash' in issue for issue in plan['issues']))
-
-    def test_evm_txid_prefix_and_hex_case_variants_reconcile_once(self):
-        outgoing=self.upload(extra='Retiro con TXID EVM publicado')
-        outgoing_txid='0x'+'aB'*32
-        self.confirm(outgoing,transfer_review('withdrawal','Cuenta EVM A','evento-evm-out',txid=outgoing_txid))
-        incoming=self.upload(extra='DepÃ³sito con TXID EVM sin prefijo')
-        incoming_txid='AB'*32
-        self.confirm(incoming,transfer_review('deposit','Cuenta EVM B','evento-evm-in',txid=incoming_txid))
-        summary=self.book.summary()
-        self.assertEqual(len(summary['transfer_suggestions']),1)
-        self.assertEqual(summary['transfer_suggestions'][0]['txid'],outgoing_txid)
-        ids={op['kind']:op['id'] for op in summary['operations'] if op['kind'] in ('withdrawal','deposit')}
-        plan=self.book.transfer_plan(ids['withdrawal'],ids['deposit'],ownership_confirmed=True)
-        self.assertTrue(plan['can_confirm'],plan['issues'])
-        self.book.confirm_transfer(ids['withdrawal'],ids['deposit'],ownership_confirmed=True,plan_hash=plan['plan_hash'])
-        linked=self.book.summary()
-        self.assertEqual(len(linked['transfers']),1);self.assertEqual(linked['pending_transfer_operations'],0)
-        self.assertEqual({op['txid'] for op in linked['operations'] if op['kind'] in ('withdrawal','deposit')},{outgoing_txid,incoming_txid})
-
-    def test_non_evm_txid_case_is_not_normalized_as_an_evm_hash(self):
-        outgoing=self.upload(extra='Retiro red no EVM')
-        self.confirm(outgoing,transfer_review('withdrawal','Cuenta no EVM A','evento-nonevm-out',network='solana',txid='a'*64))
-        incoming=self.upload(extra='DepÃ³sito red no EVM')
-        self.confirm(incoming,transfer_review('deposit','Cuenta no EVM B','evento-nonevm-in',network='solana',txid='A'*64))
-        self.assertEqual(self.book.transfer_suggestions(),[])
-        ids={op['kind']:op['id'] for op in self.book.summary()['operations'] if op['kind'] in ('withdrawal','deposit')}
-        plan=self.book.transfer_plan(ids['withdrawal'],ids['deposit'],ownership_confirmed=True)
-        self.assertFalse(plan['can_confirm'])
-        self.assertTrue(any('txid' in issue for issue in plan['issues']))
-
-    def test_explicit_one_withdrawal_to_multiple_deposits_is_exact_and_preserves_each_leg(self):
-        out=self.transfer_leg('withdrawal','Cuenta origen','tramo-out','10',txid_char='a',fee='0.1')
-        in_a=self.transfer_leg('deposit','Cuenta destino','tramo-in-1','4',txid_char='b',fee='0.03')
-        in_b=self.transfer_leg('deposit','Cuenta destino','tramo-in-2','6',txid_char='c',fee='0.02')
-        before=self.book.summary()
-        self.assertEqual(before['transfer_groups'],[]);self.assertEqual(before['transfers'],[])
-        self.assertEqual(before['transfer_suggestions'],[])
-        blocked=self.book.transfer_group_plan([out],[in_a,in_b])
-        self.assertFalse(blocked['can_confirm']);self.assertTrue(any('controlas' in issue for issue in blocked['issues']))
-        plan=self.book.transfer_group_plan([out],[in_a,in_b],ownership_confirmed=True)
-        self.assertTrue(plan['can_confirm'],plan['issues']);self.assertEqual(plan['outgoing_total'],'10');self.assertEqual(plan['incoming_total'],'10')
-        result=self.book.confirm_transfer_group([out],[in_a,in_b],ownership_confirmed=True,plan_hash=plan['plan_hash'])
-        self.assertFalse(result['duplicate'])
-        reused_pair=self.book.transfer_plan(out,in_a,ownership_confirmed=True)
-        self.assertFalse(reused_pair['can_confirm'])
-        linked=self.book.summary();self.assertEqual(len(linked['transfer_groups']),1);self.assertEqual(linked['pending_transfer_operations'],0)
-        group=linked['transfer_groups'][0]
-        self.assertEqual([x['id'] for x in group['outgoing']],[out]);self.assertEqual({x['id'] for x in group['incoming']},{in_a,in_b})
-        self.assertEqual({x['txid'] for x in group['outgoing']+group['incoming']},{'a'*64,'b'*64,'c'*64})
-        self.assertTrue(all(x['occurred_at'] and x['sources'] for x in group['outgoing']+group['incoming']))
-        fee_effects={(x['account'],effect['amount']) for x in group['outgoing']+group['incoming'] for effect in x['effects'] if effect['component']=='fee'}
-        self.assertEqual(fee_effects,{('cuenta origen','-0.1'),('cuenta destino','-0.03'),('cuenta destino','-0.02')})
-        self.assertEqual(sum((Decimal(x['recorded_change']) for x in linked['external_asset_changes']),Decimal(0)),Decimal('-0.15'))
-        self.assertEqual(sum((Decimal(x['recorded_change']) for x in linked['asset_changes']),Decimal(0)),Decimal('-0.15'))
-        reuse_a=self.transfer_leg('deposit','Cuenta nueva','tramo-reuse-1','4',txid_char='d')
-        reuse_b=self.transfer_leg('deposit','Cuenta nueva','tramo-reuse-2','6',txid_char='e')
-        reuse=self.book.transfer_group_plan([out],[reuse_a,reuse_b],ownership_confirmed=True)
-        self.assertFalse(reuse['can_confirm']);self.assertTrue(any('reutilizar' in issue for issue in reuse['issues']))
-        self.assertTrue(self.book.confirm_transfer_group([out],[in_b,in_a],ownership_confirmed=True,plan_hash='retry')['duplicate'])
-        with CryptoBook(self.path) as reopened:
-            self.assertEqual(len(reopened.summary()['transfer_groups']),1)
-            self.assertTrue(reopened.confirm_transfer_group([out],[in_a,in_b],ownership_confirmed=True,plan_hash='retry')['duplicate'])
-
-    def test_multiple_withdrawals_to_one_deposit_is_supported(self):
-        out_a=self.transfer_leg('withdrawal','Cuenta origen A','tramo-r-out-a','2.25',txid_char='1')
-        out_b=self.transfer_leg('withdrawal','Cuenta origen B','tramo-r-out-b','3.75',txid_char='2')
-        incoming=self.transfer_leg('deposit','Cuenta destino','tramo-r-in','6',txid_char='3')
-        plan=self.book.transfer_group_plan([out_a,out_b],[incoming],ownership_confirmed=True)
-        self.assertTrue(plan['can_confirm'],plan['issues']);self.assertEqual(plan['outgoing_total'],plan['incoming_total'])
-        self.book.confirm_transfer_group([out_a,out_b],[incoming],ownership_confirmed=True,plan_hash=plan['plan_hash'])
-        group=self.book.summary()['transfer_groups'][0]
-        self.assertEqual({x['id'] for x in group['outgoing']},{out_a,out_b});self.assertEqual(len(group['incoming']),1)
-
-    def test_transfer_group_rejects_unexplained_decimal_network_asset_basis_and_shape(self):
-        out=self.transfer_leg('withdrawal','Cuenta origen','tramo-check-out','0.3',txid_char='4')
-        in_a=self.transfer_leg('deposit','Cuenta destino','tramo-check-a','0.1',txid_char='5')
-        in_b=self.transfer_leg('deposit','Cuenta destino','tramo-check-b','0.200000000000000000000000000001',txid_char='6')
-        plan=self.book.transfer_group_plan([out],[in_a,in_b],ownership_confirmed=True)
-        self.assertFalse(plan['can_confirm']);self.assertTrue(any('no coincide exactamente' in issue for issue in plan['issues']))
-        polygon=self.transfer_leg('deposit','Cuenta destino','tramo-check-network','0.2',network='polygon',txid_char='7')
-        plan=self.book.transfer_group_plan([out],[in_a,polygon],ownership_confirmed=True)
-        self.assertFalse(plan['can_confirm']);self.assertTrue(any('misma red' in issue for issue in plan['issues']))
-        btc=self.transfer_leg('deposit','Cuenta destino','tramo-check-asset','0.2',asset='BTC',txid_char='8')
-        plan=self.book.transfer_group_plan([out],[in_a,btc],ownership_confirmed=True)
-        self.assertFalse(plan['can_confirm']);self.assertTrue(any('mismo activo' in issue for issue in plan['issues']))
-        gross=self.transfer_leg('deposit','Cuenta destino','tramo-check-basis','0.2',basis='gross',txid_char='9')
-        plan=self.book.transfer_group_plan([out],[in_a,gross],ownership_confirmed=True)
-        self.assertFalse(plan['can_confirm']);self.assertTrue(any('misma base' in issue for issue in plan['issues']))
-        self.assertFalse(self.book.transfer_group_plan([out],[in_a],ownership_confirmed=True)['can_confirm'])
-        self.assertFalse(self.book.transfer_group_plan([out,out],[in_a,in_b],ownership_confirmed=True)['can_confirm'])
-
-    def test_transfer_group_stale_plan_rollback_and_retry(self):
-        out=self.transfer_leg('withdrawal','Cuenta origen','tramo-atomic-out','10',txid_char='a')
-        in_a=self.transfer_leg('deposit','Cuenta destino','tramo-atomic-a','4',txid_char='b')
-        in_b=self.transfer_leg('deposit','Cuenta destino','tramo-atomic-b','6',txid_char='c')
-        stale=self.book.transfer_group_plan([out],[in_a,in_b],ownership_confirmed=True)
-        self.assertTrue(stale['can_confirm'])
-        self.confirm(self.upload(extra='Cambio de estado ajeno al grupo'),review(trade_id='tramo-atomic-state-change'))
-        with self.assertRaises(ValueError):self.book.confirm_transfer_group([out],[in_a,in_b],ownership_confirmed=True,plan_hash=stale['plan_hash'])
-        self.assertEqual(self.book.summary()['transfer_groups'],[])
-        plan=self.book.transfer_group_plan([out],[in_a,in_b],ownership_confirmed=True)
-        save=self.book._save_transfer_group
-        def fail_after_write(*args):save(*args);raise ValueError('synthetic failure after group legs insert')
-        with patch.object(self.book,'_save_transfer_group',side_effect=fail_after_write):
-            with self.assertRaisesRegex(ValueError,'after group legs insert'):
-                self.book.confirm_transfer_group([out],[in_a,in_b],ownership_confirmed=True,plan_hash=plan['plan_hash'])
-        self.assertEqual(self.book.summary()['transfer_groups'],[])
-        self.assertEqual(self.book.summary()['pending_transfer_operations'],3)
-        plan=self.book.transfer_group_plan([out],[in_a,in_b],ownership_confirmed=True)
-        self.book.confirm_transfer_group([out],[in_a,in_b],ownership_confirmed=True,plan_hash=plan['plan_hash'])
-        self.assertEqual(len(self.book.summary()['transfer_groups']),1)
-
-
-class CryptoHttpTests(unittest.TestCase):
-    setUp=test_intake.LocalHttpTests.setUp
-    tearDown=test_intake.LocalHttpTests.tearDown
-    request=test_intake.LocalHttpTests.request
-
-    def test_real_ocr_capture_review_plan_confirm_and_registry_http(self):
-        raw,_=capture();doc=self.request('/api/upload',raw,raw=True)
-        from urllib.request import urlopen
-        with urlopen(self.url+'/api/documents/'+doc['id']+'/image') as image:
-            self.assertEqual(image.headers['Content-Type'],'image/png');self.assertEqual(image.read(),raw)
-        from finanzas.intake import analyze
-        from finanzas.imaging import LocalOcr
-        reviewed=analyze(raw,engine=LocalOcr())
-        self.assertEqual(reviewed['format'],'image')
-        p=self.request('/api/documents/'+doc['id']+'/crypto-plan');self.assertFalse(p['can_confirm'])
-        p=self.request('/api/documents/'+doc['id']+'/crypto-plan',dict(revision=1,review=review()))
-        self.assertTrue(p['can_confirm'],p['issues'])
-        self.request('/api/documents/'+doc['id']+'/crypto-confirm',dict(revision=1,review=review(),plan_hash=p['plan_hash']))
-        registry=self.request('/api/crypto');self.assertEqual(registry['documents'],1);self.assertEqual(len(registry['operations']),1)
-        self.assertEqual(self.request('/api/book')['documents'],0)
-
-    def test_wallet_identification_is_explicit_versioned_and_not_catalog_institution(self):
-        raw=picture(['AplicaciÃ³n propia ficticia','Tipo: Withdrawal','Amount: 1.25 USDT','Network: Ethereum','Transaction hash: '+'a'*64,'Status: Completed'])
-        doc=self.request('/api/upload',raw,raw=True)
-        catalog=self.request('/api/state')['catalog'];self.assertNotIn('wallet',{i['key'] for i in catalog['institutions']})
-        with self.assertRaises(HTTPError) as bypass:self.request('/api/documents/'+doc['id']+'/reprocess',dict(revision=1,institution='wallet'))
-        self.assertEqual(bypass.exception.code,400)
-        self.assertIsNone(self.request('/api/documents/'+doc['id'])['result']['institution'])
-        identified=self.request('/api/documents/'+doc['id']+'/wallet-identify',dict(revision=1,acknowledged=True))
-        self.assertEqual(identified['result']['institution'],'wallet');self.assertEqual(identified['revision'],2)
-        with self.assertRaises(Exception):self.request('/api/documents/'+doc['id']+'/wallet-identify',dict(revision=1,acknowledged=True))
-
-    def test_deposit_withdrawal_and_transfer_plan_confirmation_over_http_with_synthetic_ocr(self):
-        def upload(platform,kind,event,account,fee):
-            lines=[platform,'Type: '+kind,'Transaction ID: platform-'+event,'Event ID: '+event,'TXID: '+'b'*64,
-                'Network: Ethereum','Amount: 10 USDT','Fee: '+fee+' USDT','Time: 2026-01-06 12:00:00','Status: Completed']
-            raw=picture(lines)
-            with Inbox(Path(self.tmp.name)/'inbox.db') as inbox:return inbox.upload(raw,'CAPTURA FICTICIA.png',engine=FixedEngine(evidence(lines)))
-        outgoing=upload('BingX','Withdrawal','row-out','Cuenta origen','0.1')
-        incoming=upload('Pionex','Deposit','row-in','Cuenta destino','0.2')
-        out_review=transfer_review('withdrawal','Cuenta origen','row-out',transaction_id='platform-row-out',fee_amount='0.1',fee_asset='USDT')
-        in_review=transfer_review('deposit','Cuenta destino','row-in',transaction_id='platform-row-in',fee_amount='0.2',fee_asset='USDT')
-        for doc,review in ((outgoing,out_review),(incoming,in_review)):
-            plan=self.request('/api/documents/'+doc['id']+'/crypto-plan',dict(revision=1,review=review))
-            self.assertTrue(plan['can_confirm'],plan['issues'])
-            self.request('/api/documents/'+doc['id']+'/crypto-confirm',dict(revision=1,review=review,plan_hash=plan['plan_hash']))
-        registry=self.request('/api/crypto');self.assertEqual(registry['pending_transfer_operations'],2)
-        ids={op['kind']:op['id'] for op in registry['operations']}
-        plan=self.request('/api/crypto/transfers/plan',dict(outgoing_id=ids['withdrawal'],incoming_id=ids['deposit'],ownership_confirmed=True))
-        self.assertTrue(plan['can_confirm'],plan['issues'])
-        self.request('/api/crypto/transfers/confirm',dict(outgoing_id=ids['withdrawal'],incoming_id=ids['deposit'],ownership_confirmed=True,plan_hash=plan['plan_hash']))
-        registry=self.request('/api/crypto');self.assertEqual(registry['pending_transfer_operations'],0);self.assertEqual(len(registry['transfers']),1)
-        self.assertEqual({x['recorded_change'] for x in registry['external_asset_changes']},{'-0.1','-0.2'})
-
-    def test_explicit_fee_reconciliation_and_internal_transfer_without_txid_over_http(self):
-        def create(kind,event,account,amount,*,txid,reference=None,sent=None,received=None,basis='net',treatment='separate',fee=None,payer=None):
-            lines=['BingX' if kind=='withdrawal' else 'Pionex','Type: '+kind.title(),'Transaction ID: platform-'+event,'Event ID: '+event,
-                'Network: Ethereum','Amount: '+amount+' USDT','Time: 2026-01-06 12:00:00','Status: Completed']
-            if txid:lines.append('TXID: '+txid*64)
-            raw=picture(lines)
-            with Inbox(Path(self.tmp.name)/'inbox.db') as inbox:doc=inbox.upload(raw,'FICTICIO '+event+'.png',engine=FixedEngine(evidence(lines)))
-            row=transfer_review(kind,account,event,principal_amount=amount,txid=(txid*64 if txid else None),transfer_reference=reference,
-                amount_sent=sent,amount_received=received,amount_basis=basis,fee_treatment=treatment,fee_amount=fee,
-                fee_asset='USDT' if fee is not None else None,fee_payer=payer or ('sender' if kind=='withdrawal' else 'recipient'))
-            plan=self.request('/api/documents/'+doc['id']+'/crypto-plan',dict(revision=1,review=row))
-            self.assertTrue(plan['can_confirm'],plan['issues'])
-            self.request('/api/documents/'+doc['id']+'/crypto-confirm',dict(revision=1,review=row,plan_hash=plan['plan_hash']))
-            return plan['operation_id']
-        out=create('withdrawal','http-fee-out','Cuenta origen','10',txid='a',sent='10',received='9.9',basis='gross',treatment='included',fee='0.1',payer='sender')
-        incoming=create('deposit','http-fee-in','Cuenta destino','9.9',txid='a',sent='10',received='9.9')
-        plan=self.request('/api/crypto/transfers/plan',dict(outgoing_id=out,incoming_id=incoming,ownership_confirmed=True))
-        self.assertTrue(plan['can_confirm'],plan['issues'])
-        self.request('/api/crypto/transfers/confirm',dict(outgoing_id=out,incoming_id=incoming,ownership_confirmed=True,plan_hash=plan['plan_hash']))
-        int_out=create('withdrawal','http-internal-out','Cuenta interna A','5',txid=None,reference='REF-HTTP-INTERNAL')
-        int_in=create('deposit','http-internal-in','Cuenta interna B','5',txid=None,reference='REF-HTTP-INTERNAL')
-        registry=self.request('/api/crypto');self.assertEqual(registry['transfer_suggestions'],[])
-        internal_plan=self.request('/api/crypto/transfers/plan',dict(outgoing_id=int_out,incoming_id=int_in,ownership_confirmed=True))
-        self.assertTrue(internal_plan['can_confirm'],internal_plan['issues'])
-        self.request('/api/crypto/transfers/confirm',dict(outgoing_id=int_out,incoming_id=int_in,ownership_confirmed=True,plan_hash=internal_plan['plan_hash']))
-        registry=self.request('/api/crypto')
-        self.assertEqual(len(registry['transfers']),2);self.assertEqual(registry['pending_transfer_operations'],0)
-        self.assertEqual(sum((Decimal(row['recorded_change']) for row in registry['external_asset_changes']),Decimal(0)),Decimal('-0.1'))
-
-    def test_transfer_group_plan_confirmation_and_idempotent_retry_over_http(self):
-        operations=[]
-        for platform,kind,event,account,amount,txid in (
-            ('BingX','Withdrawal','http-group-out','Cuenta origen','10','a'),
-            ('Pionex','Deposit','http-group-in-a','Cuenta destino','4','b'),
-            ('Pionex','Deposit','http-group-in-b','Cuenta destino','6','c')):
-            lines=[platform,'Type: '+kind,'Transaction ID: platform-'+event,'Event ID: '+event,'TXID: '+txid*64,
-                'Network: Ethereum','Amount: '+amount+' USDT','Fee: 0.01 USDT','Time: 2026-01-06 12:00:00','Status: Completed']
-            raw=picture(lines)
-            with Inbox(Path(self.tmp.name)/'inbox.db') as inbox:doc=inbox.upload(raw,'CAPTURA FICTICIA '+event+'.png',engine=FixedEngine(evidence(lines)))
-            reviewed=transfer_review('withdrawal' if kind=='Withdrawal' else 'deposit',account,event,
-                transaction_id='platform-'+event,principal_amount=amount,txid=txid*64,fee_amount='0.01',fee_asset='USDT')
-            plan=self.request('/api/documents/'+doc['id']+'/crypto-plan',dict(revision=1,review=reviewed))
-            self.assertTrue(plan['can_confirm'],plan['issues'])
-            self.request('/api/documents/'+doc['id']+'/crypto-confirm',dict(revision=1,review=reviewed,plan_hash=plan['plan_hash']))
-            operations.append(plan['operation_id'])
-        registry=self.request('/api/crypto');self.assertEqual(registry['transfer_groups'],[]);self.assertEqual(registry['transfer_suggestions'],[])
-        body=dict(outgoing_ids=[operations[0]],incoming_ids=operations[1:],ownership_confirmed=True)
-        plan=self.request('/api/crypto/transfers/group-plan',body)
-        self.assertTrue(plan['can_confirm'],plan['issues']);self.assertEqual(plan['outgoing_total'],plan['incoming_total'])
-        body['plan_hash']=plan['plan_hash']
-        confirmation=self.request('/api/crypto/transfers/group-confirm',body)
-        self.assertFalse(confirmation['duplicate'])
-        retry=self.request('/api/crypto/transfers/group-confirm',body)
-        self.assertTrue(retry['duplicate'])
-        registry=self.request('/api/crypto')
-        self.assertEqual(len(registry['transfer_groups']),1);self.assertEqual(registry['pending_transfer_operations'],0)
-        self.assertEqual(len(registry['transfer_groups'][0]['incoming']),2)
-        self.assertTrue(all(leg['txid'] and leg['occurred_at'] and leg['sources'] for leg in registry['transfer_groups'][0]['outgoing']+registry['transfer_groups'][0]['incoming']))
-
-    def test_ambiguous_transfer_matches_remain_pending_over_http(self):
-        operations=[]
-        for platform,kind,event,account in (('BingX','Withdrawal','http-out-a','Cuenta A'),('BingX','Withdrawal','http-out-b','Cuenta B'),('Pionex','Deposit','http-in','Cuenta C')):
-            lines=[platform,'Type: '+kind,'Transaction ID: platform-'+event,'Event ID: '+event,'TXID: '+'e'*64,
-                'Network: Ethereum','Amount: 4 USDT','Time: 2026-01-06 12:00:00','Status: Completed']
-            raw=picture(lines)
-            with Inbox(Path(self.tmp.name)/'inbox.db') as inbox:doc=inbox.upload(raw,'CAPTURA FICTICIA '+event+'.png',engine=FixedEngine(evidence(lines)))
-            review=transfer_review('withdrawal' if kind=='Withdrawal' else 'deposit',account,event,transaction_id='platform-'+event,txid='e'*64)
-            plan=self.request('/api/documents/'+doc['id']+'/crypto-plan',dict(revision=1,review=review))
-            self.assertTrue(plan['can_confirm'],plan['issues'])
-            self.request('/api/documents/'+doc['id']+'/crypto-confirm',dict(revision=1,review=review,plan_hash=plan['plan_hash']))
-            operations.append((event,plan['operation_id']))
-        registry=self.request('/api/crypto')
-        self.assertEqual(registry['transfer_suggestions'],[]);self.assertEqual(registry['pending_transfer_operations'],3)
-        self.assertTrue(all('Varios candidatos' in x['reason'] for x in registry['pending_transfer_details']))
-        out=next(identifier for event,identifier in operations if event=='http-out-a');incoming=next(identifier for event,identifier in operations if event=='http-in')
-        plan=self.request('/api/crypto/transfers/plan',dict(outgoing_id=out,incoming_id=incoming,ownership_confirmed=True))
-        self.assertFalse(plan['can_confirm']);self.assertTrue(any('ambigua' in x for x in plan['issues']))
-
-    def test_wallet_identification_and_crypto_confirmation_http_with_synthetic_ocr(self):
-        lines=['Cold storage','Type: Withdrawal','Transaction ID: wallet-op-001','Event ID: wallet-row-001','TXID: '+'c'*64,
-            'Network: Ethereum','Amount: 1.25 BTC','Time: 2026-01-06 12:00:00','Status: Completed']
-        raw=picture(lines)
-        with Inbox(Path(self.tmp.name)/'inbox.db') as inbox:doc=inbox.upload(raw,'WALLET FICTICIA.png',engine=FixedEngine(evidence(lines)))
-        from unittest.mock import patch
-        with patch('finanzas.imaging.LocalOcr',return_value=FixedEngine(evidence(lines))):
-            identified=self.request('/api/documents/'+doc['id']+'/wallet-identify',dict(revision=1,acknowledged=True))
-        self.assertEqual(identified['result']['institution'],'wallet')
-        review=transfer_review('withdrawal','cold wallet','wallet-row-001',transaction_id='wallet-op-001',asset='BTC',principal_amount='1.25',fee_amount=None,fee_asset=None)
-        plan=self.request('/api/documents/'+doc['id']+'/crypto-plan',dict(revision=2,review=review))
-        self.assertTrue(plan['can_confirm'],plan['issues'])
-        self.request('/api/documents/'+doc['id']+'/crypto-confirm',dict(revision=2,review=review,plan_hash=plan['plan_hash']))
-        self.assertEqual(self.request('/api/crypto')['operations'][0]['platform'],'wallet')
-
-
-if __name__=='__main__':unittest.main()
+YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éí×Ş:í:-jZ.¶›­–)Ş³R""%&Vv—7G&ò7&—Fòf–7F–6–ó¢–FVçF–FFW2Â7F—f÷2Â6öÖ—6–öæW2’ö'6W'f6–öæW2â"" ¦g&öÒF†Æ–"–×÷'BF€¦–×÷'B6÷¦g&öÒFV6–ÖÂ–×÷'BFV6–ÖÀ¦–×÷'BFV×f–ÆP¦–×÷'BVæ—GFW7@¦g&öÒW&ÆÆ–"æW'&÷"–×÷'B…EEW'&÷ ¦g&öÒVæ—GFW7BæÖö6²–×÷'BF6€ ¦g&öÒf–æç¦2æ7'—Fõö&öö²–×÷'B7'—Fô&öö°¦g&öÒf–æç¦2æ&öö²–×÷'Bf–ææ6–Ä&öö°¦g&öÒf–æç¦2æ–çF¶R–×÷'B–æ&÷€¦g&öÒFW7G2çFW7Eö7'—Fõö–ÖvW2–×÷'B7÷@¦g&öÒFW7G2çFW7Eö–ÖvW2–×÷'B–7GW&RÆWf–FVæ6RÄf—†VDVæv–æP¦g&öÒFW7G2–×÷'BFW7Eö–çF¶P  ¦FVb6GW&R‡ÆFf÷&ÓÒt&–æu‚rÆW‡G&Òrr“ ¢Æ–æW3×7÷B‡ÆFf÷&Ò’²…¶W‡G&Ò–bW‡G&VÇ6RµÒ¢&WGW&â–7GW&R†Æ–æW2’Äf—†VDVæv–æR†Wf–FVæ6R†Æ–æW2’  ¦FVb&Wf–Wr‚¢¦6†ævW2“ ¢FFÖF–7B†66÷VçCÒt7VVçF&–æ6—ÂrÆ¶–æCÒw7÷Eö'W’rÆö67W'&VEöCÒs##bÓÓUC#££³£rÇ7FGW3ÒvW†V7WFVBrÇfW&–f–VCÕG'VRÀ¢÷&FW%ö–CÒt÷&FW"Ô$2ÓrÇG&FUö–CÒtf–ÆÂÕ‡•¢ÓrÆ&6Uö76WCÒt%D2rÇV÷FUö76WCÒuU4EBrÇVçF—G“Òsã#RrÇV÷FUöÖ÷VçCÒssRãrÆfVUöÖ÷VçCÒsã2rÆfVUö76WCÒuU4EBr¢FFçWFFR†6†ævW2“·&WGW&âFF  ¦FVb––VÆE÷&Wf–Wr‚“ ¢&WGW&âF–7B†66÷VçCÒt7VVçF&–æ6—ÂrÆ¶–æCÒw––VÆBrÆö67W'&VEöCÒs##bÓÓeC#££¢rÇ7FGW3Òw–BrÇfW&–f–VCÕG'VRÀ¢G&ç67F–öåö–CÒwvòÔd”5D”4”òÓrÆ76WCÒuU4EBrÆÖ÷VçCÒsã#RrÆfVUöÖ÷VçCÒsrÆfVUö76WCÒuU4EBr  ¦FVbFW&—fF—fU÷&Wf–Wr‚“ ¢&WGW&âF–7B†66÷VçCÒt7VVçF&–æ6—ÂrÆ¶–æCÒvFW&—fF—fRrÆö67W'&VEöCÒs##bÓÓeC#££¢rÇ7FGW3ÒvW†V7WFVBrÇfW&–f–VCÕG'VRÀ¢÷&FW%ö–CÒv÷&FVâÔd”5D”4”rÇG&FUö–CÒvV¦V7V6–öâÔd”5D”4”rÇ—#Òt%D2õU4EBrÆ6öçG&7G3Òs"rÆ6öçG&7G5÷Væ—CÒt4ôåE$5E2rÀ¢6WGFÆVÖVçEö76WCÒuU4EBrÇ&VÆ—¦VE÷æÃÒrÓ2rÇVç&VÆ—¦VE÷æÃÒs‚rÆgVæF–æsÒrÓã"rÆfVUöÖ÷VçCÒsãrÆfVUö76WCÒuU4EBr  ¦FVb&÷E÷&Wf–Wr‚“ ¢&WGW&âF–7B†66÷VçCÒt7VVçF&–æ6—ÂrÆ¶–æCÒv&÷E÷7VÖÖ'’rÆö67W'&VEöCÒs##bÓÓeC#££¢rÇ7FGW3Òw6æ6†÷BrÇfW&–f–VCÕG'VRÀ¢&÷Eö–CÒv&÷BÔd”5D”4”òrÇ&öf—EöÖ÷VçCÒsRrÆ76WCÒuU4EBr ¦FVbG&ç6fW%÷&Wf–Wr†¶–æBÆ66÷VçBÆWfVçBÂ¢¦6†ævW2“ ¢FFÖF–7B†66÷VçCÖ66÷VçBÆ¶–æCÖ¶–æBÆö67W'&VEöCÒs##bÓÓeC#££¢rÇ7FGW3Òv6ö×ÆWFVBrÇfW&–f–VCÕG'VRÀ¢G&ç67F–öåö–CÒvWfVçFò×ÆFf÷&ÖÒr¶WfVçBÆWfVçEö–CÖWfVçBÇG†–CÒvr£cBÆæWGv÷&³ÒvWF†W&WVÒrÆ76WCÒuU4EBrÀ¢&–æ6—ÅöÖ÷VçCÒsrÆÖ÷VçEö&6—3ÒvæWBrÆfVU÷G&VFÖVçCÒw6W&FRrÆfVUöÖ÷VçCÔæöæRÆfVUö76WCÔæöæRÆÖ÷VçE÷6VçCÔæöæRÆÖ÷VçE÷&V6V—fVCÔæöæRÆfVU÷–W#Òw&V6—–VçBr–b¶–æCÓÒvFW÷6—BrVÇ6Rw6VæFW"rÆfVUö66÷VçCÔæöæRÆfVU÷&VfW&Væ6SÔæöæRÇG&ç6fW%÷&VfW&Væ6SÔæöæR¢FFçWFFR†6†ævW2“·&WGW&âFF  ¦6Æ727'—Fô&ööµFW7G2‡Væ—GFW7BåFW7D66R“ ¢FVb6WEW‡6VÆb“ ¢6VÆbçF××FV×f–ÆRåFV×÷&'”F—&V7F÷'’‚“·6VÆbæFD6ÆVçW‡6VÆbçF×æ6ÆVçW“·6VÆbçFƒÕF‚‡6VÆbçF×ææÖR’òv&æFV¦ç7Æ—FS2p¢6VÆbæFö3×6VÆbçWÆöB‚“·6VÆbæ&öö³Ô7'—Fô&öö²‡6VÆbçF‚“·6VÆbæFD6ÆVçW‡6VÆbæ&öö²æ6Æ÷6R ¢FVbWÆöB‡6VÆbÇÆFf÷&ÓÒt&–æu‚rÆW‡G&Òrr“ ¢&rÆVæv–æSÖ6GW&R‡ÆFf÷&ÒÆW‡G&¢v—F‚–æ&÷‚‡6VÆbçF‚’2–æ&÷ƒ§&WGW&â–æ&÷‚çWÆöB‡&rÂv6GW&Ôd”5D”4”çærrÆVæv–æSÖVæv–æR ¢FVb6öæf—&Ò‡6VÆbÆFö3ÔæöæRÇ#ÔæöæR“ ¢Fö3ÖFö2÷"6VÆbæFö3·#×"÷"&Wf–Wr‚“·×6VÆbæ&öö²ç&Wf–Wr†Fö5²v–BuÒÇ&Wf–Ws×"Ç&Wf—6–öãÖFö5²w&Wf—6–öâuÒ¢6VÆbæ76W'EG'VR‡²v6åö6öæf—&ÒuÒÇ²v—77VW2uÒ¢&WGW&â6VÆbæ&öö²æ6öæf—&Ò†Fö5²v–BuÒÇ&Wf—6–öãÖFö5²w&Wf—6–öâuÒÇ&Wf–Ws×"ÇÆåö†6ƒ×²wÆåö†6‚uÒ ¢FVbG&ç6fW%öÆVr‡6VÆbÆ¶–æBÆ66÷VçBÆWfVçBÆÖ÷VçBÂ¢ÆæWGv÷&³ÒvWF†W&WVÒrÆ76WCÒuU4EBrÆ&6—3ÒvæWBrÇG†–Eö6†#ÒvrÆfVSÒsãrÇG†–CÔæöæRÇ&VfW&Væ6SÔæöæRÂ¢¦W‡G&“ ¢Fö3×6VÆbçWÆöB†W‡G&ÒuFf–7F–6–r¶WfVçB¢&÷s×G&ç6fW%÷&Wf–Wr†¶–æBÆ66÷VçBÆWfVçBÇ&–æ6—ÅöÖ÷VçCÖÖ÷VçBÆæWGv÷&³ÖæWGv÷&²Æ76WCÖ76WBÆÖ÷VçEö&6—3Ö&6—2À¢G†–C×G†–B–bG†–B—2æ÷BæöæRVÇ6R‡G†–Eö6†"£cB–bG†–Eö6†"VÇ6RæöæR’ÆfVUöÖ÷VçCÖfVRÆfVUö76WCÖ76WBÇG&ç6fW%÷&VfW&Væ6S×&VfW&Væ6RÂ¢¢†F–7B†fVU÷–W#Òw&V6—–VçBr–b¶–æCÓÒvFW÷6—BrVÇ6Rw6VæFW"r—ÆW‡G&’¢6VÆbæ6öæf—&Ò†Fö2Ç&÷r¢&WGW&âæW‡B†÷²v–BuÒf÷"÷–â6VÆbæ&öö²ç7VÖÖ'’‚•²v÷W&F–öç2uÒ–b÷ævWB‚vWfVçEö–Br“ÓÖWfVçB ¢FVbFW7Eöö7%ö—5ö6æF–FFUööæÇ•öæE÷&Wf–Wu÷&WV—&VB‡6VÆb“ ¢×6VÆbæ&öö²ç&Wf–Wr‡6VÆbæFö5²v–BuÒ“·6VÆbæ76W'DfÇ6R‡²v6åö6öæf—&ÒuÒ“·6VÆbæ76W'EG'VR‡²v6æF–FFW2uÒ¢6VÆbæ76W'DWVÂ‡6VÆbæ&öö²ç7VÖÖ'’‚•²v÷W&F–öç2uÒÅµÒ¢×6VÆbæ&öö²ç&Wf–Wr‡6VÆbæFö5²v–BuÒÇ&Wf–Ws×&Wf–Wr‡fW&–f–VCÔfÇ6R’“·6VÆbæ76W'DfÇ6R‡²v6åö6öæf—&ÒuÒ ¢FVbFW7Eö'W•÷&V6÷&G5öæF—fUöfÆ÷w5öæEöfVU÷v—F†÷WEö&æµö&Ææ6Uö÷%öÖW†–6åö–æ6öÖR‡6VÆb“ ¢&W7VÇC×6VÆbæ6öæf—&Ò‚“·3×6VÆbæ&öö²ç7VÖÖ'’‚¢6VÆbæ76W'DWVÂ†ÆVâ‡5²v÷W&F–öç2uÒ’Ã“·6VÆbæ76W'DWVÂ‡5²vFö7VÖVçG2uÒÃ¢6†ævW3×·%²v76WBuÓ§%²w&V6÷&FVEö6†ævRuÒf÷""–â5²v76WEö6†ævW2u×Ó·6VÆbæ76W'DWVÂ†6†ævW2ÆF–7B„%D3Òsã#RrÅU4ECÒrÓsRã2r’¢6VÆbæ76W'DWVÂ‡&W7VÇE²v÷W&F–öâuÕ²v66÷VçBuÒÂv7VVçF&–æ6—Âr¢v—F‚f–ææ6–Ä&öö²‡6VÆbçF‚’2&æ³§6VÆbæ76W'DWVÂ†&æ²ç7VÖÖ'’‚•²vFö7VÖVçG2uÒÃ¢6VÆbæ76W'Dæ÷D–â‚v&Ææ6RrÇ2“·6VÆbæ76W'Dæ÷D–â‚w&VÆ—¦VEöv–ârÇ2 ¢FVbFW7E÷6VÆÅöæEöfVUö–å÷F†—&Eö76WEöFõöæ÷Eö6öçfW'Eö÷%öÖW&vU÷Væ—G2‡6VÆb“ ¢6VÆbæ6öæf—&Ò‡#×&Wf–Wr†¶–æCÒw7÷E÷6VÆÂrÆfVUöÖ÷VçCÒsãrÆfVUö76WCÒt$ä"r’¢6†ævW3×·%²v76WBuÓ§%²w&V6÷&FVEö6†ævRuÒf÷""–â6VÆbæ&öö²ç7VÖÖ'’‚•²v76WEö6†ævW2u×Ğ¢6VÆbæ76W'DWVÂ†6†ævW2ÆF–7B„%D3ÒrÓã#RrÅU4ECÒssRrÄ$ä#ÒrÓãr’ ¢FVbFW7EöfVUöÖ—76–æuö—5÷Væ¶æ÷våöæEöW‡Æ–6—E÷¦W&õö—5öF—7F–æ7B‡6VÆb“ ¢6VÆbæ6öæf—&Ò‡#×&Wf–Wr†fVUöÖ÷VçCÔæöæRÆfVUö76WCÔæöæR’“·3×6VÆbæ&öö²ç7VÖÖ'’‚¢6VÆbæ76W'DWVÂ‡5²wVæ¶æ÷våöfVUö÷W&F–öç2uÒÃ“·6VÆbæ76W'D—4æöæR‡5²v÷W&F–öç2uÕ³Õ²vfVUöÖ÷VçBuÒ¢÷F†W#×6VÆbçWÆöB†W‡G&Òw6VwVæFV¦V7V6œ;6âr“·6VÆbæ6öæf—&Ò†÷F†W"Ç&Wf–Wr‡G&FUö–CÒtf–ÆÂÓ"rÆfVUöÖ÷VçCÒsãrÆfVUö76WCÒt%D2r’¢6VÆbæ76W'DWVÂ‡6VÆbæ&öö²ç7VÖÖ'’‚•²wVæ¶æ÷våöfVUö÷W&F–öç2uÒÃ¢6VÆbæ76W'DWVÂ†æW‡B†õ²vfVUöÖ÷VçBuÒf÷"ò–â6VÆbæ&öö²ç7VÖÖ'’‚•²v÷W&F–öç2uÒ–bõ²wG&FUö–BuÓÓÒtf–ÆÂÓ"r’Âsr ¢FVbFW7E÷6ÖUöf–ÆÅ÷Gvõö–ÖvW5öFEöWf–FVæ6Uöæ÷Eöæ÷F†W%ö÷W&F–öâ‡6VÆb“ ¢f—'7C×6VÆbæ6öæf—&Ò‚“¶7&÷×6VÆbçWÆöB†W‡G&Òuf&–çFRf–7F–6–&V6÷'FFr¢×6VÆbæ&öö²ç&Wf–Wr†7&÷²v–BuÒÇ&Wf–Ws×&Wf–Wr‡V÷FUöÖ÷VçCÒssRrÇVçF—G“Òsã#Sr’¢6VÆbæ76W'EG'VR‡²vGWÆ–6FUö÷W&F–öâuÒ“·6VÆbæ6öæf—&Ò†7&÷Ç&Wf–Wr‡V÷FUöÖ÷VçCÒssRrÇVçF—G“Òsã#Sr’¢3×6VÆbæ&öö²ç7VÖÖ'’‚“·6VÆbæ76W'DWVÂ†ÆVâ‡5²v÷W&F–öç2uÒ’Ã“·6VÆbæ76W'DWVÂ‡5²vFö7VÖVçG2uÒÃ"¢6VÆbæ76W'DWVÂ†ÆVâ‡5²v÷W&F–öç2uÕ³Õ²w6÷W&6W2uÒ’Ã"¢6VÆbæ76W'DWVÂ‡5²v÷W&F–öç2uÕ³Õ²v–BuÒÆf—'7E²v÷W&F–öåö–BuÒ ¢FVbFW7E÷6ÖUö÷&FW%öF–ffW&VçEöf–ÆÇ5öæEö66÷VçG5÷&VÖ–åöF—7F–æ7B‡6VÆb“ ¢6VÆbæ6öæf—&Ò‚¢f÷"’Ç"–âVçVÖW&FR‚‡&Wf–Wr‡G&FUö–CÒtf–ÆÂÓ"r’Ç&Wf–Wr†66÷VçCÒt÷G&7V&7VVçFr’’“§6VÆbæ6öæf—&Ò‡6VÆbçWÆöB†W‡G&ÒvF—7F–çFr·7G"†’’’Ç"¢6VÆbæ76W'DWVÂ†ÆVâ‡6VÆbæ&öö²ç7VÖÖ'’‚•²v÷W&F–öç2uÒ’Ã2¢6VÆbæ76W'DWVÂ‡·%²v66÷VçBuÒf÷""–â6VÆbæ&öö²ç7VÖÖ'’‚•²v76WEö6†ævW2u×ÒÇ²v7VVçF&–æ6—ÂrÂv÷G&7V&7VVçFwÒ ¢FVbFW7E÷ÆFf÷&×5öæE÷W6E÷W6GE÷&VÖ–å÷6W&FR‡6VÆb“ ¢6VÆbæ6öæf—&Ò‚“·–öæWƒ×6VÆbçWÆöB‚u–öæW‚r“·6VÆbæ6öæf—&Ò‡–öæW‚Ç&Wf–Wr‡V÷FUö76WCÒuU4BrÆfVUö76WCÒuU4Br’¢3×6VÆbæ&öö²ç7VÖÖ'’‚“·6VÆbæ76W'DWVÂ†ÆVâ‡5²v÷W&F–öç2uÒ’Ã"¢6VÆbæ76W'DWVÂ‡·%²v76WBuÒf÷""–â5²v76WEö6†ævW2u×ÒÇ²t%D2rÂuU4EBrÂuU4BwÒ¢6VÆbæ76W'DWVÂ‡·%²wÆFf÷&ÒuÒf÷""–â5²v76WEö6†ævW2u×ÒÇ²v&–æw‚rÂw–öæW‚wÒ ¢FVbFW7Eö6öæfÆ–7F–æu÷6ÖUö–FVçF—G•ö6ææ÷Eö÷fW'w&—FUö÷%öF÷V&ÆU÷fÇVW2‡6VÆb“ ¢6VÆbæ6öæf—&Ò‚“¶7&÷×6VÆbçWÆöB†W‡G&Òt6öæfÆ–7Fòf–7F–6–òr“·×6VÆbæ&öö²ç&Wf–Wr†7&÷²v–BuÒÇ&Wf–Ws×&Wf–Wr‡VçF—G“Òsã2r’¢6VÆbæ76W'DfÇ6R‡²v6åö6öæf—&ÒuÒ“·6VÆbæ76W'EG'VR†ç’‚v–FVçF–FBr–â’f÷"’–â²v—77VW2uÒ’¢v—F‚6VÆbæ76W'E&—6W2…fÇVTW'&÷"“§6VÆbæ&öö²æ6öæf—&Ò†7&÷²v–BuÒÇ&Wf—6–öãÓÇ&Wf–Ws×&Wf–Wr‡VçF—G“Òsã2r’ÇÆåö†6ƒÒvf¶Rr¢6VÆbæ76W'DWVÂ‡6VÆbæ&öö²ç7VÖÖ'’‚•²vFö7VÖVçG2uÒÃ ¢FVbFW7E÷7FGW5ö÷&FW%ööæÇ•÷Væ¶æ÷vå÷Væ—G5öæEö–çfÆ–EöçVÖ&W'5ö&Æö6²‡6VÆb“ ¢f÷""–â‡&Wf–Wr‡G&FUö–CÒrr’Ç&Wf–Wr‡7FGW3Òv6æ6VÆÆVBr’Ç&Wf–Wr†&6Uö76WCÒuU4EBr’Ç&Wf–Wr‡VçF—G“Òtæâr’Ç&Wf–Wr‡VçF—G“Óã"’À¢&Wf–Wr‡VçF—G“ÒrÓr’Ç&Wf–Wr‡V÷FUöÖ÷VçCÒsr’Ç&Wf–Wr†fVUöÖ÷VçCÒrÓãr’Ç&Wf–Wr†fVUöÖ÷VçCÒsrÆfVUö76WCÔæöæR’Ç&Wf–Wr†ö67W'&VEöCÒs##bÓÓUC#££r’Ç&Wf–Wr†ö67W'&VEöCÒs##bÓÓUC#££ã¢r’“ ¢6VÆbæ76W'DfÇ6R‡6VÆbæ&öö²ç&Wf–Wr‡6VÆbæFö5²v–BuÒÇ&Wf–Ws×"•²v6åö6öæf—&ÒuÒÇ"¢#×&Wf–Wr‚“·%²v–çfVçFFòuÓÒss·6VÆbæ76W'DfÇ6R‡6VÆbæ&öö²ç&Wf–Wr‡6VÆbæFö5²v–BuÒÇ&Wf–Ws×"•²v6åö6öæf—&ÒuÒ ¢FVbFW7Eööfg6WE÷&WV—&VEöæEöWV—fÆVçEö–ç7FçG5öFVGWÆ–6FU÷v—F†÷WEöwVW76–æu÷W6W%÷¦öæR‡6VÆb“ ¢6VÆbæ6öæf—&Ò‚“¶7&÷×6VÆbçWÆöB†W‡G&ÒtÖ—6Ö†÷&6öâFW7Æ¦Ö–VçFòW‡Ì:Ö6—Fòr¢6VÆbæ6öæf—&Ò†7&÷Ç&Wf–Wr†ö67W'&VEöCÒs##bÓÓUCS££Ós£r’¢6VÆbæ76W'DWVÂ†ÆVâ‡6VÆbæ&öö²ç7VÖÖ'’‚•²v÷W&F–öç2uÒ’Ã¢6VÆbæ76W'DWVÂ‡6VÆbæ&öö²ç7VÖÖ'’‚•²v÷W&F–öç2uÕ³Õ²vö67W'&VEöBuÒÂs##bÓÓUC#££³£r ¢FVbFW7E÷&V6—6–öå÷&W6W'fVEö&W–öæEöfÆöEöæEöFVfVÇEöFV6–ÖÅö6öçFW‡B‡6VÆb“ ¢VçF—G“Òsã#3CScsƒ“#3CScsƒ“#3CScsƒ“s·6VÆbæ6öæf—&Ò‡#×&Wf–Wr‡VçF—G“×VçF—G’ÆfVUöÖ÷VçCÒsãrÆfVUö76WCÒt%D2r’¢FVÇFÖæW‡B‡%²w&V6÷&FVEö6†ævRuÒf÷""–â6VÆbæ&öö²ç7VÖÖ'’‚•²v76WEö6†ævW2uÒ–b%²v76WBuÓÓÒt%D2r¢6VÆbæ76W'DWVÂ†FVÇFÂsã#3CScsƒ“#3CScsƒ“#3CScsƒƒ’r ¢FVbFW7E÷––VÆE÷–E÷G&ç67F–öåö6†ævW5ööæÇ•öæF—fUö76WE÷v—F†÷WE÷6ÆR‡6VÆb“ ¢6VÆbæ6öæf—&Ò‡#×––VÆE÷&Wf–Wr‚’“·3×6VÆbæ&öö²ç7VÖÖ'’‚¢6VÆbæ76W'DWVÂ‡5²v÷W&F–öç2uÕ³Õ²v¶–æBuÒÂw––VÆBr“·6VÆbæ76W'DWVÂ‡5²v76WEö6†ævW2uÕ³Õ²w&V6÷&FVEö6†ævRuÒÂsã#Rr¢6VÆbæ76W'DWVÂ‡5²v76WEö6†ævW2uÕ³Õ²v76WBuÒÂuU4EBr ¢FVbFW7EöFW&—fF—fUöæEö&÷E÷æÅö&Uöö'6W'fF–öç5öæ÷E÷7÷Eö&Ææ6W5ö÷%÷––VÆB‡6VÆb“ ¢6VÆbæ6öæf—&Ò‡#ÖFW&—fF—fU÷&Wf–Wr‚’“·6VÆbæ6öæf—&Ò‡6VÆbçWÆöB†W‡G&Òu&W7VÖVâf–7F–6–ò&÷Br’Æ&÷E÷&Wf–Wr‚’¢3×6VÆbæ&öö²ç7VÖÖ'’‚“·6VÆbæ76W'DWVÂ‡5²v76WEö6†ævW2uÒÅµÒ¢6VÆbæ76W'DWVÂ‡·%²v¶–æBuÒf÷""–â5²v÷W&F–öç2u×ÒÇ²vFW&—fF—fRrÂv&÷E÷7VÖÖ'’wÒ¢6VÆbæ76W'EG'VR†ÆÂ†æ÷B%²vVffV7G2uÒf÷""–â5²v÷W&F–öç2uÒ’¢6VÆbæ76W'DWVÂ†æW‡B‡%²w&VÆ—¦VE÷æÂuÒf÷""–â5²v÷W&F–öç2uÒ–b%²v¶–æBuÓÓÒvFW&—fF—fRr’ÂrÓ2r ¢FVbFW7EöÖ—76–æu÷æÅ÷Væ—EöæE÷Væ¶æ÷våö&÷E÷&öf—EöFõöæ÷E÷GW&åö–çFõ÷¦W&ò‡6VÆb“ ¢#ÖFW&—fF—fU÷&Wf–Wr‚“·%²w6WGFÆVÖVçEö76WBuÓÔæöæP¢6VÆbæ76W'DfÇ6R‡6VÆbæ&öö²ç&Wf–Wr‡6VÆbæFö5²v–BuÒÇ&Wf–Ws×"•²v6åö6öæf—&ÒuÒ¢#Ö&÷E÷&Wf–Wr‚“·"çWFFR‡&öf—EöÖ÷VçCÔæöæRÆ76WCÔæöæR“·6VÆbæ6öæf—&Ò‡#×"¢6VÆbæ76W'D—4æöæR‡6VÆbæ&öö²ç7VÖÖ'’‚•²v÷W&F–öç2uÕ³Õ²w&öf—EöÖ÷VçBuÒ ¢FVbFW7Eöf–ÆVEöWf–FVæ6U÷w&—FU÷&öÆÇ5ö&6µö÷W&F–öå÷F†Vå÷&WG'•÷&V÷Våö—5ö–FV×÷FVçB‡6VÆb“ ¢÷&–v–æÃ×6VÆbæ&öö²å÷6fUöWf–FVæ6P¢FVbf–Â‚¦&w2“¦÷&–v–æÂ‚¦&w2“·&—6RfÇVTW'&÷"‚tfÆÆòf–7F–6–òr¢v—F‚F6‚æö&¦V7B‡6VÆbæ&öö²Âu÷6fUöWf–FVæ6RrÇ6–FUöVffV7CÖf–Â“ ¢v—F‚6VÆbæ76W'E&—6W2…fÇVTW'&÷"“§6VÆbæ6öæf—&Ò‚¢6VÆbæ76W'DWVÂ‡6VÆbæ&öö²ç7VÖÖ'’‚•²vFö7VÖVçG2uÒÃ“·6VÆbæ76W'DWVÂ‡6VÆbæ&öö²ç7VÖÖ'’‚•²v÷W&F–öç2uÒÅµÒ¢6VÆbæ6öæf—&Ò‚“·6VÆbæ76W'EG'VR‡6VÆbæ&öö²æ6öæf—&Ò‡6VÆbæFö5²v–BuÒÇ&Wf—6–öãÓÇ&Wf–WsÔæöæRÇÆåö†6ƒÒw&WG'’r•²vGWÆ–6FRuÒ¢v—F‚7'—Fô&öö²‡6VÆbçF‚’2&V÷VæVC§6VÆbæ76W'DWVÂ‡&V÷VæVBç7VÖÖ'’‚•²vFö7VÖVçG2uÒÃ ¢FVbFW7E÷G&ç6fW%öfVUö–åö÷F†W%ö76WEö6†&vW5öW‡Æ–6—Eö66÷VçE÷v—F†÷WEö6öçfW'F–æu÷&–æ6—Â‡6VÆb“ ¢÷WFvö–æs×6VÆbçWÆöB†W‡G&Òu&WF—&ò6öâfVRVâ7F—fòF—7F–çFòr¢÷WE÷&Wf–Ws×G&ç6fW%÷&Wf–Wr‚wv—F†G&vÂrÂt7VVçF÷&–vVârÂvfVRÖ÷F†W"Ö÷WBrÆ76WCÒtUD‚rÇ&–æ6—ÅöÖ÷VçCÒsrÀ¢Ö÷VçE÷6VçCÒsrÆÖ÷VçE÷&V6V—fVCÒsrÆfVUöÖ÷VçCÒsã#RrÆfVUö76WCÒt$ä"rÆfVU÷–W#Òw6VæFW"rÀ¢fVUö66÷VçCÒt7VVçF6öÖ—6–öæW2rÆfVU÷&VfW&Væ6SÒvfVRÖæWGv÷&²Ór¢6VÆbæ6öæf—&Ò†÷WFvö–ærÆ÷WE÷&Wf–Wr¢–æ6öÖ–æs×6VÆbçWÆöB†W‡G&ÒtFW;76—Fò&–æ6—Â–wVÂr¢6VÆbæ6öæf—&Ò†–æ6öÖ–ærÇG&ç6fW%÷&Wf–Wr‚vFW÷6—BrÂt7VVçFFW7F–æòrÂvfVRÖ÷F†W"Ö–ârÆ76WCÒtUD‚rÇ&–æ6—ÅöÖ÷VçCÒsrÇG†–CÒvr£cB’¢–G3×¶÷²vWfVçEö–BuÓ¦÷²v–BuÒf÷"÷–â6VÆbæ&öö²ç7VÖÖ'’‚•²v÷W&F–öç2uÒ–b÷²v¶–æBuÒ–â‚vFW÷6—BrÂwv—F†G&vÂr—Ğ¢Æã×6VÆbæ&öö²çG&ç6fW%÷Æâ†–G5²vfVRÖ÷F†W"Ö÷WBuÒÆ–G5²vfVRÖ÷F†W"Ö–âuÒÆ÷væW'6†—ö6öæf—&ÖVCÕG'VR¢6VÆbæ76W'EG'VR‡Æå²v6åö6öæf—&ÒuÒÇÆå²v—77VW2uÒ¢6VÆbæ&öö²æ6öæf—&Õ÷G&ç6fW"†–G5²vfVRÖ÷F†W"Ö÷WBuÒÆ–G5²vfVRÖ÷F†W"Ö–âuÒÆ÷væW'6†—ö6öæf—&ÖVCÕG'VRÇÆåö†6ƒ×Æå²wÆåö†6‚uÒ¢7VÖÖ'“×6VÆbæ&öö²ç7VÖÖ'’‚¢÷WCÖæW‡B†÷f÷"÷–â7VÖÖ'•²v÷W&F–öç2uÒ–b÷ævWB‚vWfVçEö–Br“ÓÒvfVRÖ÷F†W"Ö÷WBr¢fVSÖæW‡B†VffV7Bf÷"VffV7B–â÷WE²vVffV7G2uÒ–bVffV7E²v6ö×öæVçBuÓÓÒvfVRr¢6VÆbæ76W'DWVÂ‚†fVU²v76WBuÒÆfVU²v66÷VçBuÒÆfVU²vÖ÷VçBuÒ’Â‚t$ä"rÂv7VVçF6öÖ—6–öæW2rÂrÓã#Rr’¢W‡FW&æÃ×²‡…²v66÷VçBuÒÇ…²v76WBuÒ“§…²w&V6÷&FVEö6†ævRuÒf÷"‚–â7VÖÖ'•²vW‡FW&æÅö76WEö6†ævW2u×Ğ¢6VÆbæ76W'DWVÂ†W‡FW&æÅ²‚v7VVçF6öÖ—6–öæW2rÂt$ä"r•ÒÂrÓã#Rr¢6VÆbæ76W'Dæ÷D–â‚‚v7VVçF÷&–vVârÂtUD‚r’ÆW‡FW&æÂ¢6VÆbæ76W'DWVÂ‡7VÒƒf÷"÷–â7VÖÖ'•²v÷W&F–öç2uÒf÷"VffV7B–â÷²vVffV7G2uÒ–bVffV7E²v6ö×öæVçBuÓÓÒvfVRræBVffV7E²v76WBuÓÓÒt$ä"r’Ã ¢FVbFW7Eö7&÷75ö76WEöfVUöÖ—76–æuö66÷VçE÷&VfW&Væ6Uö÷%÷6W&FU÷G&VFÖVçE÷7F—5÷VæF–ær‡6VÆb“ ¢Fö3×6VÆbçWÆöB†W‡G&ÒtfVR7'W¦F–æ6ö×ÆWFr¢&6SÖF–7B†76WCÒtUD‚rÇ&–æ6—ÅöÖ÷VçCÒsrÆfVUöÖ÷VçCÒsãrÆfVUö76WCÒt$ä"rÆfVU÷–W#Òw6VæFW"rÆfVUö66÷VçCÒt7VVçFfVW2rÆfVU÷&VfW&Væ6SÒvfVR×&Vbr¢f&–çG3Ò†F–7B†fVUö66÷VçCÔæöæR’ÆF–7B†fVU÷&VfW&Væ6SÔæöæR’ÆF–7B†fVU÷G&VFÖVçCÒv–æ6ÇVFVBrÆÖ÷VçE÷6VçCÒsrÆÖ÷VçE÷&V6V—fVCÒsr’¢f÷"–æFW‚Æ6†ævW2–âVçVÖW&FR‡f&–çG2“ ¢#×G&ç6fW%÷&Wf–Wr‚wv—F†G&vÂrÂt7VVçFrÂvfVRÖ–çfÆ–BÒr·7G"†–æFW‚’Â¢¢†&6WÆ6†ævW2’¢&W7VÇC×6VÆbæ&öö²ç&Wf–Wr†Fö5²v–BuÒÇ&Wf–Ws×"¢6VÆbæ76W'DfÇ6R‡&W7VÇE²v6åö6öæf—&ÒuÒÇ&W7VÇB¢6VÆbæ76W'EG'VR‡&W7VÇE²v—77VW2uÒ¢Væ¶æ÷vã×G&ç6fW%÷&Wf–Wr‚wv—F†G&vÂrÂt7VVçFrÂvfVR×Væ¶æ÷vârÆ76WCÒtUD‚rÇ&–æ6—ÅöÖ÷VçCÒsrÆfVUöÖ÷VçCÔæöæRÆfVUö76WCÔæöæR¢&W&VC×6VÆbæ&öö²ç&Wf–Wr†Fö5²v–BuÒÇ&Wf–Ws×Væ¶æ÷vâ¢6VÆbæ76W'EG'VR‡&W&VE²v6åö6öæf—&ÒuÒÇ&W&VE²v—77VW2uÒ¢6VÆbæ6öæf—&Ò†Fö2ÇVæ¶æ÷vâ¢÷W&F–öã×6VÆbæ&öö²ç7VÖÖ'’‚•²v÷W&F–öç2uÕ³Ğ¢6VÆbæ76W'D—4æöæR†÷W&F–öå²vfVUöÖ÷VçBuÒ“·6VÆbæ76W'DfÇ6R†ç’†U²v6ö×öæVçBuÓÓÒvfVRrf÷"R–â÷W&F–öå²vVffV7G2uÒ’ ¢FVbFW7EöGWÆ–6FUö7&÷75ö76WEöfVU÷&VfW&Væ6Uö&Æö6·5÷6V6öæEö6†&vR‡6VÆb“ ¢f—'7C×6VÆbçWÆöB†W‡G&Òu&–ÖW"WfVçFòfVRr¢#×G&ç6fW%÷&Wf–Wr‚wv—F†G&vÂrÂt7VVçFrÂvfVR×&VbÖf—'7BrÆ76WCÒtUD‚rÇ&–æ6—ÅöÖ÷VçCÒsrÆfVUöÖ÷VçCÒsãrÆfVUö76WCÒt$ä"rÆfVU÷–W#Òw6VæFW"rÆfVUö66÷VçCÒt7VVçFfVW2rÆfVU÷&VfW&Væ6SÒv6†&vRÓr¢6VÆbæ6öæf—&Ò†f—'7BÇ#¢6V6öæC×6VÆbçWÆöB†W‡G&Òu6VwVæFòWfVçFò&W—FRÆÖ—6ÖfVRr¢##×G&ç6fW%÷&Wf–Wr‚wv—F†G&vÂrÂt7VVçF"rÂvfVR×&Vb×6V6öæBrÆ76WCÒtUD‚rÇ&–æ6—ÅöÖ÷VçCÒsRrÆfVUöÖ÷VçCÒsãrÆfVUö76WCÒt$ä"rÆfVU÷–W#Òw6VæFW"rÆfVUö66÷VçCÒt7VVçFfVW2rÆfVU÷&VfW&Væ6SÒt4„$tRÓr¢&Æö6¶VC×6VÆbæ&öö²ç&Wf–Wr‡6V6öæE²v–BuÒÇ&Wf–Ws×#"¢6VÆbæ76W'DfÇ6R†&Æö6¶VE²v6åö6öæf—&ÒuÒ“·6VÆbæ76W'D–â‚væò6RGWÆ–6rÆ&Æö6¶VE²v—77VW2uÕ³Ò¢7VÖÖ'“×6VÆbæ&öö²ç7VÖÖ'’‚¢6VÆbæ76W'DWVÂ†ÆVâ‡7VÖÖ'•²v÷W&F–öç2uÒ’Ã¢W‡FW&æÃ×·…²v76WBuÓ§…²w&V6÷&FVEö6†ævRuÒf÷"‚–â7VÖÖ'•²vW‡FW&æÅö76WEö6†ævW2u×Ğ¢6VÆbæ76W'DWVÂ†W‡FW&æÂÇ²tUD‚s¢rÓrÂt$ä"s¢rÓãwÒ ¢FVbFW7Eö7&÷75ö76WEöfVUö6öæf—&ÖF–öå÷&öÆÇ5ö&6µöæE÷&WG'•ö—5ö–FV×÷FVçB‡6VÆb“ ¢Fö3×6VÆbçWÆöB†W‡G&Òu&öÆÆ&6²FR6&vòVâ7F—fòF—7F–çFòr¢#×G&ç6fW%÷&Wf–Wr‚wv—F†G&vÂrÂt7VVçF÷&–vVârÂvfVR×&öÆÆ&6²rÆ76WCÒtUD‚rÇ&–æ6—ÅöÖ÷VçCÒs2rÆfVUöÖ÷VçCÒsãBrÆfVUö76WCÒt$ä"rÆfVU÷–W#Òw6VæFW"rÆfVUö66÷VçCÒt7VVçFfVW2rÆfVU÷&VfW&Væ6SÒvfVR×&öÆÆ&6²×&Vbr¢Æã×6VÆbæ&öö²ç&Wf–Wr†Fö5²v–BuÒÇ&Wf–Ws×"“·6VÆbæ76W'EG'VR‡Æå²v6åö6öæf—&ÒuÒÇÆå²v—77VW2uÒ¢6fS×6VÆbæ&öö²å÷6fUöWf–FVæ6P¢FVbf–ÅögFW%÷w&—FR‚¦&w2“§6fR‚¦&w2“·&—6RfÇVTW'&÷"‚vfÆÆòG&2wV&F"Wf–FVæ6–FR6öÖ—6œ;6âr¢v—F‚F6‚æö&¦V7B‡6VÆbæ&öö²Âu÷6fUöWf–FVæ6RrÇ6–FUöVffV7CÖf–ÅögFW%÷w&—FR“ ¢v—F‚6VÆbæ76W'E&—6W5&VvW‚…fÇVTW'&÷"ÂvfÆÆòG&2wV&F"Wf–FVæ6–r“ ¢6VÆbæ&öö²æ6öæf—&Ò†Fö5²v–BuÒÇ&Wf—6–öãÖFö5²w&Wf—6–öâuÒÇ&Wf–Ws×"ÇÆåö†6ƒ×Æå²wÆåö†6‚uÒ¢6VÆbæ76W'DWVÂ‡6VÆbæ&öö²ç7VÖÖ'’‚•²v÷W&F–öç2uÒÅµÒ¢6VÆbæ76W'DWVÂ‡6VÆbæ&öö²ç7VÖÖ'’‚•²vFö7VÖVçG2uÒÃ¢6VÆbæ6öæf—&Ò†Fö2Ç"¢7VÖÖ'“×6VÆbæ&öö²ç7VÖÖ'’‚¢6VÆbæ76W'DWVÂ†ÆVâ‡7VÖÖ'•²v÷W&F–öç2uÒ’Ã¢W‡FW&æÃ×²‡…²v66÷VçBuÒÇ…²v76WBuÒ“§…²w&V6÷&FVEö6†ævRuÒf÷"‚–â7VÖÖ'•²vW‡FW&æÅö76WEö6†ævW2u×Ğ¢6VÆbæ76W'DWVÂ†W‡FW&æÂÇ²‚v7VVçFfVW2rÂt$ä"r“¢rÓãBrÂ‚v7VVçF÷&–vVârÂtUD‚r“¢rÓ2wÒ ¢FVbFW7E÷&Wf—6–öåö†6…öæEöæWuö÷W&F–öåö–çfÆ–FFU÷7FÆU÷Æâ‡6VÆb“ ¢×6VÆbæ&öö²ç&Wf–Wr‡6VÆbæFö5²v–BuÒÇ&Wf–Ws×&Wf–Wr‚’¢v—F‚6VÆbæ76W'E&—6W2…fÇVTW'&÷"“§6VÆbæ&öö²æ6öæf—&Ò‡6VÆbæFö5²v–BuÒÇ&Wf—6–öãÓÇ&Wf–Ws×&Wf–Wr‡V÷FUöÖ÷VçCÒssbr’ÇÆåö†6ƒ×²wÆåö†6‚uÒ¢6VÆbæ6öæf—&Ò‡6VÆbçWÆöB†W‡G&Òt÷G&÷W&6œ;6âr’Ç&Wf–Wr‡G&FUö–CÒtf–ÆÂÓ"r’¢v—F‚6VÆbæ76W'E&—6W2…fÇVTW'&÷"“§6VÆbæ&öö²æ6öæf—&Ò‡6VÆbæFö5²v–BuÒÇ&Wf—6–öãÓÇ&Wf–Ws×&Wf–Wr‚’ÇÆåö†6ƒ×²wÆåö†6‚uÒ¢v—F‚–æ&÷‚‡6VÆbçF‚’2–æ&÷ƒ¦–æ&÷‚ç&Wf–Wr‡6VÆbæFö5²v–BuÒÆW‡V7FVE÷&Wf—6–öãÓÆFV6—6–öãÒw&Wf–WvVBr¢v—F‚6VÆbæ76W'E&—6W2…fÇVTW'&÷"“§6VÆbæ&öö²æ6öæf—&Ò‡6VÆbæFö5²v–BuÒÇ&Wf—6–öãÓÇ&Wf–Ws×&Wf–Wr‚’ÇÆåö†6ƒ×²wÆåö†6‚uÒ  ¢FVbFW7Eöæöåö7'—Fõ÷Feö6ææ÷Eö&UöÖçVÆÇ•÷&Vv—7FW&VEö5ö6GW&R‡6VÆb“ ¢g&öÒFW7G2çFW7Eö&öö²–×÷'B6öçFVç@¢v—F‚–æ&÷‚‡6VÆbçF‚’2–æ&÷ƒ¦Fö3Ö–æ&÷‚çWÆöB†6öçFVçB‚’Âtd”5D”4”òçFbr¢×6VÆbæ&öö²ç&Wf–Wr†Fö5²v–BuÒÇ&Wf–Ws×&Wf–Wr‚’“·6VÆbæ76W'DfÇ6R‡²v6åö6öæf—&ÒuÒ¢6VÆbæ76W'DWVÂ‡6VÆbæ&öö²ç7VÖÖ'’‚•²v÷W&F–öç2uÒÅµÒ ¢FVbFW7E÷6æ6†÷Eö–FVçF—G•÷W6W5ö&÷E÷F–ÖUöæE÷6W&FUöf–ÆÇ5ö¶VWö–Eö66R‡6VÆb“ ¢6VÆbæ6öæf—&Ò‡#Ö&÷E÷&Wf–Wr‚’¢6V6öæCÖ&÷E÷&Wf–Wr‚“·6V6öæE²vö67W'&VEöBuÓÒs##bÓÓuC#££¢p¢6VÆbæ6öæf—&Ò‡6VÆbçWÆöB†W‡G&Òt&÷BVâ÷G&fV6†r’Ç6V6öæB¢6VÆbæ6öæf—&Ò‡6VÆbçWÆöB†W‡G&ÒtV¦V7V6œ;6âÖœ;§67VÆr’Ç&Wf–Wr‡G&FUö–CÒtd”ÄÂÓr’¢6VÆbæ6öæf—&Ò‡6VÆbçWÆöB†W‡G&ÒtV¦V7V6œ;6âÖ–ì;§67VÆr’Ç&Wf–Wr‡G&FUö–CÒvf–ÆÂÓr’¢6VÆbæ76W'DWVÂ†ÆVâ‡6VÆbæ&öö²ç7VÖÖ'’‚•²v÷W&F–öç2uÒ’ÃB ¢FVbFW7EöFW÷6—E÷v—F†G&vÅö¶VW÷&–æ6—ÅöfVUöæE÷Væ¶æ÷våöF—7F–æ7B‡6VÆb“ ¢÷WC×6VÆbçWÆöB†W‡G&Òu&WF—&òf–7F–6–òr“·6VÆbæ6öæf—&Ò†÷WBÇG&ç6fW%÷&Wf–Wr‚wv—F†G&vÂrÂt7VVçFrÂvWfVçFòÓrÆfVUöÖ÷VçCÒsãrÆfVUö76WCÒuU4EBr’¢–æ6öÖ–æs×6VÆbçWÆöB†W‡G&ÒtFW;76—Fòf–7F–6–òr“·6VÆbæ6öæf—&Ò†–æ6öÖ–ærÇG&ç6fW%÷&Wf–Wr‚vFW÷6—BrÂt7VVçF"rÂvWfVçFòÓ"r’¢7VÖÖ'“×6VÆbæ&öö²ç7VÖÖ'’‚“·6VÆbæ76W'DWVÂ‡7VÖÖ'•²wVæF–æu÷G&ç6fW%ö÷W&F–öç2uÒÃ"¢6VÆbæ76W'DWVÂ‡¶E²w&V6÷&FVEö6†ævRuÒf÷"B–â7VÖÖ'•²v76WEö6†ævW2u×ÒÇ²rÓãrÂswÒ¢6VÆbæ76W'D—4æöæR†æW‡B†òf÷"ò–â7VÖÖ'•²v÷W&F–öç2uÒ–bõ²v¶–æBuÓÓÒvFW÷6—Br•²vfVUöÖ÷VçBuÒ ¢FVbFW7E÷G&ç6fW%÷&WV—&W5öW†7E÷—%ö÷væW'6†—öæE÷7FÆU÷Æåö—5÷&V¦V7FVB‡6VÆb“ ¢÷WC×6VÆbçWÆöB†W‡G&Òu&WF—&òr“·6VÆbæ6öæf—&Ò†÷WBÇG&ç6fW%÷&Wf–Wr‚wv—F†G&vÂrÂt7VVçFrÂvWfVçFòÓ2rÆfVUöÖ÷VçCÒsãrÆfVUö76WCÒuU4EBr’¢–æ6öÖ–æs×6VÆbçWÆöB†W‡G&ÒtFW;76—Fòr“·6VÆbæ6öæf—&Ò†–æ6öÖ–ærÇG&ç6fW%÷&Wf–Wr‚vFW÷6—BrÂt7VVçF"rÂvWfVçFòÓBrÆfVUöÖ÷VçCÒsãrÆfVUö76WCÒuU4EBr’¢6VÆbæ76W'DWVÂ†ÆVâ‡6VÆbæ&öö²çG&ç6fW%÷7VvvW7F–öç2‚’’Ã¢&Æö6¶VC×6VÆbæ&öö²çG&ç6fW%÷Æâ‡6VÆbæ&öö²ç7VÖÖ'’‚•²v÷W&F–öç2uÕ³Õ²v–BuÒÇ6VÆbæ&öö²ç7VÖÖ'’‚•²v÷W&F–öç2uÕ³Õ²v–BuÒ¢6VÆbæ76W'DfÇ6R†&Æö6¶VE²v6åö6öæf—&ÒuÒ¢–G3×¶õ²v¶–æBuÓ¦õ²v–BuÒf÷"ò–â6VÆbæ&öö²ç7VÖÖ'’‚•²v÷W&F–öç2u×Ğ¢7FÆS×6VÆbæ&öö²çG&ç6fW%÷Æâ†–G5²wv—F†G&vÂuÒÆ–G5²vFW÷6—BuÒÆ÷væW'6†—ö6öæf—&ÖVCÕG'VR“·6VÆbæ76W'EG'VR‡7FÆU²v6åö6öæf—&ÒuÒ¢6VÆbæ6öæf—&Ò‡6VÆbçWÆöB†W‡G&Òu&W7VÖVâVR6Ö&–W7FFòr’Æ&÷E÷&Wf–Wr‚’¢v—F‚6VÆbæ76W'E&—6W2…fÇVTW'&÷"“§6VÆbæ&öö²æ6öæf—&Õ÷G&ç6fW"†–G5²wv—F†G&vÂuÒÆ–G5²vFW÷6—BuÒÆ÷væW'6†—ö6öæf—&ÖVCÕG'VRÇÆåö†6ƒ×7FÆU²wÆåö†6‚uÒ¢Æã×6VÆbæ&öö²çG&ç6fW%÷Æâ†–G5²wv—F†G&vÂuÒÆ–G5²vFW÷6—BuÒÆ÷væW'6†—ö6öæf—&ÖVCÕG'VR“·6VÆbæ76W'EG'VR‡Æå²v6åö6öæf—&ÒuÒ¢6VÆbæ&öö²æ6öæf—&Õ÷G&ç6fW"†–G5²wv—F†G&vÂuÒÆ–G5²vFW÷6—BuÒÆ÷væW'6†—ö6öæf—&ÖVCÕG'VRÇÆåö†6ƒ×Æå²wÆåö†6‚uÒ¢6VÆbæ76W'EG'VR‡6VÆbæ&öö²æ6öæf—&Õ÷G&ç6fW"†–G5²wv—F†G&vÂuÒÆ–G5²vFW÷6—BuÒÆ÷væW'6†—ö6öæf—&ÖVCÕG'VRÇÆåö†6ƒ×Æå²wÆåö†6‚uÒ•²vGWÆ–6FRuÒ¢7VÖÖ'“×6VÆbæ&öö²ç7VÖÖ'’‚“·6VÆbæ76W'DWVÂ‡7VÖÖ'•²wVæF–æu÷G&ç6fW%ö÷W&F–öç2uÒÃ¢6VÆbæ76W'DWVÂ‡¶E²w&V6÷&FVEö6†ævRuÒf÷"B–â7VÖÖ'•²v76WEö6†ævW2u×ÒÇ²rÓãrÂs’ã’wÒ¢6VÆbæ76W'DWVÂ‡¶E²w&V6÷&FVEö6†ævRuÒf÷"B–â7VÖÖ'•²vW‡FW&æÅö76WEö6†ævW2u×ÒÇ²rÓãrÂrÓãwÒ¢v—F‚7'—Fô&öö²‡6VÆbçF‚’2&V÷VæVC ¢6VÆbæ76W'DWVÂ†ÆVâ‡&V÷VæVBç7VÖÖ'’‚•²wG&ç6fW'2uÒ’Ã¢6VÆbæ76W'EG'VR‡&V÷VæVBæ6öæf—&Õ÷G&ç6fW"†–G5²wv—F†G&vÂuÒÆ–G5²vFW÷6—BuÒÆ÷væW'6†—ö6öæf—&ÖVCÕG'VRÇÆåö†6ƒÒ~xë»h‘éì¶»§q«^uYÊ	İÚ]˜]Ø[	Ë	ĞİY[HÜšYÙ[‰Ë	İ˜[[Ë[İ]	Ë	ÌL	ËYØÚ\IØIË™YOIÌŒIÊBˆ[—ØO\Ù[‹˜[œÙ™\—ÛYÊ	Ù\ÜÚ]	Ë	ĞİY[H\İ[›ÉË	İ˜[[ËZ[‹LIË	Í	ËYØÚ\IØ‰Ë™YOIÌŒÉÊBˆ[—Ø\Ù[‹˜[œÙ™\—ÛYÊ	Ù\ÜÚ]	Ë	ĞİY[H\İ[›ÉË	İ˜[[ËZ[‹L‰Ë	Í‰ËYØÚ\IØÉË™YOIÌŒ‰ÊBˆ™Y›Ü™O\Ù[‹˜›ÛÚËœİ[[X\J
+BˆÙ[‹˜\ÜÙ\\]X[
+™Y›Ü™VÉİ˜[œÙ™\—ÙÜ›İ\É×K×JNÜÙ[‹˜\ÜÙ\\]X[
+™Y›Ü™VÉİ˜[œÙ™\œÉ×K×JBˆÙ[‹˜\ÜÙ\\]X[
+™Y›Ü™VÉİ˜[œÙ™\—ÜİYÙÙ\İ[ÛœÉ×K×JBˆ›ØÚÙY\Ù[‹˜›ÛÚË˜[œÙ™\—ÙÜ›İ\Ü[ŠÛİ]KÚ[—ØK[—Ø—JBˆÙ[‹˜\ÜÙ\˜[ÙJ›ØÚÙYÉØØ[—ØÛÛ™š\›I×JNÜÙ[‹˜\ÜÙ\YJ[J	ØÛÛ›Û\ÉÈ[ˆ\ÜİYH›Üˆ\ÜİYH[ˆ›ØÚÙYÉÚ\ÜİY\É×JJBˆ[\Ù[‹˜›ÛÚË˜[œÙ™\—ÙÜ›İ\Ü[ŠÛİ]KÚ[—ØK[—Ø—KİÛ™\œÚ\ØÛÛ™š\›YYUYJBˆÙ[‹˜\ÜÙ\YJ[–ÉØØ[—ØÛÛ™š\›I×K[–ÉÚ\ÜİY\É×JNÜÙ[‹˜\ÜÙ\\]X[
+[–ÉÛİ]ÛÚ[™×İİ[	×K	ÌL	ÊNÜÙ[‹˜\ÜÙ\\]X[
+[–ÉÚ[˜ÛÛZ[™×İİ[	×K	ÌL	ÊBˆ™\İ[\Ù[‹˜›ÛÚË˜ÛÛ™š\›Wİ˜[œÙ™\—ÙÜ›İ\
+Ûİ]KÚ[—ØK[—Ø—KİÛ™\œÚ\ØÛÛ™š\›YYUYK[—Ú\Ú\[–ÉÜ[—Ú\Ú	×JBˆÙ[‹˜\ÜÙ\˜[ÙJ™\İ[ÉÙ\XØ]I×JBˆ™]\ÙYÜZ\\Ù[‹˜›ÛÚË˜[œÙ™\—Ü[Šİ][—ØKİÛ™\œÚ\ØÛÛ™š\›YYUYJBˆÙ[‹˜\ÜÙ\˜[ÙJ™]\ÙYÜZ\–ÉØØ[—ØÛÛ™š\›I×JBˆ[šÙY\Ù[‹˜›ÛÚËœİ[[X\J
+NÜÙ[‹˜\ÜÙ\\]X[
+[Š[šÙYÉİ˜[œÙ™\—ÙÜ›İ\É×JKJNÜÙ[‹˜\ÜÙ\\]X[
+[šÙYÉÜ[™[™×İ˜[œÙ™\—ÛÜ\˜][ÛœÉ×K
+BˆÜ›İ\[[šÙYÉİ˜[œÙ™\—ÙÜ›İ\É×VÌBˆÙ[‹˜\ÜÙ\\]X[
+ŞÉÚY	×H›Üˆ[ˆÜ›İ\ÉÛİ]ÛÚ[™É×WKÛİ]JNÜÙ[‹˜\ÜÙ\\]X[
+ŞÉÚY	×H›Üˆ[ˆÜ›İ\ÉÚ[˜ÛÛZ[™É×_KÚ[—ØK[—ØŸJBˆÙ[‹˜\ÜÙ\\]X[
+ŞÉİY	×H›Üˆ[ˆÜ›İ\ÉÛİ]ÛÚ[™É×JÙÜ›İ\ÉÚ[˜ÛÛZ[™É×_KÉØIÊ	Ø‰Ê	ØÉÊJBˆÙ[‹˜\ÜÙ\YJ[
+ÉÛØØİ\œ™YØ]	×H[™ÉÜÛİ\˜Ù\É×H›Üˆ[ˆÜ›İ\ÉÛİ]ÛÚ[™É×JÙÜ›İ\ÉÚ[˜ÛÛZ[™É×JJBˆ™YWÙY™™XİÏ^ÊÉØXØÛİ[	×KY™™XİÉØ[[İ[	×JH›Üˆ[ˆÜ›İ\ÉÛİ]ÛÚ[™É×JÙÜ›İ\ÉÚ[˜ÛÛZ[™É×H›ÜˆY™™Xİ[ˆÉÙY™™XİÉ×HYˆY™™XİÉØÛÛ\Û™[	×OOIÙ™YIßBˆÙ[‹˜\ÜÙ\\]X[
+™YWÙY™™XİËÊ	ØİY[HÜšYÙ[‰Ë	ËLŒIÊK
+	ØİY[H\İ[›ÉË	ËLŒÉÊK
+	ØİY[H\İ[›ÉË	ËLŒ‰Ê_JBˆÙ[‹˜\ÜÙ\\]X[
+İ[J
+XÚ[X[
+ÉÜ™XÛÜ™YØÚ[™ÙI×JH›Üˆ[ˆ[šÙYÉÙ^\›˜[Ø\ÜÙ]ØÚ[™Ù\É×JKXÚ[X[
+
+JKXÚ[X[
+	ËLŒMIÊJBˆÙ[‹˜\ÜÙ\\]X[
+İ[J
+XÚ[X[
+ÉÜ™XÛÜ™YØÚ[™ÙI×JH›Üˆ[ˆ[šÙYÉØ\ÜÙ]ØÚ[™Ù\É×JKXÚ[X[
+
+JKXÚ[X[
+	ËLŒMIÊJBˆ™]\ÙWØO\Ù[‹˜[œÙ™\—ÛYÊ	Ù\ÜÚ]	Ë	ĞİY[HY]˜IË	İ˜[[Ë\™]\ÙKLIË	Í	ËYØÚ\IÙ	ÊBˆ™]\ÙWØ\Ù[‹˜[œÙ™\—ÛYÊ	Ù\ÜÚ]	Ë	ĞİY[HY]˜IË	İ˜[[Ë\™]\ÙKL‰Ë	Í‰ËYØÚ\IÙIÊBˆ™]\ÙO\Ù[‹˜›ÛÚË˜[œÙ™\—ÙÜ›İ\Ü[ŠÛİ]KÜ™]\ÙWØK™]\ÙWØ—KİÛ™\œÚ\ØÛÛ™š\›YYUYJBˆÙ[‹˜\ÜÙ\˜[ÙJ™]\ÙVÉØØ[—ØÛÛ™š\›I×JNÜÙ[‹˜\ÜÙ\YJ[J	Ü™]][^˜\‰È[ˆ\ÜİYH›Üˆ\ÜİYH[ˆ™]\ÙVÉÚ\ÜİY\É×JJBˆÙ[‹˜\ÜÙ\YJÙ[‹˜›ÛÚË˜ÛÛ™š\›Wİ˜[œÙ™\—ÙÜ›İ\
+Ûİ]KÚ[—Ø‹[—ØWKİÛ™\œÚ\ØÛÛ™š\›YYUYK[—Ú\ÚIÜ™]IÊVÉÙ\XØ]I×JBˆÚ]Ü\Ğ›ÛÚÊÙ[‹œ]
+H\È™[Ü[™Y‚ˆÙ[‹˜\ÜÙ\\]X[
+[Š™[Ü[™Yœİ[[X\J
+VÉİ˜[œÙ™\—ÙÜ›İ\É×JKJBˆÙ[‹˜\ÜÙ\YJ™[Ü[™Y˜ÛÛ™š\›Wİ˜[œÙ™\—ÙÜ›İ\
+Ûİ]KÚ[—ØK[—Ø—KİÛ™\œÚ\ØÛÛ™š\›YYUYK[—Ú\ÚIÜ™]IÊVÉÙ\XØ]I×JB‚ˆYˆ\İÛ][\WİÚ]˜]Ø[×İ×ÛÛ™WÙ\ÜÚ]Ú\×Üİ\ÜY
+Ù[ŠN‚ˆİ]ØO\Ù[‹˜[œÙ™\—ÛYÊ	İÚ]˜]Ø[	Ë	ĞİY[HÜšYÙ[ˆIË	İ˜[[Ë\‹[İ]XIË	Ì‹ŒIËYØÚ\IÌIÊBˆİ]Ø\Ù[‹˜[œÙ™\—ÛYÊ	İÚ]˜]Ø[	Ë	ĞİY[HÜšYÙ[ˆ‰Ë	İ˜[[Ë\‹[İ]X‰Ë	ÌËÍIËYØÚ\IÌ‰ÊBˆ[˜ÛÛZ[™Ï\Ù[‹˜[œÙ™\—ÛYÊ	Ù\ÜÚ]	Ë	ĞİY[H\İ[›ÉË	İ˜[[Ë\‹Z[‰Ë	Í‰ËYØÚ\IÌÉÊBˆ[\Ù[‹˜›ÛÚË˜[œÙ™\—ÙÜ›İ\Ü[ŠÛİ]ØKİ]Ø—KÚ[˜ÛÛZ[™×KİÛ™\œÚ\ØÛÛ™š\›YYUYJBˆÙ[‹˜\ÜÙ\YJ[–ÉØØ[—ØÛÛ™š\›I×K[–ÉÚ\ÜİY\É×JNÜÙ[‹˜\ÜÙ\\]X[
+[–ÉÛİ]ÛÚ[™×İİ[	×K[–ÉÚ[˜ÛÛZ[™×İİ[	×JBˆÙ[‹˜›ÛÚË˜ÛÛ™š\›Wİ˜[œÙ™\—ÙÜ›İ\
+Ûİ]ØKİ]Ø—KÚ[˜ÛÛZ[™×KİÛ™\œÚ\ØÛÛ™š\›YYUYK[—Ú\Ú\[–ÉÜ[—Ú\Ú	×JBˆÜ›İ\\Ù[‹˜›ÛÚËœİ[[X\J
+VÉİ˜[œÙ™\—ÙÜ›İ\É×VÌBˆÙ[‹˜\ÜÙ\\]X[
+ŞÉÚY	×H›Üˆ[ˆÜ›İ\ÉÛİ]ÛÚ[™É×_KÛİ]ØKİ]ØŸJNÜÙ[‹˜\ÜÙ\\]X[
+[ŠÜ›İ\ÉÚ[˜ÛÛZ[™É×JKJB‚ˆYˆ\İİ˜[œÙ™\—ÙÜ›İ\Ü™Z™Xİ×İ[™^Z[™YÙXÚ[X[Û™]ÛÜš×Ø\ÜÙ]Ø˜\Ú\×Ø[™ÜÚ\JÙ[ŠN‚ˆİ]\Ù[‹˜[œÙ™\—ÛYÊ	İÚ]˜]Ø[	Ë	ĞİY[HÜšYÙ[‰Ë	İ˜[[ËXÚXÚË[İ]	Ë	ÌŒÉËYØÚ\IÍ	ÊBˆ[—ØO\Ù[‹˜[œÙ™\—ÛYÊ	Ù\ÜÚ]	Ë	ĞİY[H\İ[›ÉË	İ˜[[ËXÚXÚËXIË	ÌŒIËYØÚ\IÍIÊBˆ[—Ø\Ù[‹˜[œÙ™\—ÛYÊ	Ù\ÜÚ]	Ë	ĞİY[H\İ[›ÉË	İ˜[[ËXÚXÚËX‰Ë	ÌŒŒIËYØÚ\IÍ‰ÊBˆ[\Ù[‹˜›ÛÚË˜[œÙ™\—ÙÜ›İ\Ü[ŠÛİ]KÚ[—ØK[—Ø—KİÛ™\œÚ\ØÛÛ™š\›YYUYJBˆÙ[‹˜\ÜÙ\˜[ÙJ[–ÉØØ[—ØÛÛ™š\›I×JNÜÙ[‹˜\ÜÙ\YJ[J	Û›ÈÛÚ[˜ÚYH^Xİ[Y[IÈ[ˆ\ÜİYH›Üˆ\ÜİYH[ˆ[–ÉÚ\ÜİY\É×JJBˆÛYÛÛ\Ù[‹˜[œÙ™\—ÛYÊ	Ù\ÜÚ]	Ë	ĞİY[H\İ[›ÉË	İ˜[[ËXÚXÚË[™]ÛÜšÉË	ÌŒ‰Ë™]ÛÜšÏIÜÛYÛÛ‰ËYØÚ\IÍÉÊBˆ[\Ù[‹˜›ÛÚË˜[œÙ™\—ÙÜ›İ\Ü[ŠÛİ]KÚ[—ØKÛYÛÛ—KİÛ™\œÚ\ØÛÛ™š\›YYUYJBˆÙ[‹˜\ÜÙ\˜[ÙJ[–ÉØØ[—ØÛÛ™š\›I×JNÜÙ[‹˜\ÜÙ\YJ[J	ÛZ\ÛXH™Y	È[ˆ\ÜİYH›Üˆ\ÜİYH[ˆ[–ÉÚ\ÜİY\É×JJBˆÏ\Ù[‹˜[œÙ™\—ÛYÊ	Ù\ÜÚ]	Ë	ĞİY[H\İ[›ÉË	İ˜[[ËXÚXÚËX\ÜÙ]	Ë	ÌŒ‰Ë\ÜÙ]IĞ•ÉËYØÚ\IÎ	ÊBˆ[\Ù[‹˜›ÛÚË˜[œÙ™\—ÙÜ›İ\Ü[ŠÛİ]KÚ[—ØK×KİÛ™\œÚ\ØÛÛ™š\›YYUYJBˆÙ[‹˜\ÜÙ\˜[ÙJ[–ÉØØ[—ØÛÛ™š\›I×JNÜÙ[‹˜\ÜÙ\YJ[J	ÛZ\Û[ÈXİ]›ÉÈ[ˆ\ÜİYH›Üˆ\ÜİYH[ˆ[–ÉÚ\ÜİY\É×JJBˆÜ›ÜÜÏ\Ù[‹˜[œÙ™\—ÛYÊ	Ù\ÜÚ]	Ë	ĞİY[H\İ[›ÉË	İ˜[[ËXÚXÚËX˜\Ú\ÉË	ÌŒ‰Ë˜\Ú\ÏIÙÜ›ÜÜÉËYØÚ\IÎIÊBˆ[\Ù[‹˜›ÛÚË˜[œÙ™\—ÙÜ›İ\Ü[ŠÛİ]KÚ[—ØKÜ›ÜÜ×KİÛ™\œÚ\ØÛÛ™š\›YYUYJBˆÙ[‹˜\ÜÙ\˜[ÙJ[–ÉØØ[—ØÛÛ™š\›I×JNÜÙ[‹˜\ÜÙ\YJ[J	ÛZ\ÛXH˜\ÙIÈ[ˆ\ÜİYH›Üˆ\ÜİYH[ˆ[–ÉÚ\ÜİY\É×JJBˆÙ[‹˜\ÜÙ\˜[ÙJÙ[‹˜›ÛÚË˜[œÙ™\—ÙÜ›İ\Ü[ŠÛİ]KÚ[—ØWKİÛ™\œÚ\ØÛÛ™š\›YYUYJVÉØØ[—ØÛÛ™š\›I×JBˆÙ[‹˜\ÜÙ\˜[ÙJÙ[‹˜›ÛÚË˜[œÙ™\—ÙÜ›İ\Ü[ŠÛİ]İ]KÚ[—ØK[—Ø—KİÛ™\œÚ\ØÛÛ™š\›YYUYJVÉØØ[—ØÛÛ™š\›I×JB‚ˆYˆ\İİ˜[œÙ™\—ÙÜ›İ\Üİ[WÜ[—Ü›Û˜XÚ×Ø[™Ü™]JÙ[ŠN‚ˆİ]\Ù[‹˜[œÙ™\—ÛYÊ	İÚ]˜]Ø[	Ë	ĞİY[HÜšYÙ[‰Ë	İ˜[[ËX]ÛZXË[İ]	Ë	ÌL	ËYØÚ\IØIÊBˆ[—ØO\Ù[‹˜[œÙ™\—ÛYÊ	Ù\ÜÚ]	Ë	ĞİY[H\İ[›ÉË	İ˜[[ËX]ÛZXËXIË	Í	ËYØÚ\IØ‰ÊBˆ[—Ø\Ù[‹˜[œÙ™\—ÛYÊ	Ù\ÜÚ]	Ë	ĞİY[H\İ[›ÉË	İ˜[[ËX]ÛZXËX‰Ë	Í‰ËYØÚ\IØÉÊBˆİ[O\Ù[‹˜›ÛÚË˜[œÙ™\—ÙÜ›İ\Ü[ŠÛİ]KÚ[—ØK[—Ø—KİÛ™\œÚ\ØÛÛ™š\›YYUYJBˆÙ[‹˜\ÜÙ\YJİ[VÉØØ[—ØÛÛ™š\›I×JBˆÙ[‹˜ÛÛ™š\›JÙ[‹\ØY
+^˜OIĞØ[Xš[ÈH\İYÈZ™[›È[Ü\ÉÊK™]šY]Ê˜YWÚYIİ˜[[ËX]ÛZXË\İ]KXÚ[™ÙIÊJBˆÚ]Ù[‹˜\ÜÙ\˜Z\Ù\Ê˜[YQ\œ›ÜŠNœÙ[‹˜›ÛÚË˜ÛÛ™š\›Wİ˜[œÙ™\—ÙÜ›İ\
+Ûİ]KÚ[—ØK[—Ø—KİÛ™\œÚ\ØÛÛ™š\›YYUYK[—Ú\Ú\İ[VÉÜ[—Ú\Ú	×JBˆÙ[‹˜\ÜÙ\\]X[
+Ù[‹˜›ÛÚËœİ[[X\J
+VÉİ˜[œÙ™\—ÙÜ›İ\É×K×JBˆ[\Ù[‹˜›ÛÚË˜[œÙ™\—ÙÜ›İ\Ü[ŠÛİ]KÚ[—ØK[—Ø—KİÛ™\œÚ\ØÛÛ™š\›YYUYJBˆØ]™O\Ù[‹˜›ÛÚË—ÜØ]™Wİ˜[œÙ™\—ÙÜ›İ\ˆYˆ˜Z[ØY\—İÜš]J
+˜\™ÜÊNœØ]™J
+˜\™ÜÊNÜ˜Z\ÙH˜[YQ\œ›ÜŠ	ÜŞ[]XÈ˜Z[\™HY\ˆÜ›İ\YÜÈ[œÙ\	ÊBˆÚ]]Ú›Øš™Xİ
+Ù[‹˜›ÛÚË	×ÜØ]™Wİ˜[œÙ™\—ÙÜ›İ\	ËÚYWÙY™™XİY˜Z[ØY\—İÜš]JN‚ˆÚ]Ù[‹˜\ÜÙ\˜Z\Ù\Ô™YÙ^
+˜[YQ\œ›Ü‹	ØY\ˆÜ›İ\YÜÈ[œÙ\	ÊN‚ˆÙ[‹˜›ÛÚË˜ÛÛ™š\›Wİ˜[œÙ™\—ÙÜ›İ\
+Ûİ]KÚ[—ØK[—Ø—KİÛ™\œÚ\ØÛÛ™š\›YYUYK[—Ú\Ú\[–ÉÜ[—Ú\Ú	×JBˆÙ[‹˜\ÜÙ\\]X[
+Ù[‹˜›ÛÚËœİ[[X\J
+VÉİ˜[œÙ™\—ÙÜ›İ\É×K×JBˆÙ[‹˜\ÜÙ\\]X[
+Ù[‹˜›ÛÚËœİ[[X\J
+VÉÜ[™[™×İ˜[œÙ™\—ÛÜ\˜][ÛœÉ×KÊBˆ[\Ù[‹˜›ÛÚË˜[œÙ™\—ÙÜ›İ\Ü[ŠÛİ]KÚ[—ØK[—Ø—KİÛ™\œÚ\ØÛÛ™š\›YYUYJBˆÙ[‹˜›ÛÚË˜ÛÛ™š\›Wİ˜[œÙ™\—ÙÜ›İ\
+Ûİ]KÚ[—ØK[—Ø—KİÛ™\œÚ\ØÛÛ™š\›YYUYK[—Ú\Ú\[–ÉÜ[—Ú\Ú	×JBˆÙ[‹˜\ÜÙ\\]X[
+[ŠÙ[‹˜›ÛÚËœİ[[X\J
+VÉİ˜[œÙ™\—ÙÜ›İ\É×JKJB‚‚˜Û\ÜÈÜ\Ò\İÊ[š]\İ•\İØ\ÙJN‚ˆÙ]\]\İÚ[ZÙK“ØØ[\İËœÙ]\ˆX\‘İÛ]\İÚ[ZÙK“ØØ[\İËX\‘İÛ‚ˆ™\]Y\İ]\İÚ[ZÙK“ØØ[\İËœ™\]Y\İ‚ˆYˆ\İÜ™X[ÛØÜ—ØØ\\™WÜ™]šY]×Ü[—ØÛÛ™š\›WØ[™Ü™YÚ\İWÚ
+Ù[ŠN‚ˆ˜]ËÏXØ\\™J
+NÙØÏ\Ù[‹œ™\]Y\İ
+	ËØ\Kİ\ØY	Ë˜]Ë˜]ÏUYJBˆœ›ÛH\›X‹œ™\]Y\İ[\Ü\›Ü[‚ˆÚ]\›Ü[ŠÙ[‹\›
+ÉËØ\KÙØİ[Y[ËÉÊÙØÖÉÚY	×JÉËÚ[XYÙIÊH\È[XYÙN‚ˆÙ[‹˜\ÜÙ\\]X[
+[XYÙKšXY\œÖÉĞÛÛ[U\I×K	Ú[XYÙKÜ™ÉÊNÜÙ[‹˜\ÜÙ\\]X[
+[XYÙKœ™XY
+
+K˜]ÊBˆœ›ÛHš[˜[˜\Ëš[ZÙH[\Ü[˜[^™Bˆœ›ÛHš[˜[˜\Ëš[XYÚ[™È[\ÜØØ[ØÜ‚ˆ™]šY]ÙYX[˜[^™J˜]Ë[™Ú[™OSØØ[ØÜŠ
+JBˆÙ[‹˜\ÜÙ\\]X[
+™]šY]ÙYÉÙ›Ü›X]	×K	Ú[XYÙIÊBˆ\Ù[‹œ™\]Y\İ
+	ËØ\KÙØİ[Y[ËÉÊÙØÖÉÚY	×JÉËØÜ\Ë\[‰ÊNÜÙ[‹˜\ÜÙ\˜[ÙJÉØØ[—ØÛÛ™š\›I×JBˆ\Ù[‹œ™\]Y\İ
+	ËØ\KÙØİ[Y[ËÉÊÙØÖÉÚY	×JÉËØÜ\Ë\[‰ËXİ
+™]š\Ú[ÛLK™]šY]Ï\™]šY]Ê
+JJBˆÙ[‹˜\ÜÙ\YJÉØØ[—ØÛÛ™š\›I×KÉÚ\ÜİY\É×JBˆÙ[‹œ™\]Y\İ
+	ËØ\KÙØİ[Y[ËÉÊÙØÖÉÚY	×JÉËØÜ\ËXÛÛ™š\›IËXİ
+™]š\Ú[ÛLK™]šY]Ï\™]šY]Ê
+K[—Ú\Ú\ÉÜ[—Ú\Ú	×JJBˆ™YÚ\İO\Ù[‹œ™\]Y\İ
+	ËØ\KØÜ\ÉÊNÜÙ[‹˜\ÜÙ\\]X[
+™YÚ\İVÉÙØİ[Y[É×KJNÜÙ[‹˜\ÜÙ\\]X[
+[Š™YÚ\İVÉÛÜ\˜][ÛœÉ×JKJBˆÙ[‹˜\ÜÙ\\]X[
+Ù[‹œ™\]Y\İ
+	ËØ\KØ›ÛÚÉÊVÉÙØİ[Y[É×K
+B‚ˆYˆ\İİØ[]ÚY[YšXØ][Û—Ú\×Ù^XÚ]İ™\œÚ[Û™YØ[™Û›İØØ][Ù×Ú[œİ]][ÛŠÙ[ŠN‚ˆ˜]Ï\Xİ\™JÉĞ\XØXÚpìÛˆ›ÜXHšXİXÚXIË	Õ\ÎˆÚ]˜]Ø[	Ë	Ğ[[İ[ˆKŒHTÑ	Ë	Ó™]ÛÜšÎˆ]\™][IË	Õ˜[œØXİ[Ûˆ\Úˆ	ÊÉØIÊ	Ôİ]\ÎˆÛÛ\]Y	×JBˆØÏ\Ù[‹œ™\]Y\İ
+	ËØ\Kİ\ØY	Ë˜]Ë˜]ÏUYJBˆØ][ÙÏ\Ù[‹œ™\]Y\İ
+	ËØ\KÜİ]IÊVÉØØ][ÙÉ×NÜÙ[‹˜\ÜÙ\›İ[Š	İØ[]	ËÚVÉÚÙ^I×H›ÜˆH[ˆØ][ÙÖÉÚ[œİ]][ÛœÉ×_JBˆÚ]Ù[‹˜\ÜÙ\˜Z\Ù\Ê\œ›ÜŠH\È\\ÜÎœÙ[‹œ™\]Y\İ
+	ËØ\KÙØİ[Y[ËÉÊÙØÖÉÚY	×JÉËÜ™\›ØÙ\ÜÉËXİ
+™]š\Ú[ÛLK[œİ]][ÛIİØ[]	ÊJBˆÙ[‹˜\ÜÙ\\]X[
+\\ÜË™^Ù\[Û‹˜ÛÙK
+BˆÙ[‹˜\ÜÙ\\Ó›Û™JÙ[‹œ™\]Y\İ
+	ËØ\KÙØİ[Y[ËÉÊÙØÖÉÚY	×JVÉÜ™\İ[	×VÉÚ[œİ]][Û‰×JBˆY[YšYY\Ù[‹œ™\]Y\İ
+	ËØ\KÙØİ[Y[ËÉÊÙØÖÉÚY	×JÉËİØ[]ZY[YIËXİ
+™]š\Ú[ÛLKXÚÛ›İÛYÙYUYJJBˆÙ[‹˜\ÜÙ\\]X[
+Y[YšYYÉÜ™\İ[	×VÉÚ[œİ]][Û‰×K	İØ[]	ÊNÜÙ[‹˜\ÜÙ\\]X[
+Y[YšYYÉÜ™]š\Ú[Û‰×KŠBˆÚ]Ù[‹˜\ÜÙ\˜Z\Ù\Ê^Ù\[ÛŠNœÙ[‹œ™\]Y\İ
+	ËØ\KÙØİ[Y[ËÉÊÙØÖÉÚY	×JÉËİØ[]ZY[YIËXİ
+™]š\Ú[ÛLKXÚÛ›İÛYÙYUYJJB‚ˆYˆ\İÙ\ÜÚ]İÚ]˜]Ø[Ø[™İ˜[œÙ™\—Ü[—ØÛÛ™š\›X][Û—Ûİ™\—ÚİÚ]ÜŞ[]X×ÛØÜŠÙ[ŠN‚ˆYˆ\ØY
+]›Ü›KÚ[™]™[XØÛİ[™YJN‚ˆ[™\ÏVÜ]›Ü›K	Õ\Nˆ	ÊÚÚ[™	Õ˜[œØXİ[ÛˆQˆ]›Ü›KIÊÙ]™[	Ñ]™[Qˆ	ÊÙ]™[	ÕQˆ	ÊÉØ‰Êˆ	Ó™]ÛÜšÎˆ]\™][IË	Ğ[[İ[ˆLTÑ	Ë	Ñ™YNˆ	ÊÙ™YJÉÈTÑ	Ë	Õ[YNˆŒ‹LKLˆLŒŒ	Ë	Ôİ]\ÎˆÛÛ\]Y	×Bˆ˜]Ï\Xİ\™J[™\ÊBˆÚ][˜›Ş
+]
+Ù[‹\›˜[YJKÉÚ[˜›Ş™‰ÊH\È[˜›Şœ™]\›ˆ[˜›Ş\ØY
+˜]Ë	ĞĞTTH’PÕPÒPKœ™ÉË[™Ú[™OQš^Y[™Ú[™J]šY[˜ÙJ[™\ÊJJBˆİ]ÛÚ[™Ï]\ØY
+	Ğš[™Ö	Ë	ÕÚ]˜]Ø[	Ë	Ü›İË[İ]	Ë	ĞİY[HÜšYÙ[‰Ë	ÌŒIÊBˆ[˜ÛÛZ[™Ï]\ØY
+	Ô[Û™^	Ë	Ñ\ÜÚ]	Ë	Ü›İËZ[‰Ë	ĞİY[H\İ[›ÉË	ÌŒ‰ÊBˆİ]Ü™]šY]Ï]˜[œÙ™\—Ü™]šY]Ê	İÚ]˜]Ø[	Ë	ĞİY[HÜšYÙ[‰Ë	Ü›İË[İ]	Ë˜[œØXİ[Û—ÚYIÜ]›Ü›K\›İË[İ]	Ë™YWØ[[İ[IÌŒIË™YWØ\ÜÙ]IÕTÑ	ÊBˆ[—Ü™]šY]Ï]˜[œÙ™\—Ü™]šY]Ê	Ù\ÜÚ]	Ë	ĞİY[H\İ[›ÉË	Ü›İËZ[‰Ë˜[œØXİ[Û—ÚYIÜ]›Ü›K\›İËZ[‰Ë™YWØ[[İ[IÌŒ‰Ë™YWØ\ÜÙ]IÕTÑ	ÊBˆ›ÜˆØË™]šY]È[ˆ
+
+İ]ÛÚ[™Ëİ]Ü™]šY]ÊK
+[˜ÛÛZ[™Ë[—Ü™]šY]ÊJN‚ˆ[\Ù[‹œ™\]Y\İ
+	ËØ\KÙØİ[Y[ËÉÊÙØÖÉÚY	×JÉËØÜ\Ë\[‰ËXİ
+™]š\Ú[ÛLK™]šY]Ï\™]šY]ÊJBˆÙ[‹˜\ÜÙ\YJ[–ÉØØ[—ØÛÛ™š\›I×K[–ÉÚ\ÜİY\É×JBˆÙ[‹œ™\]Y\İ
+	ËØ\KÙØİ[Y[ËÉÊÙØÖÉÚY	×JÉËØÜ\ËXÛÛ™š\›IËXİ
+™]š\Ú[ÛLK™]šY]Ï\™]šY]Ë[—Ú\Ú\[–ÉÜ[—Ú\Ú	×JJBˆ™YÚ\İO\Ù[‹œ™\]Y\İ
+	ËØ\KØÜ\ÉÊNÜÙ[‹˜\ÜÙ\\]X[
+™YÚ\İVÉÜ[™[™×İ˜[œÙ™\—ÛÜ\˜][ÛœÉ×KŠBˆYÏ^ÛÜÉÚÚ[™	×N›ÜÉÚY	×H›ÜˆÜ[ˆ™YÚ\İVÉÛÜ\˜][ÛœÉ×_Bˆ[\Ù[‹œ™\]Y\İ
+	ËØ\KØÜ\Ëİ˜[œÙ™\œËÜ[‰ËXİ
+İ]ÛÚ[™×ÚYZYÖÉİÚ]˜]Ø[	×K[˜ÛÛZ[™×ÚYZYÖÉÙ\ÜÚ]	×KİÛ™\œÚ\ØÛÛ™š\›YYUYJJBˆÙ[‹˜\ÜÙ\YJ[–ÉØØ[—ØÛÛ™š\›I×K[–ÉÚ\ÜİY\É×JBˆÙ[‹œ™\]Y\İ
+	ËØ\KØÜ\Ëİ˜[œÙ™\œËØÛÛ™š\›IËXİ
+İ]ÛÚ[™×ÚYZYÖÉİÚ]˜]Ø[	×K[˜ÛÛZ[™×ÚYZYÖÉÙ\ÜÚ]	×KİÛ™\œÚ\ØÛÛ™š\›YYUYK[—Ú\Ú\[–ÉÜ[—Ú\Ú	×JJBˆ™YÚ\İO\Ù[‹œ™\]Y\İ
+	ËØ\KØÜ\ÉÊNÜÙ[‹˜\ÜÙ\\]X[
+™YÚ\İVÉÜ[™[™×İ˜[œÙ™\—ÛÜ\˜][ÛœÉ×K
+NÜÙ[‹˜\ÜÙ\\]X[
+[Š™YÚ\İVÉİ˜[œÙ™\œÉ×JKJBˆÙ[‹˜\ÜÙ\\]X[
+ŞÉÜ™XÛÜ™YØÚ[™ÙI×H›Üˆ[ˆ™YÚ\İVÉÙ^\›˜[Ø\ÜÙ]ØÚ[™Ù\É×_KÉËLŒIË	ËLŒ‰ßJB‚ˆYˆ\İÙ^XÚ]Ù™YWÜ™XÛÛ˜Ú[X][Û—Ø[™Ú[\›˜[İ˜[œÙ™\—İÚ]İ]İYÛİ™\—Ú
+Ù[ŠN‚ˆYˆÜ™X]JÚ[™]™[XØÛİ[[[İ[
+‹Y™Y™\™[˜ÙOS›Û™KÙ[S›Û™K™XÙZ]™YS›Û™K˜\Ú\ÏIÛ™]	Ë™X]Y[IÜÙ\\˜]IË™YOS›Û™K^Y\S›Û™JN‚ˆ[™\ÏVÉĞš[™Ö	ÈYˆÚ[™OIİÚ]˜]Ø[	È[ÙH	Ô[Û™^	Ë	Õ\Nˆ	ÊÚÚ[™]J
+K	Õ˜[œØXİ[ÛˆQˆ]›Ü›KIÊÙ]™[	Ñ]™[Qˆ	ÊÙ]™[ˆ	Ó™]ÛÜšÎˆ]\™][IË	Ğ[[İ[ˆ	ÊØ[[İ[
+ÉÈTÑ	Ë	Õ[YNˆŒ‹LKLˆLŒŒ	Ë	Ôİ]\ÎˆÛÛ\]Y	×BˆYˆY›[™\Ë˜\[™
+	ÕQˆ	ÊİY
+
+Bˆ˜]Ï\Xİ\™J[™\ÊBˆÚ][˜›Ş
+]
+Ù[‹\›˜[YJKÉÚ[˜›Ş™‰ÊH\È[˜›Ş™ØÏZ[˜›Ş\ØY
+˜]Ë	Ñ’PÕPÒSÈ	ÊÙ]™[
+ÉËœ™ÉË[™Ú[™OQš^Y[™Ú[™J]šY[˜ÙJ[™\ÊJJBˆ›İÏ]˜[œÙ™\—Ü™]šY]ÊÚ[™XØÛİ[]™[š[˜Ú\[Ø[[İ[X[[İ[YJY
+YˆY[ÙH›Û™JK˜[œÙ™\—Ü™Y™\™[˜ÙO\™Y™\™[˜ÙKˆ[[İ[ÜÙ[\Ù[[[İ[Ü™XÙZ]™Y\™XÙZ]™Y[[İ[Ø˜\Ú\ÏX˜\Ú\Ë™YWİ™X]Y[]™X]Y[™YWØ[[İ[Y™YKˆ™YWØ\ÜÙ]IÕTÑ	ÈYˆ™YH\È›İ›Û™H[ÙH›Û™K™YWÜ^Y\\^Y\ˆÜˆ
+	ÜÙ[™\‰ÈYˆÚ[™OIİÚ]˜]Ø[	È[ÙH	Ü™XÚ\Y[	ÊJBˆ[\Ù[‹œ™\]Y\İ
+	ËØ\KÙØİ[Y[ËÉÊÙØÖÉÚY	×JÉËØÜ\Ë\[‰ËXİ
+™]š\Ú[ÛLK™]šY]Ï\›İÊJBˆÙ[‹˜\ÜÙ\YJ[–ÉØØ[—ØÛÛ™š\›I×K[–ÉÚ\ÜİY\É×JBˆÙ[‹œ™\]Y\İ
+	ËØ\KÙØİ[Y[ËÉÊÙØÖÉÚY	×JÉËØÜ\ËXÛÛ™š\›IËXİ
+™]š\Ú[ÛLK™]šY]Ï\›İË[—Ú\Ú\[–ÉÜ[—Ú\Ú	×JJBˆ™]\›ˆ[–ÉÛÜ\˜][Û—ÚY	×Bˆİ]XÜ™X]J	İÚ]˜]Ø[	Ë	ÚY™YK[İ]	Ë	ĞİY[HÜšYÙ[‰Ë	ÌL	ËYIØIËÙ[IÌL	Ë™XÙZ]™YIÎKIË˜\Ú\ÏIÙÜ›ÜÜÉË™X]Y[IÚ[˜ÛYY	Ë™YOIÌŒIË^Y\IÜÙ[™\‰ÊBˆ[˜ÛÛZ[™ÏXÜ™X]J	Ù\ÜÚ]	Ë	ÚY™YKZ[‰Ë	ĞİY[H\İ[›ÉË	ÎKIËYIØIËÙ[IÌL	Ë™XÙZ]™YIÎKIÊBˆ[\Ù[‹œ™\]Y\İ
+	ËØ\KØÜ\Ëİ˜[œÙ™\œËÜ[‰ËXİ
+İ]ÛÚ[™×ÚY[İ][˜ÛÛZ[™×ÚYZ[˜ÛÛZ[™ËİÛ™\œÚ\ØÛÛ™š\›YYUYJJBˆÙ[‹˜\ÜÙ\YJ[–ÉØØ[—ØÛÛ™š\›I×K[–ÉÚ\ÜİY\É×JBˆÙ[‹œ™\]Y\İ
+	ËØ\KØÜ\Ëİ˜[œÙ™\œËØÛÛ™š\›IËXİ
+İ]ÛÚ[™×ÚY[İ][˜ÛÛZ[™×ÚYZ[˜ÛÛZ[™ËİÛ™\œÚ\ØÛÛ™š\›YYUYK[—Ú\Ú\[–ÉÜ[—Ú\Ú	×JJBˆ[Ûİ]XÜ™X]J	İÚ]˜]Ø[	Ë	ÚZ[\›˜[[İ]	Ë	ĞİY[H[\›˜HIË	ÍIËYS›Û™K™Y™\™[˜ÙOIÔ‘Q‹RRS•T“S	ÊBˆ[Ú[XÜ™X]J	Ù\ÜÚ]	Ë	ÚZ[\›˜[Z[‰Ë	ĞİY[H[\›˜H‰Ë	ÍIËYS›Û™K™Y™\™[˜ÙOIÔ‘Q‹RRS•T“S	ÊBˆ™YÚ\İO\Ù[‹œ™\]Y\İ
+	ËØ\KØÜ\ÉÊNÜÙ[‹˜\ÜÙ\\]X[
+™YÚ\İVÉİ˜[œÙ™\—ÜİYÙÙ\İ[ÛœÉ×K×JBˆ[\›˜[Ü[\Ù[‹œ™\]Y\İ
+	ËØ\KØÜ\Ëİ˜[œÙ™\œËÜ[‰ËXİ
+İ]ÛÚ[™×ÚYZ[Ûİ][˜ÛÛZ[™×ÚYZ[Ú[‹İÛ™\œÚ\ØÛÛ™š\›YYUYJJBˆÙ[‹˜\ÜÙ\YJ[\›˜[Ü[–ÉØØ[—ØÛÛ™š\›I×K[\›˜[Ü[–ÉÚ\ÜİY\É×JBˆÙ[‹œ™\]Y\İ
+	ËØ\KØÜ\Ëİ˜[œÙ™\œËØÛÛ™š\›IËXİ
+İ]ÛÚ[™×ÚYZ[Ûİ][˜ÛÛZ[™×ÚYZ[Ú[‹İÛ™\œÚ\ØÛÛ™š\›YYUYK[—Ú\ÚZ[\›˜[Ü[–ÉÜ[—Ú\Ú	×JJBˆ™YÚ\İO\Ù[‹œ™\]Y\İ
+	ËØ\KØÜ\ÉÊBˆÙ[‹˜\ÜÙ\\]X[
+[Š™YÚ\İVÉİ˜[œÙ™\œÉ×JKŠNÜÙ[‹˜\ÜÙ\\]X[
+™YÚ\İVÉÜ[™[™×İ˜[œÙ™\—ÛÜ\˜][ÛœÉ×K
+BˆÙ[‹˜\ÜÙ\\]X[
+İ[J
+XÚ[X[
+›İÖÉÜ™XÛÜ™YØÚ[™ÙI×JH›Üˆ›İÈ[ˆ™YÚ\İVÉÙ^\›˜[Ø\ÜÙ]ØÚ[™Ù\É×JKXÚ[X[
+
+JKXÚ[X[
+	ËLŒIÊJB‚ˆYˆ\İİ˜[œÙ™\—ÙÜ›İ\Ü[—ØÛÛ™š\›X][Û—Ø[™ÚY[\İ[Ü™]WÛİ™\—Ú
+Ù[ŠN‚ˆÜ\˜][ÛœÏV×Bˆ›Üˆ]›Ü›KÚ[™]™[XØÛİ[[[İ[Y[ˆ
+ˆ
+	Ğš[™Ö	Ë	ÕÚ]˜]Ø[	Ë	ÚYÜ›İ\[İ]	Ë	ĞİY[HÜšYÙ[‰Ë	ÌL	Ë	ØIÊKˆ
+	Ô[Û™^	Ë	Ñ\ÜÚ]	Ë	ÚYÜ›İ\Z[‹XIË	ĞİY[H\İ[›ÉË	Í	Ë	Ø‰ÊKˆ
+	Ô[Û™^	Ë	Ñ\ÜÚ]	Ë	ÚYÜ›İ\Z[‹X‰Ë	ĞİY[H\İ[›ÉË	Í‰Ë	ØÉÊJN‚ˆ[™\ÏVÜ]›Ü›K	Õ\Nˆ	ÊÚÚ[™	Õ˜[œØXİ[ÛˆQˆ]›Ü›KIÊÙ]™[	Ñ]™[Qˆ	ÊÙ]™[	ÕQˆ	ÊİY
+ˆ	Ó™]ÛÜšÎˆ]\™][IË	Ğ[[İ[ˆ	ÊØ[[İ[
+ÉÈTÑ	Ë	Ñ™YNˆŒHTÑ	Ë	Õ[YNˆŒ‹LKLˆLŒŒ	Ë	Ôİ]\ÎˆÛÛ\]Y	×Bˆ˜]Ï\Xİ\™J[™\ÊBˆÚ][˜›Ş
+]
+Ù[‹\›˜[YJKÉÚ[˜›Ş™‰ÊH\È[˜›Ş™ØÏZ[˜›Ş\ØY
+˜]Ë	ĞĞTTH’PÕPÒPH	ÊÙ]™[
+ÉËœ™ÉË[™Ú[™OQš^Y[™Ú[™J]šY[˜ÙJ[™\ÊJJBˆ™]šY]ÙY]˜[œÙ™\—Ü™]šY]Ê	İÚ]˜]Ø[	ÈYˆÚ[™OIÕÚ]˜]Ø[	È[ÙH	Ù\ÜÚ]	ËXØÛİ[]™[ˆ˜[œØXİ[Û—ÚYIÜ]›Ü›KIÊÙ]™[š[˜Ú\[Ø[[İ[X[[İ[Y]Y
+™YWØ[[İ[IÌŒIË™YWØ\ÜÙ]IÕTÑ	ÊBˆ[\Ù[‹œ™\]Y\İ
+	ËØ\KÙØİ[Y[ËÉÊÙØÖÉÚY	×JÉËØÜ\Ë\[‰ËXİ
+™]š\Ú[ÛLK™]šY]Ï\™]šY]ÙY
+JBˆÙ[‹˜\ÜÙ\YJ[–ÉØØ[—ØÛÛ™š\›I×K[–ÉÚ\ÜİY\É×JBˆÙ[‹œ™\]Y\İ
+	ËØ\KÙØİ[Y[ËÉÊÙØÖÉÚY	×JÉËØÜ\ËXÛÛ™š\›IËXİ
+™]š\Ú[ÛLK™]šY]Ï\™]šY]ÙY[—Ú\Ú\[–ÉÜ[—Ú\Ú	×JJBˆÜ\˜][ÛœË˜\[™
+[–ÉÛÜ\˜][Û—ÚY	×JBˆ™YÚ\İO\Ù[‹œ™\]Y\İ
+	ËØ\KØÜ\ÉÊNÜÙ[‹˜\ÜÙ\\]X[
+™YÚ\İVÉİ˜[œÙ™\—ÙÜ›İ\É×K×JNÜÙ[‹˜\ÜÙ\\]X[
+™YÚ\İVÉİ˜[œÙ™\—ÜİYÙÙ\İ[ÛœÉ×K×JBˆ›ÙOYXİ
+İ]ÛÚ[™×ÚYÏVÛÜ\˜][ÛœÖÌWK[˜ÛÛZ[™×ÚYÏ[Ü\˜][ÛœÖÌN—KİÛ™\œÚ\ØÛÛ™š\›YYUYJBˆ[\Ù[‹œ™\]Y\İ
+	ËØ\KØÜ\Ëİ˜[œÙ™\œËÙÜ›İ\\[‰Ë›ÙJBˆÙ[‹˜\ÜÙ\YJ[–ÉØØ[—ØÛÛ™š\›I×K[–ÉÚ\ÜİY\É×JNÜÙ[‹˜\ÜÙ\\]X[
+[–ÉÛİ]ÛÚ[™×İİ[	×K[–ÉÚ[˜ÛÛZ[™×İİ[	×JBˆ›ÙVÉÜ[—Ú\Ú	×O\[–ÉÜ[—Ú\Ú	×BˆÛÛ™š\›X][Û\Ù[‹œ™\]Y\İ
+	ËØ\KØÜ\Ëİ˜[œÙ™\œËÙÜ›İ\XÛÛ™š\›IË›ÙJBˆÙ[‹˜\ÜÙ\˜[ÙJÛÛ™š\›X][Û–ÉÙ\XØ]I×JBˆ™]O\Ù[‹œ™\]Y\İ
+	ËØ\KØÜ\Ëİ˜[œÙ™\œËÙÜ›İ\XÛÛ™š\›IË›ÙJBˆÙ[‹˜\ÜÙ\YJ™]VÉÙ\XØ]I×JBˆ™YÚ\İO\Ù[‹œ™\]Y\İ
+	ËØ\KØÜ\ÉÊBˆÙ[‹˜\ÜÙ\\]X[
+[Š™YÚ\İVÉİ˜[œÙ™\—ÙÜ›İ\É×JKJNÜÙ[‹˜\ÜÙ\\]X[
+™YÚ\İVÉÜ[™[™×İ˜[œÙ™\—ÛÜ\˜][ÛœÉ×K
+BˆÙ[‹˜\ÜÙ\\]X[
+[Š™YÚ\İVÉİ˜[œÙ™\—ÙÜ›İ\É×VÌVÉÚ[˜ÛÛZ[™É×JKŠBˆÙ[‹˜\ÜÙ\YJ[
+YÖÉİY	×H[™YÖÉÛØØİ\œ™YØ]	×H[™YÖÉÜÛİ\˜Ù\É×H›ÜˆYÈ[ˆ™YÚ\İVÉİ˜[œÙ™\—ÙÜ›İ\É×VÌVÉÛİ]ÛÚ[™É×JÜ™YÚ\İVÉİ˜[œÙ™\—ÙÜ›İ\É×VÌVÉÚ[˜ÛÛZ[™É×JJB‚ˆYˆ\İØ[XšYİ[İ\×İ˜[œÙ™\—ÛX]Ú\×Ü™[XZ[—Ü[™[™×Ûİ™\—Ú
+Ù[ŠN‚ˆÜ\˜][ÛœÏV×Bˆ›Üˆ]›Ü›KÚ[™]™[XØÛİ[[ˆ
+
+	Ğš[™Ö	Ë	ÕÚ]˜]Ø[	Ë	Ú[İ]XIË	ĞİY[HIÊK
+	Ğš[™Ö	Ë	ÕÚ]˜]Ø[	Ë	Ú[İ]X‰Ë	ĞİY[H‰ÊK
+	Ô[Û™^	Ë	Ñ\ÜÚ]	Ë	ÚZ[‰Ë	ĞİY[HÉÊJN‚ˆ[™\ÏVÜ]›Ü›K	Õ\Nˆ	ÊÚÚ[™	Õ˜[œØXİ[ÛˆQˆ]›Ü›KIÊÙ]™[	Ñ]™[Qˆ	ÊÙ]™[	ÕQˆ	ÊÉÙIÊˆ	Ó™]ÛÜšÎˆ]\™][IË	Ğ[[İ[ˆTÑ	Ë	Õ[YNˆŒ‹LKLˆLŒŒ	Ë	Ôİ]\ÎˆÛÛ\]Y	×Bˆ˜]Ï\Xİ\™J[™\ÊBˆÚ][˜›Ş
+]
+Ù[‹\›˜[YJKÉÚ[˜›Ş™‰ÊH\È[˜›Ş™ØÏZ[˜›Ş\ØY
+˜]Ë	ĞĞTTH’PÕPÒPH	ÊÙ]™[
+ÉËœ™ÉË[™Ú[™OQš^Y[™Ú[™J]šY[˜ÙJ[™\ÊJJBˆ™]šY]Ï]˜[œÙ™\—Ü™]šY]Ê	İÚ]˜]Ø[	ÈYˆÚ[™OIÕÚ]˜]Ø[	È[ÙH	Ù\ÜÚ]	ËXØÛİ[]™[˜[œØXİ[Û—ÚYIÜ]›Ü›KIÊÙ]™[YIÙIÊ
+Bˆ[\Ù[‹œ™\]Y\İ
+	ËØ\KÙØİ[Y[ËÉÊÙØÖÉÚY	×JÉËØÜ\Ë\[‰ËXİ
+™]š\Ú[ÛLK™]šY]Ï\™]šY]ÊJBˆÙ[‹˜\ÜÙ\YJ[–ÉØØ[—ØÛÛ™š\›I×K[–ÉÚ\ÜİY\É×JBˆÙ[‹œ™\]Y\İ
+	ËØ\KÙØİ[Y[ËÉÊÙØÖÉÚY	×JÉËØÜ\ËXÛÛ™š\›IËXİ
+™]š\Ú[ÛLK™]šY]Ï\™]šY]Ë[—Ú\Ú\[–ÉÜ[—Ú\Ú	×JJBˆÜ\˜][ÛœË˜\[™
+
+]™[[–ÉÛÜ\˜][Û—ÚY	×JJBˆ™YÚ\İO\Ù[‹œ™\]Y\İ
+	ËØ\KØÜ\ÉÊBˆÙ[‹˜\ÜÙ\\]X[
+™YÚ\İVÉİ˜[œÙ™\—ÜİYÙÙ\İ[ÛœÉ×K×JNÜÙ[‹˜\ÜÙ\\]X[
+™YÚ\İVÉÜ[™[™×İ˜[œÙ™\—ÛÜ\˜][ÛœÉ×KÊBˆÙ[‹˜\ÜÙ\YJ[
+	Õ˜\š[ÜÈØ[™Y]ÜÉÈ[ˆÉÜ™X\ÛÛ‰×H›Üˆ[ˆ™YÚ\İVÉÜ[™[™×İ˜[œÙ™\—Ù]Z[É×JJBˆİ][™^
+Y[YšY\ˆ›Üˆ]™[Y[YšY\ˆ[ˆÜ\˜][ÛœÈYˆ]™[OIÚ[İ]XIÊNÚ[˜ÛÛZ[™Ï[™^
+Y[YšY\ˆ›Üˆ]™[Y[YšY\ˆ[ˆÜ\˜][ÛœÈYˆ]™[OIÚZ[‰ÊBˆ[\Ù[‹œ™\]Y\İ
+	ËØ\KØÜ\Ëİ˜[œÙ™\œËÜ[‰ËXİ
+İ]ÛÚ[™×ÚY[İ][˜ÛÛZ[™×ÚYZ[˜ÛÛZ[™ËİÛ™\œÚ\ØÛÛ™š\›YYUYJJBˆÙ[‹˜\ÜÙ\˜[ÙJ[–ÉØØ[—ØÛÛ™š\›I×JNÜÙ[‹˜\ÜÙ\YJ[J	Ø[XšYİXIÈ[ˆ›Üˆ[ˆ[–ÉÚ\ÜİY\É×JJB‚ˆYˆ\İİØ[]ÚY[YšXØ][Û—Ø[™ØÜ\×ØÛÛ™š\›X][Û—ÚİÚ]ÜŞ[]X×ÛØÜŠÙ[ŠN‚ˆ[™\ÏVÉĞÛÛİÜ˜YÙIË	Õ\NˆÚ]˜]Ø[	Ë	Õ˜[œØXİ[ÛˆQˆØ[][ÜLIË	Ñ]™[QˆØ[]\›İËLIË	ÕQˆ	ÊÉØÉÊˆ	Ó™]ÛÜšÎˆ]\™][IË	Ğ[[İ[ˆKŒH•ÉË	Õ[YNˆŒ‹LKLˆLŒŒ	Ë	Ôİ]\ÎˆÛÛ\]Y	×Bˆ˜]Ï\Xİ\™J[™\ÊBˆÚ][˜›Ş
+]
+Ù[‹\›˜[YJKÉÚ[˜›Ş™‰ÊH\È[˜›Ş™ØÏZ[˜›Ş\ØY
+˜]Ë	ÕĞSU’PÕPÒPKœ™ÉË[™Ú[™OQš^Y[™Ú[™J]šY[˜ÙJ[™\ÊJJBˆœ›ÛH[š]\İ›[ØÚÈ[\Ü]ÚˆÚ]]Ú
+	Ùš[˜[˜\Ëš[XYÚ[™Ë“ØØ[ØÜ‰Ë™]\›—İ˜[YOQš^Y[™Ú[™J]šY[˜ÙJ[™\ÊJJN‚ˆY[YšYY\Ù[‹œ™\]Y\İ
+	ËØ\KÙØİ[Y[ËÉÊÙØÖÉÚY	×JÉËİØ[]ZY[YIËXİ
+™]š\Ú[ÛLKXÚÛ›İÛYÙYUYJJBˆÙ[‹˜\ÜÙ\\]X[
+Y[YšYYÉÜ™\İ[	×VÉÚ[œİ]][Û‰×K	İØ[]	ÊBˆ™]šY]Ï]˜[œÙ™\—Ü™]šY]Ê	İÚ]˜]Ø[	Ë	ØÛÛØ[]	Ë	İØ[]\›İËLIË˜[œØXİ[Û—ÚYIİØ[][ÜLIË\ÜÙ]IĞ•ÉËš[˜Ú\[Ø[[İ[IÌKŒIË™YWØ[[İ[S›Û™K™YWØ\ÜÙ]S›Û™JBˆ[\Ù[‹œ™\]Y\İ
+	ËØ\KÙØİ[Y[ËÉÊÙØÖÉÚY	×JÉËØÜ\Ë\[‰ËXİ
+™]š\Ú[ÛL‹™]šY]Ï\™]šY]ÊJBˆÙ[‹˜\ÜÙ\YJ[–ÉØØ[—ØÛÛ™š\›I×K[–ÉÚ\ÜİY\É×JBˆÙ[‹œ™\]Y\İ
+	ËØ\KÙØİ[Y[ËÉÊÙØÖÉÚY	×JÉËØÜ\ËXÛÛ™š\›IËXİ
+™]š\Ú[ÛL‹™]šY]Ï\™]šY]Ë[—Ú\Ú\[–ÉÜ[—Ú\Ú	×JJBˆÙ[‹˜\ÜÙ\\]X[
+Ù[‹œ™\]Y\İ
+	ËØ\KØÜ\ÉÊVÉÛÜ\˜][ÛœÉ×VÌVÉÜ]›Ü›I×K	İØ[]	ÊB‚‚šYˆ×Û˜[YW×ÏOI××ÛXZ[—×ÉÎ[š]\İ›XZ[Š
+B
