@@ -1,4 +1,6 @@
-"""Hey: pagos de efectivo, observaciones contractuales y renovaciones pendientes."""
+"""Hey: pagos de efectivo, observaciones contractuales y renovaciones revisadas."""
+from dataclasses import replace
+from decimal import Decimal
 from .book import _hash
 from .hey import HeyReader
 from .intake import plain
@@ -7,7 +9,7 @@ from .storage import movement_id
 from .term_evidence import document_term_observation
 
 
-def prepare(book,doc,content,*,currency_confirmation=None,password=None):
+def prepare(book,doc,content,*,currency_confirmation=None,password=None,operation_review=None):
     identifier=doc['id']
     plan=dict(document_id=identifier,institution='hey',revision=doc['revision'],status='blocked',can_confirm=False,
         issues=[],warnings=[],periods=[],movements=[],transfers=[],term_snapshots=[],renewal_proposals=[],
@@ -27,7 +29,20 @@ def prepare(book,doc,content,*,currency_confirmation=None,password=None):
     plan['term_snapshots']=[document_term_observation(plain(c)|dict(status='documentary_observation',unit=cash.unit),
         as_of=preview.period_end,source_document=identifier,source_page=c.page,source_line=c.line,
         effective_from=c.opened,effective_to=c.maturity) for c in preview.contracts]
-    plan['renewal_proposals']=[plain(r)|dict(status='candidate_requires_review') for r in preview.renewal_proposals]
+    plan['renewal_proposals']=[plain(r)|dict(
+        proposal_id=_hash(['hey-renewal',identifier,doc['revision'],plain(r)['source_lines']]),
+        status='candidate_requires_review') for r in preview.renewal_proposals]
+    if operation_review is not None and not isinstance(operation_review,dict):
+        plan['issues'].append('La revisión Hey debe contener selecciones explícitas de renovación.')
+    review=operation_review if isinstance(operation_review,dict) else {}
+    selected=review.get('hey_reinvestment_ids',[])
+    if not isinstance(selected,list) or any(not isinstance(item,str) for item in selected) or len(selected)!=len(set(selected)):
+        plan['issues'].append('La selección de renovaciones Hey no tiene el formato esperado.')
+        selected=[]
+    known={proposal['proposal_id'] for proposal in plan['renewal_proposals']}
+    if set(selected)-known:plan['issues'].append('La renovación seleccionada ya no coincide con las propuestas vigentes.')
+    plan['operation_review']={'hey_reinvestment_ids':selected}
+    movements_by_location={}
     plan['investment_summary_observation']=plain(investment)
     plan['portfolio_total_reported']=plain(preview.portfolio_total_reported)
     plan['warnings'].extend([
@@ -75,6 +90,45 @@ def prepare(book,doc,content,*,currency_confirmation=None,password=None):
             kind,value,Evidence(identifier,locator),origin)
         movements.append(movement);plan['movements'].append(plain(movement)|dict(lane='debit',category=row.category,
             description=row.description,reference=row.reference,contract_id=row.contract_id,source_extraction=row.source_extraction))
+        movements_by_location[(row.page,row.line)]=movement
+    for proposal in plan['renewal_proposals']:
+        if proposal['proposal_id'] not in selected:continue
+        locations=[tuple(source) for source in proposal['source_lines']]
+        source_rows=[]
+        for location in locations:
+            candidates=[entry for entry in preview.entries if (entry.page,entry.line)==location]
+            if len(candidates)!=1:
+                plan['issues'].append('La evidencia de la renovación no identifica una fila única; permanece pendiente.')
+                source_rows=[];break
+            source_rows.append(candidates[0])
+        if not source_rows:continue
+        expected_categories=['principal_repayment','interest_paid','withholding','investment_opening']
+        if ([row.category for row in source_rows]!=expected_categories or
+            len({row.effective_date for row in source_rows})!=1 or
+            len({row.contract_id for row in source_rows[:3]})!=1 or
+            source_rows[0].contract_id!=proposal['previous_contract'] or
+            source_rows[3].contract_id!=proposal['next_contract']):
+            plan['issues'].append('Las filas ya no corresponden a la propuesta de renovación; permanece pendiente.')
+            continue
+        if (_sum((source_rows[0].credit,source_rows[1].credit,source_rows[2].debit.copy_negate()))!=source_rows[3].debit or
+            source_rows[0].credit!=Decimal(proposal['principal_returned']) or
+            source_rows[1].credit!=Decimal(proposal['interest_paid']) or
+            source_rows[2].debit!=Decimal(proposal['withholding']) or
+            source_rows[3].debit!=Decimal(proposal['reinvested'])):
+            plan['issues'].append('Principal + interés - ISR no coincide exactamente con la nueva apertura; permanece pendiente.')
+            continue
+        principal=movements_by_location.get(locations[0]);opening=movements_by_location.get(locations[3])
+        if not principal or not opening or principal.kind!=Kind.CONTRIBUTION or opening.kind!=Kind.WITHDRAWAL:
+            plan['issues'].append('La devolución de principal o la apertura no puede vincularse como movimiento; permanece pendiente.')
+            continue
+        for original in (principal,opening):
+            index=next(i for i,movement in enumerate(movements) if movement.id==original.id)
+            linked=replace(original,origin=Origin.REINVESTMENT,transfer_id=proposal['proposal_id'])
+            movements[index]=linked
+            entry=next(row for row in plan['movements'] if row['id']==original.id)
+            entry.update(origin=linked.origin.value,transfer_id=linked.transfer_id)
+        proposal.update(status='confirmed_in_plan',transfer_id=proposal['proposal_id'],
+            confirmation_rule='principal_return + interest_paid - withholding == new_opening')
     if not any(m.kind==Kind.WITHHOLDING for m in movements):
         if investment.withholding_reported==0:
             zero=Movement(movement_id('hey',account,'document:'+identifier+':isr-summary'),account,'MXN',preview.period_end,

@@ -493,6 +493,30 @@ function showPlan(plan) {
     });form.append(apply);panel.append(form);
   }
   if(plan.currency_source==='user_review')panel.append(el('p','Moneda del plan: MXN, indicada expresamente por el usuario.','footnote'));
+  if(plan.status!=='imported' && plan.renewal_proposals?.length) {
+    const group=el('div',undefined,'panel resolution');group.append(el('h2','Revisión de renovación Hey'));
+    group.append(el('p','Cada propuesta reúne cuatro filas del mismo día: devolución de principal, interés pagado, ISR retenido y nueva apertura. Solo se ofrece confirmar si principal + interés - ISR coincide exactamente con la nueva apertura. La confirmación enlaza únicamente ambos principales; interés cobrado e ISR permanecen como movimientos separados.','footnote'));
+    const selected=plan.operation_review?.hey_reinvestment_ids||[],checks=[];
+    for(const proposal of plan.renewal_proposals) {
+      const field=el('fieldset');field.append(el('legend',`${proposal.previous_contract} → ${proposal.next_contract} · ${proposal.effective_date}`));
+      field.append(el('p',`Principal devuelto ${proposal.principal_returned} MXN · interés cobrado ${proposal.interest_paid} MXN · ISR retenido ${proposal.withholding} MXN · nueva apertura ${proposal.reinvested} MXN`));
+      field.append(el('p',`Comprobación exacta: ${proposal.principal_returned} + ${proposal.interest_paid} - ${proposal.withholding} = ${proposal.reinvested} MXN`,'footnote'));
+      const evidence=el('details');evidence.append(el('summary','Ver cuatro referencias de evidencia'));
+      for(const [page,line] of proposal.source_lines||[])evidence.append(el('p',`Página ${page}, línea ${line}`,'subtitle'));
+      const source=el('button','Abrir documento original');source.onclick=()=>run(()=>openDocument(current.id));evidence.append(source);field.append(evidence);
+      const caption=el('label',undefined,'opening-review'),check=el('input');check.type='checkbox';
+      check.checked=selected.includes(proposal.proposal_id);check.setAttribute('aria-label',`Confirmar reinversión Hey ${proposal.previous_contract} a ${proposal.next_contract}`);
+      check.addEventListener('change',()=>{financialPlan=null;$('confirm').hidden=true;$('confirm').disabled=true;});
+      caption.append(check,el('span',` Revisé las cuatro filas y confirmo esta renovación como reinversión (${proposal.status==='confirmed_in_plan'?'seleccionada para el plan':'pendiente de confirmación'}).`));field.append(caption);checks.push({proposal,check});group.append(field);
+    }
+    const apply=el('button','Aplicar revisión de renovaciones Hey');apply.onclick=()=>run(async()=>{
+      const ids=checks.filter(item=>item.check.checked).map(item=>item.proposal.proposal_id);
+      const operation_review={...(plan.operation_review||{}),hey_reinvestment_ids:ids};
+      showPlan(await api('/api/documents/'+current.id+'/plan',{revision:plan.revision,
+        currency_confirmation:plan.currency_confirmation||null,cash_opening_confirmation:plan.cash_opening_confirmation||null,
+        operation_review,password:financialPassword}));
+    });group.append(apply);panel.append(group);
+  }
   const product=row=>row.role==='cajita'?'Cajita · '+row.product_name:row.role==='cajitas_aggregate'?'Cajitas · agregado':row.role==='collateral'?'Crédito con garantía':row.role==='fund_cash'?'Efectivo del portafolio':row.role==='transit'?'Cuenta de paso':row.shared_account?'Cuenta remunerada · ambas vistas':laneLabel(row.lane);
   renderObject({periods:plan.periods.map(p=>({product:product(p),...p})),
     movements:plan.movements.map(m=>({product:product(m),...m,origin:m.origin===null?'No aplica':m.origin})),

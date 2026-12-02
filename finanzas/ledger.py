@@ -122,9 +122,14 @@ class Ledger:
                 raise ValueError("Vínculo ya conciliado")
             if peers:
                 peer = peers[0]
-                if (peer.account == movement.account or peer.unit != movement.unit
-                    or peer.amount != movement.amount or peer.kind == movement.kind
-                    or peer.origin != movement.origin):
+                if movement.origin == Origin.REINVESTMENT:
+                    compatible=(peer.origin==Origin.REINVESTMENT and peer.unit==movement.unit
+                        and {peer.kind,movement.kind}=={Kind.CONTRIBUTION,Kind.WITHDRAWAL})
+                else:
+                    compatible=(peer.account!=movement.account and peer.unit==movement.unit
+                        and peer.amount==movement.amount and peer.kind!=movement.kind
+                        and peer.origin==movement.origin)
+                if not compatible:
                     raise ValueError("Contrapartida incompatible; se conserva como pendiente")
         self._movements[movement.id] = movement
         return True

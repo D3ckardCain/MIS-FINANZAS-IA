@@ -63,3 +63,12 @@ Siguiente rama remota: `codex/supertasas-historical-terms`, desde `main` `53534e
 - Catálogo añadido: segunda ficha oficial SuperTasas persona física (p.15), separada de persona moral (p.16); mínimo MXN 1, tope físico MXN 5m frente a MXN 8m empresarial, tasas/GAT abril 2026. Comisión posible en corresponsales queda condicional y sin valor. Fuente oficial: https://supertasas.com/costosycomisiones-04-26.pdf#page=15.
 - Validación local con `.venv`, Tesseract 5.5.5/Leptonica 1.87.0: 747/747 pruebas; 20 afectadas; HTTP y Chrome real Nu, traspasos y cripto en escritorio/móvil. Captura de tasas móvil revisada, sintética/no publicada. `node --check`, `py_compile`, `git diff --check` OK.
 - Próximo: PR/Actions en SHA exacto, atender fallos/hallazgos, actualizar issue #2 e integrar solo con revisión/CI aprobados; mantener issue abierto.
+
+
+## Continuidad — confirmación revisada Hey (2026-12-02)
+
+- Main remoto tras PR #8: `1760a8be190d1862245440fda45bc9358ab5c224`; issue #2 abierto. PR #8 HEAD `8a7f01567f0529a59f4e157dc1f44b22dfd3eae1`, Actions 46849870649 aprobó el mismo SHA; revisión automática sin hallazgos; fusionado.
+- Nuevo incremento: propuesta de reinversión Hey permanece pendiente hasta selección expresa de candidata. Cuatro filas/contratos y la fórmula principal + interés - ISR = nueva apertura deben cuadrar exactamente. Principal devuelto y nueva apertura comparten ID de reinversión; interés/ISR independientes. Plan hash ata selección y al cambiar checkbox se invalida; fallo inducido revierte lote; retry no duplica.
+- Validación local: 751/751; 61 pruebas ledger/Hey; Chrome nuevo Hey escritorio/móvil, y smokes Nu/traspasos/cripto aprobados. node --check, py_compile y git diff --check OK. Capturas sintéticas no publicadas.
+- Checkout sigue en `codex/crypto-fees-reconciliation`, HEAD `633858d`, con commits/cambios previos; evitar sobrescrituras, reset/clean y ACL. Publicar rama desde main usando GitHub API.
+- Pendiente Actions en SHA final, revisión automática, actualizar PR/issue #2 e integrar solo con validaciones aprobadas.

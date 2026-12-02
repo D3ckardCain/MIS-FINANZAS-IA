@@ -38,6 +38,9 @@ jobs:
         run: |
           node --check finanzas/web/app.js
           node --check finanzas/web/crypto.js
+          echo 'Chrome smoke: reinversión Hey'
+          node --check tests/browser_hey_smoke.js
+          node tests/browser_hey_smoke.js
           echo 'Chrome smoke: Nu'
           node --check tests/browser_nu_smoke.js
           node tests/browser_nu_smoke.js

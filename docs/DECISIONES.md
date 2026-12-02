@@ -288,3 +288,8 @@ Una condición pública se identifica por producto, segmento legal, vigencia, fe
 ## D040 — Fichas SuperTasas separadas por segmento
 
 La oferta de abril 2026 para persona física (p.15, tope MXN 5,000,000) y persona moral (p.16, tope MXN 8,000,000) se modela con IDs de producto, segmento, fuente y tope independientes, aunque las tasas coincidan. La ficha personal menciona que operaciones vía corresponsal pueden generar comisión adicional; se muestra como posibilidad condicional, sin valor ni cargo inferido. No aplicar reglas de un segmento al otro.
+
+
+## D041 — Confirmación revisada de reinversión Hey
+
+Una propuesta automática de renovación no confirma reinversión. El usuario selecciona la candidata y revisa sus cuatro filas de la misma fecha. Solo se habilita el vínculo si principal devuelto + interés pagado - ISR retenido coincide exactamente con la nueva apertura, en Decimal, con contratos y evidencia fuente compatibles. El vínculo abarca solo devolución de principal y nueva apertura; el interés cobrado y el ISR permanecen movimientos independientes. La decisión y ambos IDs quedan en el plan con hash; cambios de selección invalidan la confirmación. Sin selección, fuente única, igualdad exacta o evidencia compatible, permanece pendiente. No se infiere equivalencia de inversiones fuera de este formato.

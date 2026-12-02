@@ -93,7 +93,7 @@ class FinancialBook:
             return prepare(self,doc,content,currency_confirmation=currency_confirmation,password=password)
         if doc['result']['institution']=='hey' and doc['result']['format']=='pdf':
             from .book_hey import prepare
-            return prepare(self,doc,content,currency_confirmation=currency_confirmation,password=password)
+            return prepare(self,doc,content,currency_confirmation=currency_confirmation,password=password,operation_review=operation_review)
         if doc['result']['institution']=='supertasas' and doc['result']['format']=='pdf':
             from .book_supertasas import prepare
             return prepare(self,doc,content,currency_confirmation=currency_confirmation,password=password)

@@ -51,7 +51,8 @@ class HeyBookTests(unittest.TestCase):
         doc=doc or self.doc;plan=self.book.preview(doc['id'],**kwargs)
         self.assertTrue(plan['can_confirm'],plan['issues'])
         return self.book.confirm(doc['id'],revision=plan['revision'],plan_hash=plan['plan_hash'],
-            currency_confirmation=plan.get('currency_confirmation'),password=kwargs.get('password'))
+            currency_confirmation=plan.get('currency_confirmation'),password=kwargs.get('password'),
+            operation_review=kwargs.get('operation_review'))
 
     def test_operational_account_without_double_portfolio_or_accrual(self):
         result=self.confirm();summary=self.book.summary()
@@ -94,6 +95,52 @@ class HeyBookTests(unittest.TestCase):
         self.assertEqual(len(proposal['source_lines']),4);self.assertEqual(proposal['reinvested'],'1004.00')
         self.assertEqual(result['transfers'],[])
         self.assertFalse(any(m.origin==Origin.REINVESTMENT for m in self.book.store.load_ledger().movements))
+
+    def test_explicit_renewal_confirmation_links_only_principal_and_opening(self):
+        original=self.book.preview(self.doc['id']);proposal=original['renewal_proposals'][0]
+        choice={'hey_reinvestment_ids':[proposal['proposal_id']]}
+        reviewed=self.book.preview(self.doc['id'],operation_review=choice)
+        self.assertTrue(reviewed['can_confirm'],reviewed['issues'])
+        self.assertEqual(reviewed['renewal_proposals'][0]['status'],'confirmed_in_plan')
+        imported=self.book.confirm(self.doc['id'],revision=reviewed['revision'],plan_hash=reviewed['plan_hash'],operation_review=choice)
+        ledger=self.book.store.load_ledger()
+        linked=[m for m in ledger.movements if m.origin==Origin.REINVESTMENT]
+        self.assertEqual({m.kind for m in linked},{Kind.CONTRIBUTION,Kind.WITHDRAWAL})
+        self.assertEqual({m.amount for m in linked},{D('1000'),D('1004')})
+        self.assertEqual(len({m.transfer_id for m in linked}),1)
+        interest=next(m for m in ledger.movements if m.kind==Kind.INTEREST)
+        tax=next(m for m in ledger.movements if m.kind==Kind.WITHHOLDING)
+        self.assertEqual((interest.amount,tax.amount),(D('5'),D('1')))
+        self.assertIsNone(interest.origin);self.assertEqual(ledger.external_contributions('MXN'),0)
+        self.assertEqual(imported['renewal_proposals'][0]['confirmation_rule'],
+            'principal_return + interest_paid - withholding == new_opening')
+        history=self.book.evolution()['accounts'][0]['history'][0]
+        self.assertEqual((history['reinvestment_in'],history['reinvestment_out']),('1000.00','1004.00'))
+
+    def test_reinvestment_choice_must_match_current_candidate_and_plan(self):
+        prepared=self.book.preview(self.doc['id']);proposal=prepared['renewal_proposals'][0]
+        unknown=self.book.preview(self.doc['id'],operation_review={'hey_reinvestment_ids':['obsolete']})
+        self.assertFalse(unknown['can_confirm']);self.assertTrue(any('ya no coincide' in issue for issue in unknown['issues']))
+        choice={'hey_reinvestment_ids':[proposal['proposal_id']]}
+        selected=self.book.preview(self.doc['id'],operation_review=choice)
+        with self.assertRaisesRegex(ValueError,'plan o el libro cambió'):
+            self.book.confirm(self.doc['id'],revision=selected['revision'],plan_hash=selected['plan_hash'],operation_review=None)
+
+    def test_reinvestment_confirmation_rollback_is_atomic(self):
+        prepared=self.book.preview(self.doc['id']);proposal=prepared['renewal_proposals'][0]
+        choice={'hey_reinvestment_ids':[proposal['proposal_id']]}
+        reviewed=self.book.preview(self.doc['id'],operation_review=choice)
+        record_many=self.book.store.record_many
+        def write_then_fail(*args,**kwargs):
+            record_many(*args,**kwargs)
+            raise RuntimeError('fallo inducido después de escribir')
+        with patch.object(self.book.store,'record_many',side_effect=write_then_fail):
+            with self.assertRaisesRegex(RuntimeError,'fallo inducido'):
+                self.book.confirm(self.doc['id'],revision=reviewed['revision'],plan_hash=reviewed['plan_hash'],operation_review=choice)
+        self.assertEqual(self.book.store.load_ledger().movements,())
+        self.assertIsNone(self.book._existing(self.doc['id']))
+        self.confirm(self.doc,operation_review=choice)
+        self.assertTrue(self.book.confirm(self.doc['id'],revision=reviewed['revision'],plan_hash='retry',operation_review=choice)['duplicate'])
 
     def test_future_tax_and_contract_terms_do_not_replace_cash_tax(self):
         source=pages();source[2]=source[2].replace('1004.00 4.00 1.00 1007.00','1004.00 4.00 2.00 1006.00')
