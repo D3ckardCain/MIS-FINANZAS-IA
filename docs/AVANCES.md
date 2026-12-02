@@ -1,4 +1,794 @@
-YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éíßo5é:-jZ.¶›­–)Þ³R2&Vv—7G&òFRfæ6W0 ¢22##bÓÓ2(	B&–ÖW&&6RgVæ6–öæÀ ¢Ò6öç6öÆ–FFòVÂÆ6æ6RFR–çfW'6–öæW2Â&VvÆ2FR6—FÂÂ&V–çfW'6œ;6âÂ66†&6²ÂWf–FVæ6–R•5"à¢ÒFö7VÖVçFF2ÇFW&æF—f2ÂÌ:ÖÖ—FW2’WF3²'V—FV7GW&–æ–6–ÂÆö6Â6–âFWVæFVæ6–2FRvòà¢Ò–×ÆVÖVçFFòì;¦6ÆVòVâÖVÖ÷&–6öâFV6–ÖÂ’Ö÷f–Ö–VçF÷2–æ×WF&ÆW2à¢Ò–æ6ÇV–F÷2b66÷2FR'VV&6–çL:—F–6÷3¢G&ç6fW&Væ6–2Â6öçG&'FRfÇFçFRö–æ6ö×F–&ÆRÂ&V–çfW'6œ;6âÂ66†&6²Â–×÷'F6œ;6â&WWF–F÷"”BÂ6öæfÆ–7FòÂ&WFVæ6œ;6âFW66öæö6–Fö6W&òÂ÷&–vVâFW66öæö6–FòÂ6ÆFò–æ–6–ÂÂVæ–FFW2ÂfV6†2VfV7F—f2Â&V6—6œ;6âÂfÆ–F6–öæW2’l:Öæ7VÆò&WWF–Æ—¦Fòà¢ÒfW&–f–66œ;6â&Wf–V&Æ–66œ;6ã¢b'VV&2&ö&F2ÖVF–çFRVæ—GFW7B6ö'&RÆ÷2Ö—6Ö÷26öçFVæ–F÷2FVÂ&W÷6—F÷&–òÂ6&vF÷2VâÖVÖ÷&–à¢Òæò6R–×÷'F&öâW7FF÷2æ’W†6VÂâæò†’&6RFRFF÷2Â–çFW&f¢æ’Ö÷F÷"f—66Â–×ÆVÖVçFF÷2à¢Ò6–wV–VçFR–æ7&VÖVçFó¢W'6—7FVæ6–Æö6Â’G&¦&–Æ–FBFö7VÖVçFÂÂçFW2FR–æ6÷'÷&"FF÷2&VÆW2à ¢22##bÓÓ2(	BW'6—7FVæ6–’Wf–FVæ6– ¢Ò–×ÆVÖVçFFò7F÷&R5Æ—FR6–âFWVæFVæ6–2W‡FW&æ3¢Fö7VÖVçF÷2÷"‡VVÆÆ4„Ó#SbÂFV6—6–öæW2FR&Wf—6œ;6âÂÆ÷FW2L;6Ö–6÷2Â–×÷'FW2FV6–ÖÆW2W†7F÷2’Ü;¦ÇF—ÆW2Wf–FVæ6–2à¢Ò6÷'&V66–öæW2W‡Ì:Ö6—F26öâfW'6œ;6âW7W&FÂÖ÷F—fòR†—7F÷&–6öç6W'fF²Fö7VÖVçFò6÷'&Vv–Fòæò7W7F—GW–RÖ÷f–Ö–VçF÷2WFöÜ:F–6ÖVçFRà¢Ò–×ÆVÖVçFF26÷–6öç6—7FVçFRFW7F–æòf<:Öò’&V7WW&6œ;6âFR–ÖvVâ5Æ—FRà¢Ò;F–F2'VV&2FRFö7VÖVçF÷26öÆF÷2Â6öæfÆ–7F÷2Â&Wf—6œ;6âÂ6÷'&V66–öæW2Â&V7WW&6œ;6â’6öæW†–öæW26W&F2à¢ÒfW&–f–66œ;6â&Wf–V&Æ–66œ;6ã¢3R'VV&2&ö&F2’"öÖ—F–F2÷"æòF—7öæW"FRW67&—GW&Æö6ÂâÆ2F÷2'VV&2FR&6†—fò6RV¦V7WF,:âÖVF–çFRv—D‡V"7F–öç2à¢Ò4’Æ–Ö—FFV'VçGRW7L:æF"Vâ&W÷6—F÷&–ò;¦&Æ–6òÂ6–â66Œ:—2æ’'F–f7G3²V¦V7V6œ;6âÆö6Â–æFWVæF–VçFRà¢Òæò6R–×÷'F&öâFF÷2&VÆW2æ’W†6VÂâ6–wV–VçFRÜ;6GVÆó¢f—7F&Wf–FVÂ&–ÖW"FFF÷"Fö7VÖVçFÂà ¢222fW&–f–66œ;6â6ö×ÆWFFRW'6—7FVæ6– ¢Ò´v—D‡V"7F–öç3¢3r'VV&2&ö&F2Â6–âöÖ—6–öæW5Ò†‡GG3¢òöv—F‡V"æ6öÒôC66¶&D6–âôÔ•2Ôd”äå¤2Ô”ö7F–öç2÷'Vç2óCSssS#C“b’à¢ÒVçF÷&æó¢V'VçGR#BãBÂ—F†öâ2ã"ã2Â5Æ—FR2ãCRãà¢Ò6öæf—&ÖF÷26–W'&R÷&VW'GW&FR&6†—f÷2Â6÷–÷G&ò&6†—fò’F÷26öæW†–öæW26öâ6öçG&öÂFRfW'6œ;6âà¢Ò&W7VÇFFòf–æ7VÆFòÂ6öÖÖ—BFcsCSv3†S36CcFC3ƒ–Cƒc3svFCffS&à¢Ò7GVÆ—¦FÆ66œ;6â6†V6¶÷WBcrG&2VÂf—6òFRFW&V66œ;6âFRæöFR#ö'6W'fFòVâÆ&–ÖW&V¦V7V6œ;6âà¢Òf–æÆ—¦FòVÂ–æ7&VÖVçFòFRW'6—7FVæ6–â6öçF–ì;¦âVæF–VçFW2Æ÷2Ì:ÖÖ—FW2W‡&W6F÷2VâVÂÖçVÃ²æò6R–æ6÷'÷&&öâ&Vv—7G&÷2&VÆW2à ¢22##bÓÓ2(	BF÷2ÆV7F÷&W2’÷&væ—¦6œ;6âFVÂæVÀ ¢Ò&Vv—7G&FÆFV6—6œ;6âFVÂF—GVÆ#¢6FVv÷,:Ö26W&F2Â–ç7F—GV6–öæW2FVçG&òFRVÆÆ2Âf—7F2FRL:–&—FòR–çfW'6–öæW2÷"–ç7F—GV6œ;6â’&W7VÖVâvÆö&Â–æFWVæF–VçFRà¢Ò–×ÆVÖVçFF÷2F÷2ÆV7F÷&W2–æFWVæF–VçFW2FR÷Væ&æ²6öâ&W7VÖVâÂf–Æ2Â:v–æöÌ:ÖæVÂ6öçG&öÆW26öçF&ÆW2’&÷VW7F2FRG&ç6fW&Væ6–2à¢Ò6öçG&7FF2W‡G&66œ;6â÷"6öÇVÖæ2’W‡G&66œ;6âÌ;6v–6&6öç6W'f"FW67&—6–öæW2'F–F2à¢ÒÆV7GW&DbÆö6ÂÖVF–çFR—FbbããÂÆ–6Væ6–%4BÓ2Ô6ÆW6R6V|;¦âÖWFFF÷2FVÂVWFS²&–&Æ–÷FV6W‡FW&æ6öÆò&W7FRW‡G&à¢Ò;F–F2R'VV&26–çL:—F–62FVÂÆV7F÷"Â–æ6ÇV–FÆV7GW&FRDbvVæW&FòVâÖVÖ÷&–²&ö&F2Æö6ÆÖVçFRà¢Òf—7F&Wf–W†6ÇW6—fÖVçFS¢æò6R&ö,;2æ’wV&L;2æ–æ|;¦âÖ÷f–Ö–VçFòf–ææ6–W&ò&VÂà¢ÒVæF–VçFW2–çFW&f¢Â&Wf—6œ;6âFR–FVçF–FB’6öæf—&Ö6œ;6âG&ç666–öæÂFR–×÷'F6œ;6âà ¢222fW&–f–66œ;6â6ö×ÆWFFRÆ÷2F÷2ÆV7F÷&W0 ¢Òµ7V—FR6ö×ÆWF¢S"'VV&2&ö&F2Â6–âöÖ—6–öæW5Ò†‡GG3¢òöv—F‡V"æ6öÒôC66¶&D6–âôÔ•2Ôd”äå¤2Ô”ö7F–öç2÷'Vç2óCSs“3cƒB’à¢Ò6öÖÖ—B&ö&Fó¢C#“3FSs63SsVCVVCF&3“&FVCvVF&SsCƒcsrà¢Ò–ç7FÆ6œ;6âFVÂW‡G&DbfW&–f–6FVâVçF÷&æòf—'GVÃ²vVæW&6œ;6â’ÆV7GW&FVÂDb6–çL:—F–6ò6–â&6†—f÷2f–ææ6–W&÷2&—fF÷2à¢Ò6W'&FòVÂ–æ7&VÖVçFòFRÆV7GW&’f—7F&Wf–âÆW7G'V7GW&FVÂæVÂW7L:Fö7VÖVçFFVâäTÂæÖC²Æ–çFW&f¢’Æ6öæf—&Ö6œ;6âFR–×÷'F6œ;6â6–wVVâVæF–VçFW2à ¢22##bÓÓ2(	B6L:ÆövòFRFöF2Æ2–ç7F—GV6–öæW2F—7öæ–&ÆW0 ¢Ò;F–Fò6L:ÆövòFR2W&f–ÆW26öâf—7F2L:–&—Fòö–çfW'6–öæW3¢#bVçG&F2FRÆV7GW&à¢Ò6öç6W'fF2Æ2F÷2–×ÆVÖVçF6–öæW2W7V<:Öf–626öæ6–Æ–F2FR÷Væ&æ²à¢ÒÆ÷2"W&f–ÆW2F–6–öæÆW2W‡G&VâWf–FVæ6–Fö7VÖVçFÂ÷"6V66œ;6ã²æò6R&W6VçFâ6öÖò–×÷'FF÷&W26öçF&ÆW2FW&Ö–æF÷2à¢Ò–æ6ÇV–F÷2W,:ÖöF÷2FVÂ6öçFVæ–FòÂì;¦ÖW&÷2FV6–ÖÂÂ÷&6VçF¦W2ÂÆö6Æ—¦F÷&W2R”G2Fö7VÖVçFÆW26ö×'F–F÷27VæFò&ö6VFRà¢Ò;F–F6öç6öÆÆö6Â&Æ—7F"ÆV7F÷&W2’6öç7VÇF"DbÂ6–âwV&FFòæ’66W6ò&æ6&–òà¢ÒF–fW&Væ6–F6V66œ;6âW6VçFRFR6ÆFò6W&ò÷&öGV7Fò–æW†—7FVçFRà¢ÒFö7VÖVçFF÷2Ì:ÖÖ—FW2Â&VvÆ2'F–7VÆ&W2’ÖVòV6öì;6Ö–6òVæF–VçFR÷"–ç7F—GV6œ;6âà¢ÒfW&–f–66œ;6âÆö6Â6–çL:—F–6¢s2'VV&2&ö&F2’"FRF—66òöÖ—F–F2VâVÂVçF÷&æòÆö6Ã²4’V¦V7WF,:Æ7V—FR6ö×ÆWFà¢ÒfW&–f–66œ;6â&—fFF–6–öæÃ¢ÆV7F÷&W2V¦V7WFF÷26ö'&RÆ÷2f÷&ÖF÷2F—7öæ–&ÆW2Â6–â–æ6÷'÷&"Fö7VÖVçF÷2æ’FF÷2Â&W÷6—F÷&–òà¢Òæò6R–×÷'L;2W†6VÂæ’6RwV&F&öâÖ÷f–Ö–VçF÷2f–ææ6–W&÷2&VÆW2à ¢222fW&–f–66œ;6â6ö×ÆWFFVÂ6L:Æövð ¢Ò³sR'VV&2&ö&F2Â6–âöÖ—6–öæW5Ò†‡GG3¢òöv—F‡V"æ6öÒôC66¶&D6–âôÔ•2Ôd”äå¤2Ô”ö7F–öç2÷'Vç2óCSƒScƒs3b’à¢Ò6öÖÖ—B&ö&Fó¢#3fv#C“3S6SfS&&f3C3Sccƒccf6SCcvV2à¢Ò6ö&W'GW&FR'VV&F–6–öæÃ¢6ö×öæVçFW2FRvòô•5"Vâ,:—7FÖ÷2Â&V6—6œ;6âFVÂ&V6–òFRL:×GVÆ÷2’÷&FVâ–çfW'6òFRÖ÷f–Ö–VçF÷2à¢Ò&W7VÇFFó¢6L:ÆövòFö7VÖVçFÂ’6öç6öÆ÷W&F—f÷2&Æ2f—7F2&Vv—7G&F2â÷Væ&æ²6öç6W'f6öæ6–Æ–6œ;6âW7V<:Öf–6²Æ÷2"W&f–ÆW2F–6–öæÆW26–wVVâVâ&Wf—6œ;6âFö7VÖVçFÂ’æòW7L:âWF÷&—¦F÷2÷"VÂ6ögGv&R&–×÷'F"à¢ÒVÂfæ6RæòWV—fÆR†&W"FW&Ö–æFòÆ÷2–×÷'FF÷&W2V6öì;6Ö–6÷2ÂÆV7F÷&W2FR6öç7Fæ6–2f—66ÆW2Â7&—Fòæ’–çFW&f¢à ¢22##bÓÓB(	Bô5"’6GW&2FR7&—Fð ¢Ò–æ6÷'÷&FVçG&FFR–ÖvVâVâÆ2#bf—7F2Fö7VÖVçFÆW2’F÷2ÆV7F÷&W2–æ–6–ÆW2&–æu‚õ–öæWƒ¢6L:ÆövòFR#‚VçG&F2à¢Òô5"FW76W&7BÆö6Â6öâ–ÆÆ÷rÂFW‡Fòö6ö÷&FVæF2ö6öæf–ç¦’‡VVÆÆ÷&–v–æÂâÆ2–Ü:vVæW2æò6RVçl:ÖâVæ’à¢ÒÆ6öç6öÆFWFV7FDbö–ÖvVâ÷"6öçFVæ–Fò’W&Ö—FR6VÆV66–öæ"–F–öÖô5#²Æ–çFW&f¢f—7VÂ6–wVRVæF–VçFRà¢Ò6æF–FF÷27&—Fò6öâVæ–FFW2Â&V6—6œ;6âFV6–ÖÂÂ”BFR÷&FVâöf–ÆÂÂäÂ÷"F—òÂ&÷BÂgVæF–ær’VæF–VçFW2FR¦öæ†÷&&–öW7FFòà¢Ò6ö×&ö&F÷2–×÷'FW2Ö&–wV÷2Â6×÷2W6VçFW2÷&WWF–F÷2’&÷VW7F2FR6ö–æ6–FVæ6–VçG&Rf÷F÷2FRVæV¦V7V6œ;6â6–âgW6–öæ";7&FVæW2F—7F–çF2à¢Ò‚'VV&2Æö6ÆW2&ö&F2Â6–âöÖ—6–öæW2Â–æ6ÇW–VæFòô5"&VÂ6ö'&R–Ü:vVæW2f–7F–6–2Vâ6–æ6òf÷&ÖF÷2’&VW'GW&FR&6†—f÷25Æ—FRà¢Òæò6RfÆ–F&öâFöFl:Ö6GW&2&VÆW2FRÆ2ÆFf÷&Ö2æ’6R–×÷'F&öâFF÷2&VÆW2âÆ÷2÷&–v–æÆW2W&ÖæV6VâgVW&FVÂ&W÷6—F÷&–òà ¢222fW&–f–66œ;6â6ö×ÆWFFRô5"’7&—Fò÷"–ÖvVà ¢Ò´v—D‡V"7F–öç3¢‚'VV&2&ö&F2Â6–âöÖ—6–öæW5Ò†‡GG3¢òöv—F‡V"æ6öÒôC66¶&D6–âôÔ•2Ôd”äå¤2Ô”ö7F–öç2÷'Vç2óC“cSS###’à¢Ò6öÖÖ—B&ö&Fó¢V6c3CƒSC3†3““ƒ#–V&33F#3s33†3–Sv2à¢ÒW‡G&2–ÆÆ÷r2ãã’—Fbbãã–ç7FÆF÷26÷'&V7FÖVçFRVâ4“²FW76W&7B’ÖöFVÆ÷2–ævÌ:—2öW7;öÂF—7öæ–&ÆW2à¢Òô5"&VÂ6ö'&R–Ü:vVæW2f–7F–6–2VâärÂ¥TrÂvV%ÂD”db’$Õ²6ö×&ö&F÷2Æ÷2&V6÷'&–F÷2FR&–æu‚õ–öæW‚’FWFV66œ;6âFRf÷&ÖFò÷"6öçFVæ–Fòà¢ÒÆ2&÷VW7F2W&ÖæV6VâVæF–VçFW2FR&Wf—6œ;6ã¢æò6R–×÷'F&öâÖ÷f–Ö–VçF÷2æ’6R&6†—f&öâ÷&–v–æÆW2f–ææ6–W&÷2&VÆW2à¢ÒVæF–VçFW3¢6Æ–'&6œ;6â6öâ6GW&2&VÆW2ÂçFÆÆFR6&v÷&Wf—6œ;6â’6öæf—&Ö6œ;6â6öçF&ÆRà ¢22##bÓÓB(	B6öæ6–Æ–6œ;6âFRL:–&—Fò&ä6÷VÂ’6ö&W'GW&Fö7VÖVçFÀ ¢Ò–×ÆVÖVçFFÆV7GW&DbFWFÆÆF÷FF—fFR&ä6÷VÂ6öâfV6†2ÔÒôDBFVçG&òFVÂW,:ÖöFòÂ÷&FVâ–çfW'6òÂ–çFW,:—2''WFòöæWFòÂ&WFVæ6œ;6â’F6–æf÷&ÖF—fà¢Ò6öçG&7FF÷2–×÷'FW2÷6ÆF÷2÷"Ö÷f–Ö–VçFòÂFW;76—F÷2Â&WF—&÷2Â6öÖ—6–öæW2Â•d’V7V6œ;6âFR&W7VÖVã²Æ2F—67&Wæ6–2æò7&Vâ§W7FW2à¢Ò;F–F6ö×&ö&6œ;6âFRFö7VÖVçF÷2GWÆ–6F÷2Â‡VV6÷2Â6öÆÖ–VçF÷2’6öçF–çV–FBFR6ÆF÷2&VæÖ—6Ö7VVçF–FVçF–f–6Fà¢ÒÆ6öç6öÆög&V6RÒ×&V6öæ6–ÆRVâW&f–ÆW26ö×F–&ÆW2âÆVçG&FFR–ÖvVâ6–wVR7R&Wf—6œ;6âô5"Â6–â†W&VF"Æ6öæ6–Æ–6œ;6âDbà¢ÒfÆ–F6œ;6âF–6–öæÂ6öâFö7VÖVçF÷2&—fF÷3¢VÂ–æf÷&ÖR’7R–çfVçF&–òæò6RV&Æ–6âVâv—D‡V"à¢Ò#"'VV&2Æö6ÆW2&ö&F2Â6–âöÖ—6–öæW2â6R6öç6W'fâ'VV&2FRô5"Â7&—FòÂì;¦6ÆVò’ÆÖ6VæÖ–VçFòà¢Òæò6R–×÷'F&öâÖ÷f–Ö–VçF÷2&VÆW2æ’W†6VÂâÆ2G&ç6fW&Væ6–2æò6R6Æ–f–6âWFöÜ:F–6ÖVçFR6öÖò6—FÂW‡FW&æòà ¢222fW&–f–66œ;6â6ö×ÆWFFR&ä6÷VÂ’6ö&W'GW& ¢Ò³#"'VV&2&ö&F2Â6–âöÖ—6–öæW5Ò†‡GG3¢òöv—F‡V"æ6öÒôC66¶&D6–âôÔ•2Ôd”äå¤2Ô”ö7F–öç2÷'Vç2óC“csSƒ"’à¢Ò6öÖÖ—B&ö&Fó¢SSƒ#CvF63SC66cfS–csf&S6#Sc–#ScƒVBà¢Ò&W6W'fF2Æ2fW&–f–66–öæW2W†—7FVçFW2FRô5"Â6GW&27&—FòÂì;¦6ÆVò’W'6—7FVæ6–à¢ÒVÂ–æf÷&ÖRf–ææ6–W&òFVÂÆ÷FR’7W2&VfW&Væ6–2FR–çFVw&–FB6RwV&F&öâFRf÷&Ö&—fF²æòf÷&Öâ'FRFRW7FR&W÷6—F÷&–òà¢ÒVÂ&W7VÇFFò6–wVR6–VæFò&Wf—6œ;6âFö7VÖVçFÂÂ6–â–×÷'F6œ;6âWFöÜ:F–6æ’§W7FW2f–7F–6–÷2à ¢22##bÓÓB(	B4UDU6F—&V7Fó¢VfV7F—fò’÷6–6–öæW0 ¢Ò–×ÆVÖVçFFòÆV7F÷"DbFR6öæ6–Æ–6œ;6â÷FF—f&4UDU6F—&V7FòÂÖçFVæ–VæFòVÂÆV7F÷"Fö7VÖVçFÂ’ô5"W†—7FVçFW2à¢Ò6W&F÷2VfV7F—fòÂL:×GVÆ÷2ÂfÇV6œ;6âÂVçG&F2÷6Æ–F2Â6ö×&2÷fVçF2ÂÖ÷'F—¦6œ;6âR•5"à¢Ò&W6W'fF2fV6†2FR&Vv—7G&ò’Æ—V–F6œ;6âÂ–æ6ÇV–F÷W&6œ;6â&Vv—7G&FgVW&FVÂÖW2W&òÆ—V–FFFVçG&òFVÂW,:ÖöFòFö7VÖVçFÂà¢Ò6öç6W'fF2WF—VWF2FR&W7VÇFF÷2$ôäDD”ôuT$U"ôTäU$d”â6–â6öçfW'F—"fÆ÷&6œ;6âVâ6ö'&òæ’GWÆ–6"•5"7V×VÆFòà¢Ò;F–F‡VVÆÆFRFW‡Fòæ÷&ÖÆ—¦FòÂF—7F–çFFRÆ‡VVÆÆ&–æ&–Â&6ö×&"Wf–FVæ6–WV—fÆVçFR6–âgW6–öæ"Ö÷f–Ö–VçF÷2à¢ÒfÆ–F6œ;6â6öâFö7VÖVçF÷2&—fF÷2R–æf÷&ÖRFR6ö&W'GW&&—fFó²æò6RV&Æ–6âæöÖ'&W2'F–7VÆ&W2FR&6†—f÷2ÂfV6†2FVÂ–çfVçF&–òæ’–×÷'FW2FVÂF—GVÆ"à¢Ò;F–F2'VV&26–çL:—F–62FRf÷&ÖF÷2çF–wV÷2öçVWf÷2ÂVfV7F—fòFV×÷&ÂæVvF—fòÂF–fW&Væ6–2FR&W7VÖVâÂ7V×VÆF÷2Â÷6–6–öæW2f<:Ö2ÂDb’6öç6öÆà¢Òæò6R–×÷'F&öâÖ÷f–Ö–VçF÷2&VÆW2æ’W†6VÂà ¢222fW&–f–66œ;6â6ö×ÆWFFR4UDU6F—&V7Fð ¢Ò³32'VV&2&ö&F2Â6–âöÖ—6–öæW5Ò†‡GG3¢òöv—F‡V"æ6öÒôC66¶&D6–âôÔ•2Ôd”äå¤2Ô”ö7F–öç2÷'Vç2óC“c“#ƒSs"’à¢Ò6öÖÖ—B&ö&Fó¢&csV3S&33FSs&ƒ–63vcf##C““3†F3cvRà¢Ò6öç6W'fF2Æ2fW&–f–66–öæW2FRô5"Â6GW&27&—FòÂ&ä6÷VÂÂì;¦6ÆVò’W'6—7FVæ6–à¢ÒVÂ–æf÷&ÖRFVÂÆ÷FRÂ7W2fÇFçFW2’Æ2&VfW&Væ6–2Fö7VÖVçFÆW26RwV&F&öâFRf÷&Ö&—fFÂgVW&FVÂ&W÷6—F÷&–òà¢Òæò6R–×÷'F&öâ÷W&6–öæW2&VÆW2æ’6R&W6öÇf–W&öâF—67&Wæ6–2ÖVF–çFR§W7FW2f–7F–6–÷2à ¢22##bÓÓR(	BF”F’7VVçF¢f÷&ÖF÷2FR&W7VÖVâ’7VVçF6ö×'F–F ¢Ò;F–FòÆV7F÷"÷FF—fòFR6öæ6–Æ–6œ;6â&Ö&÷2f÷&ÖF÷2&V6öæö6–F÷2Â6öâF—7÷6–6œ;6âf—7VÂFVÂ&W7VÖVâ’FWFÆÆRFRÖ÷f–Ö–VçF÷2à¢Ò6öç6W'fF÷2&VæF–Ö–VçF÷2Â&WFVæ6œ;6âÂG&ç6fW&Væ6–2VæF–VçFW2Â&VfW&Væ6–2'F–F2VçG&R:v–æ2’6öæF–6–öæW2†—7L;7&–62V&Æ–6F2à¢ÒÆ2f—7F2FRL:–&—FòR–çfW'6œ;6â6ö×'FVâ–FVçF–FBöWf–FVæ6–²æò&W&W6VçFâ6ÆF÷2F–6–öæÆW2à¢Ò'VV&26–çL:—F–62FRF–fW&Væ6–2FR&W7VÖVâ÷6ÆF÷2Â&VfW&Væ6–2W6VçFW2öGWÆ–6F2ÂF—÷2’ÖöæVFFW66öæö6–F÷2ÂfV6†2Â&WFVæ6œ;6âÂDb’6öç6öÆà¢Ò&Wf—6œ;6âFRFö7VÖVçF÷2&VÆW2R–æf÷&ÖRFR6ö&W'GW&&—fF÷2Â6–âV&Æ–6"–×÷'FW2Â–FVçF–f–6F÷&W2æ’–çfVçF&–òFVÂF—GVÆ"à¢Òæò6R–×÷'F&öâÖ÷f–Ö–VçF÷2&VÆW2æ’FF÷2FRW†6VÂâ6–âçVWf2—2æ’6W'f–6–÷2W‡FW&æ÷2à ¢222fW&–f–66œ;6â6ö×ÆWFFRF”F’7VVçF ¢Ò³CR'VV&2&ö&F2Â6–âöÖ—6–öæW5Ò†‡GG3¢òöv—F‡V"æ6öÒôC66¶&D6–âôÔ•2Ôd”äå¤2Ô”ö7F–öç2÷'Vç2óC#3“ƒƒ#c2’à¢Ò6öÖÖ—B&ö&Fó¢vV#“##†V&cF36#–cv6S“&CCfc3“Và¢Ò6öç6W'fF2Æ2fW&–f–66–öæW2FRô5"Â7&—FòÂ÷Væ&æ²Â&ä6÷VÂÂ4UDU6F—&V7FòÂì;¦6ÆVò’W'6—7FVæ6–à¢ÒVÂ–æf÷&ÖRf–ææ6–W&ò’Æ6ö&W'GW&Fö7VÖVçFÂ6RwV&F&öâFRf÷&Ö&—fFà¢Òæò6R–×÷'F&öâÖ÷f–Ö–VçF÷2&VÆW2æ’6RÆ–6&öâ§W7FW2&f÷'¦"Æ6öæ6–Æ–6œ;6âà ¢22##bÓÓR(	BFö÷Æ¢VfV7F—fò’6'FW&÷"6W&Fð ¢Ò;F–FòÆV7F÷"Db÷FF—fò&Ö&2W'7V7F—f2FRÆ7VVçFFRÆFf÷&Öà¢Ò6W&F÷2&–æ6—ÂÂ–çFW,:—2Â•d÷&F–æ&–òöÖ÷&F÷&–òÂ•5"Â6öÖ—6œ;6âÂFW;76—F÷2÷&WF—&÷2R–çfW'6œ;6âö6æ6VÆ6œ;6âà¢Ò6öç6W'fF÷26–væ÷2FVÂ•dFVÂ&W7VÖVâÂ&WFVæ6œ;6âæò–æf÷&ÖFg&VçFR6W&ò’6–g&27V×VÆF2FVÂæW†òà¢Ò;F–F÷2W7FF÷2–æFWVæF–VçFW2FR6öæ6–Æ–6œ;6âFVÂVfV7F—fòÂ6ö×öæVçFW2’Fö7VÖVçFò6ö×ÆWFó²F–fW&Væ6–2W†7F26öâ:v–æöÌ:ÖæVÂ6–â§W7FW2f–7F–6–÷2à¢Ò&Wf—6œ;6âVçG&RFö7VÖVçF÷2FR6öçF–çV–FB’æW†÷2V6öì;6Ö–6÷2&WWF–F÷2W6R7F—f–FBFR6—FÂà¢Ò'VV&26–çL:—F–62’&Wf—6œ;6âFRgVVçFW2&—fF3²6–âFF÷2W'6öæÆW2æ’–çfVçF&–òf–ææ6–W&òVâVÂ&W÷6—F÷&–òà¢Òæò6R–×÷'F&öâÖ÷f–Ö–VçF÷2&VÆW2æ’W†6VÂâ–FVçF–FBV6öì;6Ö–6’fÇV¦òf—7VÂ6–wVVâVæF–VçFW2à ¢222fW&–f–66œ;6â6ö×ÆWFFRFö÷Æ ¢Ò³c'VV&2&ö&F2Â6–âöÖ—6–öæW5Ò†‡GG3¢òöv—F‡V"æ6öÒôC66¶&D6–âôÔ•2Ôd”äå¤2Ô”ö7F–öç2÷'Vç2óC#33#c’à¢Ò6öÖÖ—B&ö&Fó¢SCVcFVFf#vccfV3Sƒ3C†F3#CcV##Ccvf&Bà¢Ò6öç6W'fF2Æ2fW&–f–66–öæW2FRô5"Â7&—FòÂ÷Væ&æ²Â&ä6÷VÂÂ4UDU6F—&V7FòÂF”F’Âì;¦6ÆVò’W'6—7FVæ6–à¢Ò–æf÷&ÖRf–ææ6–W&òÂ6ö&W'GW&’F–fW&Væ6–2Fö7VÖVçFÆW2wV&FF÷2FRf÷&Ö&—fFà¢ÒVfV7F—fò6öæ6–Æ–Fò’6öæ6–Æ–6œ;6â6ö×ÆWF6öâW7FF÷2F—7F–çF÷3²æò6R–×÷'F&öâFF÷2&VÆW2æ’6Rö7VÇF&öâF–fW&Væ6–2ÖVF–çFR§W7FW2à ¢22##bÓÓR(	BföæF÷2f–çGVÂ’66–öæW2ôUDbÇ6 ¢Ò;F–FòÆV7F÷"÷FF—fòFRföæF÷2Õ„ã¢÷6–6–öæW2çFW&–÷"ö7GVÂÂVfV7F—fòÂ÷W&6–öæW2Â&W7VÖVâ’&WFVæ6œ;6â–æf÷&ÖF—f6W&F÷2à¢Ò;F–FòW&f–ÂÇ6U4BÂF÷2W'7V7F—f2FRVæÖ—6Ö7VVçFÂDbö–ÖvVâ’&Wf—6œ;6â÷FF—fFR66–öæW2Â–æw&W6÷2Â&WFVæ6œ;6âW‡G&æ¦W&’ÖVÖ÷÷7Bà¢Ò6L:Æövò7GVÆ—¦FòBW&f–ÆW2–ç7F—GV6–öæÆW26öâF÷2f—7F2ƒ#‚VçG&F2’ÂÜ:2&–æu‚õ–öæW‚ƒ3VçG&F2F÷FÆW2’à¢Ò&W6W'fF÷2wV–öæW26öÖòæò–æf÷&ÖF÷2Â–×÷'FW2ÖVç7VÆW2g&VçFR7V×VÆF÷2’F–fW&Væ6–2W†7F26–â§W7FW2f–7F–6–÷2à¢Ò'VV&26–çL:—F–62FR6W&6œ;6âFR6—FÂ÷&VæF–Ö–VçFòÂÖöæVF2ÂF—f–FVæF÷2÷&WFVæ6œ;6âÂfV6†2ÂgVVçFW2f<:Ö2ÂDb’6L:Æövò×Æ–Fòà¢Ò–æf÷&ÖW2f–ææ6–W&÷2’6ö&W'GW&FRFö7VÖVçF÷2&VÆW2wV&FF÷2FRf÷&Ö&—fFÂ6–âV&Æ–6"FF÷2æ’–çfVçF&–òFVÂF—GVÆ"à¢Òæò6R–×÷'F&öâFF÷2&VÆW2æ’W†6VÃ²Æ÷FW2Â6öçfW'6œ;6âf—66ÂÕ„âR–çFW&f¢6–wVVâVæF–VçFW2à ¢222fW&–f–66œ;6â6ö×ÆWFFRf–çGVÂ’Ç6 ¢Ò³sb'VV&2&ö&F2Â6–âöÖ—6–öæW5Ò†‡GG3¢òöv—F‡V"æ6öÒôC66¶&D6–âôÔ•2Ôd”äå¤2Ô”ö7F–öç2÷'Vç2óC#3SCss3#B’à¢Ò6öÖÖ—B&ö&Fó¢“ƒ&#FV#fcFfcs–#f#vSSs“VƒVFSf6bà¢Ò6öç6W'fF2Æ2'VV&2FRô5"Â6GW&27&—FòÂ6L:Æövò×Æ–FòÂÆV7F÷&W2&Wf–÷2Âì;¦6ÆVò’W'6—7FVæ6–à¢Ò–æf÷&ÖW2FRÖ&÷2&öGV7F÷2wV&FF÷2FRf÷&Ö&—fFÂ6öâfÇFçFW2’F–fW&Væ6–2Fö7VÖVçFÆW2à¢ÒÕ„âõU4BÂfÇV6œ;6âö6ö'&òÂ&–æ6—Â÷&VæF–Ö–VçFò’W,:ÖöFòö7V×VÆFòW&ÖæV6Vâ6W&F÷3²6–â–×÷'F6œ;6â&VÂæ’§W7FW2f–7F–6–÷2à ¢22##bÓÓR(	BföæFVF÷&¢f÷&ÖF÷2÷W&F—f÷2’G&76÷2FR–çfW'6œ;6à ¢Ò;F–FòÆV7F÷"÷FF—fò&W7FF÷2÷W&F—f÷2’&W÷'FW2FRÖ÷f–Ö–VçF÷2ÂÖçFVæ–VæFòVÂVÖ—6÷"–×&W6ò’Æ÷26×÷2æò–æf÷&ÖF÷2à¢Òf—7F–çfW'6–öæW2Æ–Ö—FFW‡Ì:Ö6—FÖVçFRWf–FVæ6–FRG&76÷2ô'FF÷3²æò6RW66ÆFò÷W&F—fò6öÖò6ÆFò–çfW'F–Fòà¢Òæ÷&ÖÆ—¦6œ;6âÆö6Æ—¦FFRW76–÷2FRgVVçFRVâ6×÷2Â6öçG&7FRFRfV6†2’6öç6W'f6œ;6âFR:v–æöÌ:ÖæVà¢ÒF—7F–æ6œ;6âVçG&RF&Æf<:Ö’FWFÆÆRæò–æ6ÇV–Fó²F–fW&Væ6–2VçG&R&W7VÖVâ’FWFÆÆR&W6W'fF26–â§W7FW2à¢Ò6÷'&Vv–FÆ6ö&W'GW&6öÜ;¦â&æò6öçF"F÷26ÆF÷2FW66öæö6–F÷26öÖò6öçF–çV–FBfW&–f–6Fà¢Ò'VV&26–çL:—F–62FRf÷&ÖF÷2ÂFW66öæö6–Fòö6W&òÂF6f<:ÖÂG&76÷2ÂF–fW&Væ6–2ÂfV6†2Â6ö&W'GW&ÂDb’6öç6öÆà¢Ò–æf÷&ÖRFRÆ÷2Fö7VÖVçF÷2&VÆW2wV&FFòFRf÷&Ö&—fFâæò6R–×÷'F&öâÖ÷f–Ö–VçF÷2&VÆW2æ’W†6VÂà ¢222fW&–f–66œ;6â6ö×ÆWFFRföæFVF÷& ¢Ò³ƒ’'VV&2&ö&F2Â6–âöÖ—6–öæW5Ò†‡GG3¢òöv—F‡V"æ6öÒôC66¶&D6–âôÔ•2Ôd”äå¤2Ô”ö7F–öç2÷'Vç2óC#3“3s33B’à¢Ò6öÖÖ—B&ö&Fó¢3#ƒC“S3sS66c6SsF3fF6F3“s&C†bà¢Ò6öç6W'fF2Æ2fW&–f–66–öæW2FRÆ÷2ÆV7F÷&W2&Wf–÷2Âô5"Â7&—FòÂÖöæVF2Âì;¦6ÆVò’W'6—7FVæ6–à¢Ò6ö&W'GW&6öÜ;¦âfW&–f–6F6öâ6ÆF÷2W6VçFW3¢æò6R7VVçFâ6öÖò6ö–æ6–FVæ6–2FR6W&òà¢Ò–æf÷&ÖRf–ææ6–W&ò’Wf–FVæ6–FR'FF÷2wV&FF÷2FRf÷&Ö&—fF²6ÆFòFR–çfW'6œ;6âVæF–VçFRÂ6–â–×÷'F6œ;6âFRFF÷2&VÆW2à ¢22##bÓÓR(	B†W“¢v,:—2’&÷VW7F2FR&V–çfW'6œ;6à ¢Ò;F–FòÆV7F÷"÷FF—fò&Ö&2f—7F2FVÂf÷&ÖFòÖVç7VÂ&V6öæö6–FòÂ6öâ7VVçF÷W&F—fÂ&W7VÖVâFRv,:—2’6öæF–6–öæW2÷"6öçG&Fòà¢Ò6W&F÷26—FÂ&WF÷&æFòÂ–çFW,:—2vFòÂ&WFVæ6œ;6âÂFWfVævFò–æ6ÇV–FòVâ6ÆFò’&÷–V66œ;6âÂfVæ6–Ö–VçFòà¢Ò;F–F2&÷VW7F2FR&V–çfW'6œ;6â6öâ&VfW&Væ6–2’7VG&òf–Æ2gVVçFS²6–â6öæf—&Ö6œ;6âæ’–×÷'F6œ;6âWFöÜ:F–6à¢Ò6ö×&ö&F÷26ÆF÷2Â&W7VÖVâÂF62÷Æ¦÷2Âv÷2g&VçFR6öçG&F÷2’F÷FÂFR÷'FföÆ–ó²F–fW&Væ6–2FRF÷FÆW2gWGW&÷2&W6W'fF2à¢Ò'VV&26–çL:—F–62FRæWFòö''WFòÂFWfVævòÂ6öçG&F÷2Â&VfW&Væ6–2&WWF–Æ—¦F2öGWÆ–6F2ÂDbÂ6öç6öÆ’6W&6œ;6âFRf—7F2à¢Ò&Wf—6œ;6â6öâgVVçFR&VÂR–æf÷&ÖR&—fFòâ6–âV&Æ–66œ;6âFRFF÷2FVÂF—GVÆ"æ’6Ö&–÷2FR&VvÆ2f—66ÆW3²æò6R–×÷'F&öâFF÷2&VÆW2òW†6VÂà ¢222fW&–f–66œ;6â6ö×ÆWFFR†W ¢Ò³#2'VV&2&ö&F2Â6–âöÖ—6–öæW5Ò†‡GG3¢òöv—F‡V"æ6öÒôC66¶&D6–âôÔ•2Ôd”äå¤2Ô”ö7F–öç2÷'Vç2óC#C3sCƒ#’à¢Ò6öÖÖ—B&ö&Fó¢6FFS3&CFF#VS&c“†SSc“cC6#v3fcƒcrà¢Ò6öç6W'fF2Æ2'VV&2FRÆ÷2ÆV7F÷&W2çFW&–÷&W2Âô5"Â7&—FòÂì;¦6ÆVòÂW'6—7FVæ6–’6ö&W'GW&FR6ÆF÷2FW66öæö6–F÷2à¢Ò–æf÷&ÖRf–ææ6–W&ò&—fFò6öâ6öçG&F÷2’&÷VW7F2FR&V–çfW'6œ;6ã²F–fW&Væ6–2&–W'F26–â§W7FW2f–7F–6–÷2à¢Òæò6R–×÷'F&öâÖ÷f–Ö–VçF÷2&VÆW2æ’W†6VÂÂæ’6R6öæf—&Ü;2WFöÜ:F–6ÖVçFRVæ&Væ÷f6œ;6âà ¢22##bÓÓR(	B¶—FÃ¢f÷&ÖF÷2’fVæ6–Ö–VçF÷0 ¢Ò;F–FòÆV7F÷"÷FF—fòVâÖ&2f—7F2&VÂf÷&ÖFòçFW&–÷"’VÂçVWfòÂ6öâVfV7F—fò’6—FÂ–çfW'F–Fò6W&F÷2à¢Ò&W6W'fF÷2Æ÷2Ö÷f–Ö–VçF÷2FR–çfW'6œ;6âgVW&FVÂ&W7VÖVâ÷W&F—fòçFW&–÷"’Æ÷26ö×öæVçFW2––æ6ÇV–F÷2VâFW;76—F÷2÷&WF—&÷2çVWf÷2à¢Ò6öç6W'fF÷2F–Ö'&FòöFW67VVçFòÂföÆ–÷26ö×'F–F÷2’6ÆF÷26öâ6–væòf–æÂÂ6–â6ö×Vç6"æ’&÷'&"Wf–FVæ6–à¢Ò6öçG&F÷26öâ6öæF–6–öæW2†—7L;7&–63²6×÷2FR&÷–V66œ;6âæò–æf÷&ÖF÷2W&ÖæV6VâFW66öæö6–F÷2à¢Ò;F–F&Wf—6œ;6âVçG&RFö7VÖVçF÷26öâ&÷VW7F2FRWV—fÆVæ6–FR–FVçF–f–6F÷&W2’6÷FV¦òFRfVæ6–Ö–VçF÷2Â6–â6öæf—&Ö6œ;6âæ’gW6œ;6âWFöÜ:F–6à¢Ò'VV&26–çL:—F–62’&Wf—6œ;6â6öâFö7VÖVçF÷2&—fF÷3²–æf÷&ÖRFR6ö&W'GW&’6öçG&F÷2wV&FFòFRf÷&Ö&—fFà¢Òæò6R–×÷'F&öâÖ÷f–Ö–VçF÷2&VÆW2æ’W†6VÂæ’6R7VÖ–W&öâ&VvÆ2f—66ÆW2çVÆW2à ¢222fW&–f–66œ;6â6ö×ÆWFFR¶—FÀ ¢Ò³#’'VV&2&ö&F2Â6–âöÖ—6–öæW5Ò†‡GG3¢òöv—F‡V"æ6öÒôC66¶&D6–âôÔ•2Ôd”äå¤2Ô”ö7F–öç2÷'Vç2óC#Cs#SSCr’à¢Ò6öÖÖ—B&ö&Fó¢†3c“ƒ–3c†63“cscvF&S3&&VS66cƒ3&CccCà¢Ò6öç6W'fF2Æ2'VV&2FRÆV7F÷&W2çFW&–÷&W2Âô5"Â7&—FòÂì;¦6ÆVòÂW'6—7FVæ6–’6ö&W'GW&à¢Ò6÷FV¦÷2VçG&Rf÷&ÖF÷2ÂF–Ö'&Fò6ö×Vç6FòÂ6ÆF÷26öâ6–væòf–æÂ’fVæ6–Ö–VçF÷2fW&–f–6F÷26öâgVVçFW26–çL:—F–62à¢Ò–æf÷&ÖRf–ææ6–W&ò&—fFó²6–â–×÷'F6œ;6â&VÂÂgW6œ;6âFR6öçG&F÷2æ’6öæf—&Ö6œ;6âWFöÜ:F–6FRl:Öæ7VÆ÷2à ¢22##bÓÓR(	BÖ–fVÃ¢6ö'&÷2’&æv÷2&V×VæW&F÷0 ¢Ò;F–FòÆV7F÷"÷FF—fòFR7VVçFÆf—7F&V×VæW&F&Ö&2f—7F2Â6–âGWÆ–6"6ÆFòà¢Ò6W&F2fV6†FR6ö'&ò’fV6†2&V×VæW&F2Â–æ6ÇV–F÷2&æv÷2VR7'W¦âf–âFRÖW2à¢Ò6÷FV¦F÷26ÆF÷2ÂFW;76—F÷2÷&WF—&÷2Â–çFW,:—2''WFòÂ&WFVæ6œ;6âÂ÷6–6œ;6â’&æv÷3²6R&W6W'fâw,:f–6÷2&VFöæFVF÷26öÖò¦Væ÷2Â<:Æ7VÆòW†7Fòà¢Òw'W6œ;6âFö7VÖVçFÂFR–çFW,:—2÷&WFVæ6œ;6â÷"fV6†’&:×¢FR&VfW&Væ6–Â6–â6Æ7VÆ"–×VW7F÷2çVÆW2à¢Ò'VV&26–çL:—F–62FR&æv÷2ÂÖW6W2ÂGWÆ–6F÷2Â6öæ6WF÷2FW66öæö6–F÷2Â&öGV7F÷2F–6–öæÆW2ÂDb’6öç6öÆà¢ÒgVVçFR&VÂR–æf÷&ÖRf–ææ6–W&ò&—fF÷3²æò6R–×÷'F&öâÖ÷f–Ö–VçF÷2æ’FF÷2FRW†6VÂà ¢222fW&–f–66œ;6â6ö×ÆWFFRÖ–fVÀ ¢Ò³#32'VV&2&ö&F2Â6–âöÖ—6–öæW5Ò†‡GG3¢òöv—F‡V"æ6öÒôC66¶&D6–âôÔ•2Ôd”äå¤2Ô”ö7F–öç2÷'Vç2óC#Ss#33s"’à¢Ò6öÖÖ—B&ö&Fó¢V36C#s“–“SfCfScsv–cFVSƒ&3cƒfVbà¢Ò6R6öç6W'fâÆ2fW&–f–66–öæW2FRÆV7F÷&W2&Wf–÷2Âô5"Â7&—FòÂì;¦6ÆVò’W'6—7FVæ6–à¢Ò–æf÷&ÖR’6ö&W'GW&&—fF÷3²6–â–×÷'F6œ;6â&VÂæ’Fö&ÆR<;6×WFòFR&æv÷2VçG&RÖW6W2à ¢22##bÓÓR(	BçS¢&W7VÖVâ’Wf–FVæ6–÷"6V66–öæW0 ¢Ò;F–FòÆV7F÷"÷FF—fòFR&W7VÖVâ6öç6öÆ–FFòÂ&VæF–Ö–VçFò''WFòöæWFò’&WFVæ6œ;6âV&Æ–6Fà¢Ò6W&F2Æ2Wf–FVæ6–2FR7VVçFÂ6¦—F2’v&çL:Ö²6öævVÆÖ–VçF÷2’fV6†2gWGW&2æò6R6öçf–W'FVâVâvææ6–2à¢Ò6öç6W'fF2F—7G&–'V6œ;6âV&Æ–6FÂF—7öæ–&ÆRö6öævVÆFò’F–fW&Væ6–2W†7F26–â§W7FW2à¢ÒW7FF÷2W‡Ì:Ö6—F÷2FR&W7VÖVâö6ö×÷6–6œ;6âg&VçFRFWFÆÆRV6öì;6Ö–6ò;¦âVæF–VçFS²í|ó^­¢G§²ÚîÆ­yÐypdf` ausentes (no es una suite aprobada). Chrome no ejecutado por las mismas dependencias; Tesseract no estÃ¡ en PATH.
+# Registro de avances
+
+## 2026-11-03 â€” Primera base funcional
+
+- Consolidado el alcance de inversiones, reglas de capital, reinversiÃ³n, cashback, evidencia e ISR.
+- Documentadas alternativas, lÃ­mites y etapas; arquitectura inicial local sin dependencias de pago.
+- Implementado nÃºcleo en memoria con Decimal y movimientos inmutables.
+- Incluidos 16 casos de prueba sintÃ©ticos: transferencias, contraparte faltante/incompatible, reinversiÃ³n, cashback, importaciÃ³n repetida por ID, conflicto, retenciÃ³n desconocida/cero, origen desconocido, saldo inicial, unidades, fechas efectivas, precisiÃ³n, validaciones y vÃ­nculo reutilizado.
+- VerificaciÃ³n previa a publicaciÃ³n: 16 pruebas aprobadas mediante unittest sobre los mismos contenidos del repositorio, cargados en memoria.
+- No se importaron estados ni Excel. No hay base de datos, interfaz ni motor fiscal implementados.
+- Siguiente incremento: persistencia local y trazabilidad documental, antes de incorporar datos reales.
+
+## 2026-11-03 â€” Persistencia y evidencia
+
+- Implementado Store SQLite sin dependencias externas: documentos por huella SHA-256, decisiones de revisiÃ³n, lotes atÃ³micos, importes decimales exactos y mÃºltiples evidencias.
+- Correcciones explÃ­citas con versiÃ³n esperada, motivo e historia conservada; documento corregido no sustituye movimientos automÃ¡ticamente.
+- Implementadas copia consistente a destino vacÃ­o y recuperaciÃ³n de imagen SQLite.
+- AÃ±adidas pruebas de documentos solapados, conflictos, revisiÃ³n, correcciones, recuperaciÃ³n y conexiones separadas.
+- VerificaciÃ³n previa a publicaciÃ³n: 35 pruebas aprobadas y 2 omitidas por no disponer de escritura local. Las dos pruebas de archivo se ejecutarÃ¡n mediante GitHub Actions.
+- CI limitada a Ubuntu estÃ¡ndar en repositorio pÃºblico, sin cachÃ©s ni artifacts; ejecuciÃ³n local independiente.
+- No se importaron datos reales ni Excel. Siguiente mÃ³dulo: vista previa del primer adaptador documental.
+
+### VerificaciÃ³n completa de persistencia
+
+- [GitHub Actions: 37 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/41577502496).
+- Entorno: Ubuntu 24.04, Python 3.12.3, SQLite 3.45.1.
+- Confirmados cierre/reapertura de archivos, copia a otro archivo y dos conexiones con control de versiÃ³n.
+- Resultado vinculado al commit 4f741507c18a5313d604d38019d863077dd6fe2a.
+- Actualizada la acciÃ³n checkout a v7 tras el aviso de deprecaciÃ³n de Node 20 observado en la primera ejecuciÃ³n.
+- Finalizado el incremento de persistencia. ContinÃºan pendientes los lÃ­mites expresados en el manual; no se incorporaron registros reales.
+
+## 2026-11-03 â€” Dos lectores y organizaciÃ³n del panel
+
+- Registrada la decisiÃ³n del titular: categorÃ­as separadas, instituciones dentro de ellas, vistas de dÃ©bito e inversiones por instituciÃ³n y resumen global independiente.
+- Implementados dos lectores independientes de Openbank con resumen, filas, pÃ¡gina/lÃ­nea, controles contables y propuestas de transferencias.
+- Contrastadas extracciÃ³n por columnas y extracciÃ³n lÃ³gica para conservar descripciones partidas.
+- Lectura PDF local mediante pypdf 6.10.0, licencia BSD-3-Clause segÃºn metadatos del paquete; biblioteca externa solo para este extra.
+- AÃ±adidas 15 pruebas sintÃ©ticas del lector, incluida lectura de PDF generado en memoria; aprobadas localmente.
+- Vista previa exclusivamente: no se aprobÃ³ ni guardÃ³ ningÃºn movimiento financiero real.
+- Pendientes interfaz, revisiÃ³n de identidad y confirmaciÃ³n transaccional de importaciÃ³n.
+
+### VerificaciÃ³n completa de los dos lectores
+
+- [Suite completa: 52 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/41579036184).
+- Commit probado: 42934e73c5075d5ed4bc92da5d7edbe748600717.
+- InstalaciÃ³n del extra PDF verificada en entorno virtual; generaciÃ³n y lectura del PDF sintÃ©tico sin archivos financieros privados.
+- Cerrado el incremento de lectura y vista previa. La estructura del panel estÃ¡ documentada en PANEL.md; la interfaz y la confirmaciÃ³n de importaciÃ³n siguen pendientes.
+
+## 2026-11-03 â€” CatÃ¡logo de todas las instituciones disponibles
+
+- AÃ±adido catÃ¡logo de 13 perfiles con vistas dÃ©bito/inversiones: 26 entradas de lectura.
+- Conservadas las dos implementaciones especÃ­ficas conciliadas de Openbank.
+- Los 12 perfiles adicionales extraen evidencia documental por secciÃ³n; no se presentan como importadores contables terminados.
+- Incluidos perÃ­odos del contenido, nÃºmeros Decimal, porcentajes, localizadores e IDs documentales compartidos cuando procede.
+- AÃ±adida consola local para listar lectores y consultar PDF, sin guardado ni acceso bancario.
+- Diferenciada secciÃ³n ausente de saldo cero/producto inexistente.
+- Documentados lÃ­mites, reglas particulares y mapeo econÃ³mico pendiente por instituciÃ³n.
+- VerificaciÃ³n local sintÃ©tica: 73 pruebas aprobadas y 2 de disco omitidas en el entorno local; CI ejecutarÃ¡ la suite completa.
+- VerificaciÃ³n privada adicional: lectores ejecutados sobre los formatos disponibles, sin incorporar documentos ni datos al repositorio.
+- No se importÃ³ Excel ni se guardaron movimientos financieros reales.
+
+### VerificaciÃ³n completa del catÃ¡logo
+
+- [75 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/41580568736).
+- Commit probado: b36a7b490c1e3e6e2bfc1143156680f66ce467ec.
+- Cobertura de prueba adicional: componentes de pago/ISR en prÃ©stamos, precisiÃ³n del precio de tÃ­tulos y orden inverso de movimientos.
+- Resultado: catÃ¡logo documental y consola operativos para las vistas registradas. Openbank conserva conciliaciÃ³n especÃ­fica; los 12 perfiles adicionales siguen en revisiÃ³n documental y no estÃ¡n autorizados por el software para importar.
+- El avance no equivale a haber terminado los importadores econÃ³micos, lectores de constancias fiscales, cripto ni interfaz.
+
+## 2026-11-04 â€” OCR y capturas de cripto
+
+- Incorporada entrada de imagen en las 26 vistas documentales y dos lectores iniciales BingX/Pionex: catÃ¡logo de 28 entradas.
+- OCR Tesseract local con Pillow, texto/coordenadas/confianza y huella original. Las imÃ¡genes no se envÃ­an a una API.
+- La consola detecta PDF/imagen por contenido y permite seleccionar idioma OCR; la interfaz visual sigue pendiente.
+- Candidatos cripto con unidades, precisiÃ³n Decimal, ID de orden/fill, PnL por tipo, bot, funding y pendientes de zona horaria/estado.
+- Comprobados importes ambiguos, campos ausentes/repetidos y propuestas de coincidencia entre fotos de una ejecuciÃ³n sin fusionar Ã³rdenes distintas.
+- 108 pruebas locales aprobadas, sin omisiones, incluyendo OCR real sobre imÃ¡genes ficticias en cinco formatos y reapertura de archivos SQLite.
+- No se validaron todavÃ­a capturas reales de las plataformas ni se importaron datos reales. Los originales permanecen fuera del repositorio.
+
+### VerificaciÃ³n completa de OCR y cripto por imagen
+
+- [GitHub Actions: 108 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/41965052220).
+- Commit probado: 5cf304854318c9981b9eba0c0c0db37338c9e7ac.
+- Extras Pillow 13.0.0 y pypdf 6.10.0 instalados correctamente en CI; Tesseract y modelos inglÃ©s/espaÃ±ol disponibles.
+- OCR real sobre imÃ¡genes ficticias en PNG, JPEG, WebP, TIFF y BMP; comprobados los recorridos de BingX/Pionex y detecciÃ³n de formato por contenido.
+- Las propuestas permanecen pendientes de revisiÃ³n: no se importaron movimientos ni se archivaron originales financieros reales.
+- Pendientes: calibraciÃ³n con capturas reales, pantalla de carga/revisiÃ³n y confirmaciÃ³n contable.
+
+## 2026-11-04 â€” ConciliaciÃ³n de dÃ©bito BanCoppel y cobertura documental
+
+- Implementada lectura PDF detallada optativa de BanCoppel con fechas MM/DD dentro del perÃ­odo, orden inverso, interÃ©s bruto/neto, retenciÃ³n y tasa informativa.
+- Contrastados importes/saldos por movimiento, depÃ³sitos, retiros, comisiones, IVA y ecuaciÃ³n de resumen; las discrepancias no crean ajustes.
+- AÃ±adida comprobaciÃ³n de documentos duplicados, huecos, solapamientos y continuidad de saldos para una misma cuenta identificada.
+- La consola ofrece --reconcile en perfiles compatibles. La entrada de imagen sigue su revisiÃ³n OCR, sin heredar la conciliaciÃ³n PDF.
+- ValidaciÃ³n adicional con documentos privados: el informe y su inventario no se publican en GitHub.
+- 122 pruebas locales aprobadas, sin omisiones. Se conservan pruebas de OCR, cripto, nÃºcleo y almacenamiento.
+- No se importaron movimientos reales ni Excel. Las transferencias no se califican automÃ¡ticamente como capital externo.
+
+### VerificaciÃ³n completa de BanCoppel y cobertura
+
+- [122 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/41967058012).
+- Commit probado: 1558210d7da3c541ccf6e9f0076be3b569b5685d.
+- Preservadas las verificaciones existentes de OCR, capturas cripto, nÃºcleo y persistencia.
+- El informe financiero del lote y sus referencias de integridad se guardaron de forma privada; no forman parte de este repositorio.
+- El resultado sigue siendo revisiÃ³n documental, sin importaciÃ³n automÃ¡tica ni ajustes ficticios.
+
+## 2026-11-04 â€” CETESdirecto: efectivo y posiciones
+
+- Implementado lector PDF de conciliaciÃ³n optativa para CETESdirecto, manteniendo el lector documental y OCR existentes.
+- Separados efectivo, tÃ­tulos, valuaciÃ³n, entradas/salidas, compras/ventas, amortizaciÃ³n e ISR.
+- Preservadas fechas de registro y liquidaciÃ³n, incluida operaciÃ³n registrada fuera del mes pero liquidada dentro del perÃ­odo documental.
+- Conservadas etiquetas de resultados BONDDIA/GUBER/ENERFIN sin convertir valoraciÃ³n en cobro ni duplicar ISR acumulado.
+- AÃ±adida huella de texto normalizado, distinta de la huella binaria, para comparar evidencia equivalente sin fusionar movimientos.
+- ValidaciÃ³n con documentos privados e informe de cobertura privado; no se publican nombres particulares de archivos, fechas del inventario ni importes del titular.
+- AÃ±adidas pruebas sintÃ©ticas de formatos antiguos/nuevos, efectivo temporal negativo, diferencias de resumen, acumulados, posiciones vacÃ­as, PDF y consola.
+- No se importaron movimientos reales ni Excel.
+
+### VerificaciÃ³n completa de CETESdirecto
+
+- [133 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/41969285172).
+- Commit probado: bf75c51bc304e0712a089cc7af6b249938dc67a5.
+- Conservadas las verificaciones de OCR, capturas cripto, BanCoppel, nÃºcleo y persistencia.
+- El informe del lote, sus faltantes y las referencias documentales se guardaron de forma privada, fuera del repositorio.
+- No se importaron operaciones reales ni se resolvieron discrepancias mediante ajustes ficticios.
+
+## 2026-11-05 â€” DiDi Cuenta: formatos de resumen y cuenta compartida
+
+- AÃ±adido lector optativo de conciliaciÃ³n para ambos formatos reconocidos, con disposiciÃ³n visual del resumen y detalle de movimientos.
+- Conservados rendimientos, retenciÃ³n, transferencias pendientes, referencias partidas entre pÃ¡ginas y condiciones histÃ³ricas publicadas.
+- Las vistas de dÃ©bito e inversiÃ³n comparten identidad/evidencia; no representan saldos adicionales.
+- Pruebas sintÃ©ticas de diferencias de resumen/saldos, referencias ausentes/duplicadas, tipos y moneda desconocidos, fechas, retenciÃ³n, PDF y consola.
+- RevisiÃ³n de documentos reales e informe de cobertura privados, sin publicar importes, identificadores ni inventario del titular.
+- No se importaron movimientos reales ni datos de Excel. Sin nuevas APIs ni servicios externos.
+
+### VerificaciÃ³n completa de DiDi Cuenta
+
+- [145 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42030988263).
+- Commit probado: 7eb9228ebf4a313a029a67ca5192a446f13905a1.
+- Conservadas las verificaciones de OCR, cripto, Openbank, BanCoppel, CETESdirecto, nÃºcleo y persistencia.
+- El informe financiero y la cobertura documental se guardaron de forma privada.
+- No se importaron movimientos reales ni se aplicaron ajustes para forzar la conciliaciÃ³n.
+
+## 2026-11-05 â€” Doopla: efectivo y cartera por separado
+
+- AÃ±adido lector PDF optativo para ambas perspectivas de la cuenta de plataforma.
+- Separados principal, interÃ©s, IVA ordinario/moratorio, ISR, comisiÃ³n, depÃ³sitos/retiros e inversiÃ³n/cancelaciÃ³n.
+- Conservados signos del IVA del resumen, retenciÃ³n no informada frente a cero y cifras acumuladas del anexo.
+- AÃ±adidos estados independientes de conciliaciÃ³n del efectivo, componentes y documento completo; diferencias exactas con pÃ¡gina/lÃ­nea, sin ajustes ficticios.
+- RevisiÃ³n entre documentos de continuidad y anexos econÃ³micos repetidos pese a actividad de capital.
+- Pruebas sintÃ©ticas y revisiÃ³n de fuentes privadas; sin datos personales ni inventario financiero en el repositorio.
+- No se importaron movimientos reales ni Excel. Identidad econÃ³mica y flujo visual siguen pendientes.
+
+### VerificaciÃ³n completa de Doopla
+
+- [160 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42033120060).
+- Commit probado: ae1415a164edfb7f66ec58348dc2465b2467fbad.
+- Conservadas las verificaciones de OCR, cripto, Openbank, BanCoppel, CETESdirecto, DiDi, nÃºcleo y persistencia.
+- Informe financiero, cobertura y diferencias documentales guardados de forma privada.
+- Efectivo conciliado y conciliaciÃ³n completa son estados distintos; no se importaron datos reales ni se ocultaron diferencias mediante ajustes.
+
+## 2026-11-05 â€” Fondos Fintual y acciones/ETF Alpaca
+
+- AÃ±adido lector optativo de fondos MXN: posiciones anterior/actual, efectivo, operaciones, resumen y retenciÃ³n informativa separados.
+- AÃ±adido perfil Alpaca USD, dos perspectivas de una misma cuenta, PDF/imagen y revisiÃ³n optativa de acciones, ingresos, retenciÃ³n extranjera y Memopost.
+- CatÃ¡logo actualizado a 14 perfiles institucionales con dos vistas (28 entradas), mÃ¡s BingX/Pionex (30 entradas totales).
+- Preservados guiones como no informados, importes mensuales frente a acumulados y diferencias exactas sin ajustes ficticios.
+- Pruebas sintÃ©ticas de separaciÃ³n de capital/rendimiento, monedas, dividendos/retenciÃ³n, fechas, fuentes vacÃ­as, PDF y catÃ¡logo ampliado.
+- Informes financieros y cobertura de documentos reales guardados de forma privada, sin publicar datos ni inventario del titular.
+- No se importaron datos reales ni Excel; lotes, conversiÃ³n fiscal a MXN e interfaz siguen pendientes.
+
+### VerificaciÃ³n completa de Fintual y Alpaca
+
+- [176 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42035477324).
+- Commit probado: 982b4eb0a6f4faf1179b06b7e1e795a81ede6caf.
+- Conservadas las pruebas de OCR, capturas cripto, catÃ¡logo ampliado, lectores previos, nÃºcleo y persistencia.
+- Informes de ambos productos guardados de forma privada, con faltantes y diferencias documentales.
+- MXN/USD, valuaciÃ³n/cobro, principal/rendimiento y perÃ­odo/acumulado permanecen separados; sin importaciÃ³n real ni ajustes ficticios.
+
+## 2026-11-05 â€” Fondeadora: formatos operativos y traspasos de inversiÃ³n
+
+- AÃ±adido lector optativo para estados operativos y reportes de movimientos, manteniendo el emisor impreso y los campos no informados.
+- Vista inversiones limitada explÃ­citamente a evidencia de traspasos/Apartados; no se usa saldo operativo como saldo invertido.
+- NormalizaciÃ³n localizada de espacios de fuente en campos, contraste de fechas y conservaciÃ³n de pÃ¡gina/lÃ­nea.
+- DistinciÃ³n entre tabla vacÃ­a y detalle no incluido; diferencias entre resumen y detalle preservadas sin ajustes.
+- Corregida la cobertura comÃºn para no contar dos saldos desconocidos como continuidad verificada.
+- Pruebas sintÃ©ticas de formatos, desconocido/cero, tasa vacÃ­a, traspasos, diferencias, fechas, cobertura, PDF y consola.
+- Informe de los documentos reales guardado de forma privada. No se importaron movimientos reales ni Excel.
+
+### VerificaciÃ³n completa de Fondeadora
+
+- [189 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42039373304).
+- Commit probado: ac281d0a953750003cf3e74c06dcadc9702aa48f.
+- Conservadas las verificaciones de los lectores previos, OCR, cripto, monedas, nÃºcleo y persistencia.
+- Cobertura comÃºn verificada con saldos ausentes: no se cuentan como coincidencias de cero.
+- Informe financiero y evidencia de Apartados guardados de forma privada; saldo de inversiÃ³n pendiente, sin importaciÃ³n de datos reales.
+
+## 2026-11-05 â€” Hey: pagarÃ©s y propuestas de reinversiÃ³n
+
+- AÃ±adido lector optativo para ambas vistas del formato mensual reconocido, con cuenta operativa, resumen de pagarÃ©s y condiciones por contrato.
+- Separados capital retornado, interÃ©s pagado, retenciÃ³n, devengado incluido en saldo y proyecciÃ³n al vencimiento.
+- AÃ±adidas propuestas de reinversiÃ³n con referencias y cuatro filas fuente; sin confirmaciÃ³n ni importaciÃ³n automÃ¡tica.
+- Comprobados saldos, resumen, tasas/plazos, pagos frente a contratos y total de portafolio; diferencias de totales futuros preservadas.
+- Pruebas sintÃ©ticas de neto/bruto, devengo, contratos, referencias reutilizadas/duplicadas, PDF, consola y separaciÃ³n de vistas.
+- RevisiÃ³n con fuente real e informe privado. Sin publicaciÃ³n de datos del titular ni cambios de reglas fiscales; no se importaron datos reales o Excel.
+
+### VerificaciÃ³n completa de Hey
+
+- [203 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42043748201).
+- Commit probado: 1a3dde032d1ddab5e2af98e500f9643b7c6f0867.
+- Conservadas las pruebas de los lectores anteriores, OCR, cripto, nÃºcleo, persistencia y cobertura de saldos desconocidos.
+- Informe financiero privado con contratos y propuestas de reinversiÃ³n; diferencias abiertas sin ajustes ficticios.
+- No se importaron movimientos reales ni Excel, ni se confirmÃ³ automÃ¡ticamente una renovaciÃ³n.
+
+## 2026-11-05 â€” Kapital: formatos y vencimientos
+
+- AÃ±adido lector optativo en ambas vistas para el formato anterior y el nuevo, con efectivo y capital invertido separados.
+- Preservados los movimientos de inversiÃ³n fuera del resumen operativo anterior y los componentes ya incluidos en depÃ³sitos/retiros nuevos.
+- Conservados timbrado/descuento, folios compartidos y saldos con signo final, sin compensar ni borrar evidencia.
+- Contratos con condiciones histÃ³ricas; campos de proyecciÃ³n no informados permanecen desconocidos.
+- AÃ±adida revisiÃ³n entre documentos con propuestas de equivalencia de identificadores y cotejo de vencimientos, sin confirmaciÃ³n ni fusiÃ³n automÃ¡tica.
+- Pruebas sintÃ©ticas y revisiÃ³n con documentos privados; informe de cobertura y contratos guardado de forma privada.
+- No se importaron movimientos reales ni Excel ni se asumieron reglas fiscales anuales.
+
+### VerificaciÃ³n completa de Kapital
+
+- [219 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42047255047).
+- Commit probado: 8a36989c68cc96767dbe30a2bee3cf830bd0f641.
+- Conservadas las pruebas de lectores anteriores, OCR, cripto, nÃºcleo, persistencia y cobertura.
+- Cotejos entre formatos, timbrado compensado, saldos con signo final y vencimientos verificados con fuentes sintÃ©ticas.
+- Informe financiero privado; sin importaciÃ³n real, fusiÃ³n de contratos ni confirmaciÃ³n automÃ¡tica de vÃ­nculos.
+
+## 2026-11-05 â€” Mifel: cobros y rangos remunerados
+
+- AÃ±adido lector optativo de cuenta a la vista remunerada para ambas vistas, sin duplicar saldo.
+- Separadas fecha de cobro y fechas remuneradas, incluidos rangos que cruzan fin de mes.
+- Cotejados saldos, depÃ³sitos/retiros, interÃ©s bruto, retenciÃ³n, posiciÃ³n y rangos; se preservan grÃ¡ficos redondeados como ajenos al cÃ¡lculo exacto.
+- AgrupaciÃ³n documental de interÃ©s/retenciÃ³n por fecha y raÃ­z de referencia, sin calcular impuestos anuales.
+- Pruebas sintÃ©ticas de rangos, meses, duplicados, conceptos desconocidos, productos adicionales, PDF y consola.
+- Fuente real e informe financiero privados; no se importaron movimientos ni datos de Excel.
+
+### VerificaciÃ³n completa de Mifel
+
+- [233 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42051723372).
+- Commit probado: 5c3d270919a951a6d6e677a9f10dee82ac1f86ef.
+- Se conservan las verificaciones de lectores previos, OCR, cripto, nÃºcleo y persistencia.
+- Informe y cobertura privados; sin importaciÃ³n real ni doble cÃ³mputo de rangos entre meses.
+
+## 2026-11-05 â€” Nu: resumen y evidencia por secciones
+
+- AÃ±adido lector optativo de resumen consolidado, rendimiento bruto/neto y retenciÃ³n publicada.
+- Separadas las evidencias de cuenta, Cajitas y garantÃ­a; congelamientos y fechas futuras no se convierten en ganancias.
+- Conservadas distribuciÃ³n publicada, disponible/congelado y diferencias exactas sin ajustes.
+- Estados explÃ­citos de resumen/composiciÃ³n frente a detalle econÃ³mico aÃºn pendiente; no se marca listo para importar.
+- Pruebas sintÃ©ticas de traspasos reflejados en dos secciones, garantÃ­as ausentes/cero, tasas publicadas, importes ambiguos, PDF y catÃ¡logo.
+- Informe e inventario de fuentes reales privados. Sin importaciÃ³n real, Excel ni cÃ¡lculo fiscal anual.
+
+### VerificaciÃ³n de Nu y suite completa
+
+- [245 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42054094723).
+- Commit probado: d9c7a1b8753bb299859fdf9c755e99e64aefe42b.
+- Se preservan lectores anteriores, OCR, cripto, nÃºcleo, persistencia y revisiÃ³n de cobertura.
+- Nu mantiene detalle econÃ³mico pendiente aunque concilie el resumen; no se fuerza cierre de diferencias de distribuciÃ³n.
+- Informe financiero privado; sin importaciÃ³n de datos reales o Excel.
+
+## 2026-11-05 â€” Nu: detalle y traspasos
+
+- Corregidas fechas con aÃ±o en otra lÃ­nea o contextual y descripciones que continÃºan entre pÃ¡ginas.
+- AÃ±adidas claves SPEI, nombres explÃ­citos de Cajita y conservaciÃ³n de devoluciones con la misma clave.
+- AÃ±adidos asientos de cambio para cuenta, disponible, congelado y garantÃ­a; los congelamientos son movimientos internos neutrales.
+- Pareo documental Ãºnico de depÃ³sitos/retiros entre secciones, con ambigÃ¼edades sin confirmar.
+- RevisiÃ³n histÃ³rica con duplicados, cuenta Ãºnica, rechazo de solapamientos y candidatos de vencimiento por nombre/fecha explÃ­citos.
+- Detalle accesible desde API y consola; salida normal sin cantidades ni identificadores privados.
+- Rendimiento global sin reparto publicado permanece sin asignar; saldos individuales no informados no se inventan. Las diferencias reales siguen bloqueando cierre.
+- Pruebas sintÃ©ticas y revisiÃ³n privada de fuentes; no se importaron datos reales ni Excel.
+
+### VerificaciÃ³n del detalle de Nu
+
+- [259 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42055981359).
+- Commit probado: 0849887ff491bce63358e7302ea2d195624597fb.
+- Incluye fechas antiguas, continuaciones entre pÃ¡ginas, traspasos ambiguos, neutralidad de congelamientos, devoluciones SPEI y candidatos de vencimiento sin calcular rendimientos implÃ­citos.
+- RevisiÃ³n documental completada al alcance de las fuentes; el cierre individual sin desglose publicado y las diferencias de composiciÃ³n siguen bloqueados por evidencia. No se atribuye conciliaciÃ³n completa a un documento incompleto.
+- Informe privado actualizado y sin importaciÃ³n financiera real.
+
+## 2026-11-05 â€” Nu: variante documental del emisor
+
+- AÃ±adida variante de emisor bancario con conservaciÃ³n de la etiqueta por documento y reconocimiento de sus pies de pÃ¡gina.
+- La continuidad sigue la cuenta explÃ­cita sin duplicarla por un cambio del nombre del emisor.
+- Se rechazan emisores desconocidos o contradictorios; no se infieren fechas regulatorias ni tratamiento fiscal.
+- Ampliada la revisiÃ³n de fuentes privadas y cobertura, sin publicar inventarios, saldos o archivos personales.
+- Pruebas de variantes, ambigÃ¼edad, pie de pÃ¡gina, catÃ¡logo PDF y duplicados.
+
+### VerificaciÃ³n de la variante Nu
+
+- [263 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42091872791).
+- Commit probado: c4c12d0ca5b237c69bb914120a283c4e6b2c224b.
+- Suite completa de lectores, OCR, cripto, nÃºcleo, persistencia y cobertura conservada.
+- Informe privado actualizado. Sin importaciÃ³n financiera, ajuste de diferencias ni reclasificaciÃ³n fiscal automÃ¡tica.
+
+## 2026-11-05 â€” Nu: constancias fiscales documentales
+
+- AÃ±adido lector local separado de constancias, sin generar movimientos ni duplicar el rendimiento o las retenciones de los estados mensuales.
+- Portada y cadena se conservan por separado, con diferencias explÃ­citas de campos y aritmÃ©tica, sin aplicar correcciones.
+- Cotejo contextual con meses completos del perÃ­odo publicado, duplicados binarios, cuenta Ãºnica y detecciÃ³n de perÃ­odos ausentes.
+- Indicadores, tipo/cÃ³digos de pago, UUID y procedencia preservados; sin validaciÃ³n de firma/SAT ni cÃ¡lculo de declaraciÃ³n anual.
+- Un RFC genÃ©rico y la ausencia de nÃºmero de cuenta impiden confirmar automÃ¡ticamente el vÃ­nculo personal.
+- Fuentes e informe privados; pruebas pÃºblicas ficticias y manual del lector.
+
+### VerificaciÃ³n de constancias Nu
+
+- [279 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42092938543).
+- Commit probado: d11243e57fadc638ffe9a81397a3149b0287feb5.
+- Incluye diferencias portada/cadena, perÃ­odos parciales del aÃ±o, meses ausentes, duplicados, identidad fiscal, comparaciÃ³n contextual y salida de consola sin cantidades privadas.
+- Se conserva la suite completa previa. No se generan movimientos desde constancias, correcciones monetarias ni cÃ¡lculos del impuesto anual.
+
+## 2026-11-05 â€” Openbank: cobertura y constancias PDF/XML
+
+- Incorporada identidad documental por vista, con RFC en columnas y referencia de cuenta padre para Apartado, sin equipararla al folio fiscal.
+- Admitido resumen completo explÃ­cito en cero sin tabla; ausencia de secciÃ³n y tabla malformada siguen siendo casos distintos.
+- AÃ±adido lector de constancias por producto y XML directo/multipart con huella original e IDs exactos de addenda.
+- Cotejo PDF/XML por UUID, producto, receptor, emisor y perÃ­odo, separado de igualdad de importes.
+- Cotejo de totales mensuales observados y addenda, sin acreditar cobertura anual cuando faltan meses.
+- Sin duplicar rendimientos, retenciones o documentos, sin escribir datos reales ni verificar firmas o consultar SAT.
+- Fuentes, inventario e informe financiero privados; manuales y pruebas ficticias pÃºblicos.
+
+### VerificaciÃ³n de Openbank y constancias XML
+
+- [301 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42095107298).
+- Commit probado: f3faa3a1b0a53be59adbec1ddc198f33fdd55040.
+- Verificados PDF, XML directo/multipart, IDs exactos, identidad, discrepancias, doble representaciÃ³n fiscal, cobertura incompleta y resumen vacÃ­o sin tabla.
+- Suite previa conservada. Informe y fuentes privados; ninguna importaciÃ³n financiera, validaciÃ³n criptogrÃ¡fica o consulta a SAT.
+
+## 2026-11-05 â€” SuperTasas: efectivo y plazos
+
+- AÃ±adido lector especÃ­fico para ambas vistas, con cuenta compartida, capital devuelto, interÃ©s pagado y proyecciones diferenciados.
+- Preservados saldos iniciales no publicados, negativos entre parÃ©ntesis, importes con decimales variables y saldos inconsistentes sin ajustes.
+- Posiciones mensuales con condiciones histÃ³ricas; capital al vencimiento en sus formas publicadas y alerta por posiciÃ³n vencida aÃºn listada como vigente.
+- Cobertura, duplicados binarios y candidatos de apertura/devoluciÃ³n, sin fusionar contratos ni suponer reinversiÃ³n.
+- PDF protegido mediante contraseÃ±a explÃ­cita en memoria; sin incorporar credenciales a cÃ³digo, argumentos o vistas previas.
+- DocumentaciÃ³n y pruebas ficticias; fuentes e informe privados, sin importaciÃ³n real ni Excel.
+
+### VerificaciÃ³n de SuperTasas
+
+- [317 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42117349623).
+- Commit probado: ea16c6832307174154a543520bff012480e48fc3.
+- Cubiertos PDF protegido con contraseÃ±a ficticia, campos ausentes, signos negativos, proyecciones, vencimientos, cuenta compartida y candidatos ambiguos.
+- Suite anterior conservada; informe financiero privado. Sin contraseÃ±as reales en el repositorio, ajustes de saldos, importaciones ni cÃ¡lculo fiscal anual.
+
+## 2026-11-05 â€” YoTePresto: plataforma operativa y prÃ©stamos
+
+- AÃ±adido perfil institucional con dos vistas PDF/imagen: el catÃ¡logo suma 15 instituciones y 32 entradas, incluidas capturas cripto.
+- Lectura especÃ­fica de resumen global, efectivo, interÃ©s/IVA, comisiones y retenciones IVA/ISR, sin mezclar pagos compuestos con ganancias.
+- Â«GanasteÂ» conserva su base observada por documento; retenciones ausentes quedan desconocidas, distintas de cero.
+- Cartera admite formato con/sin usuario, tasas histÃ³ricas y acumulados; atrasos se conservan aparte.
+- Controles separados de resumen, saldos operativos y cartera, sin ordenar filas por saldo ni introducir ajustes.
+- Historia con duplicados, continuidad de efectivo entre meses y controles de acumulados, sin reinversiÃ³n automÃ¡tica o importaciÃ³n real.
+- Documentos e informe privados; manuales y pruebas pÃºblicas ficticias.
+
+### VerificaciÃ³n de YoTePresto y catÃ¡logo ampliado
+
+- [334 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42124832410).
+- Commit probado: 84817c729a1c1104d5aa5a65530f4c58a632515a.
+- Cubiertos formatos con/sin usuario, acumulados, retenciones ausentes, IVA/ISR separados, bases de ganancia, continuaciones, diario, cartera, atrasos e identidad compartida.
+- CatÃ¡logo y OCR verificados para 15 instituciones y 32 entradas. Suite previa conservada.
+- Informe y fuentes reales privados; discrepancias preservadas sin ajustes, importaciÃ³n o cÃ¡lculo fiscal anual.
+
+## 2026-11-05 â€” Plata: cuenta y ahorro flexible
+
+- Dos productos separados con relaciÃ³n compartida; saldo agregado cotejado sin descontar ISR dos veces.
+- Conservados depÃ³sitos/rendimientos combinados, signos en continuaciones, referencias desconocidas y operaciones iguales legÃ­timas.
+- Cashback como aportaciÃ³n identificada y pares internos candidatos, sin duplicar capital externo.
+- Fechas de operaciÃ³n/cargo y perÃ­odo separados; cargos posteriores al corte conservan alerta aunque cuadre el resumen.
+- Tasas, promedio y GAT publicados; anexo CFDI excluido de movimientos.
+- 348 pruebas locales aprobadas, incluidas 14 especÃ­ficas; verificaciÃ³n remota aprobada.
+- DocumentaciÃ³n y datos sintÃ©ticos pÃºblicos; fuentes e informe privados. Sin importaciÃ³n real o cÃ¡lculo fiscal anual.
+
+### VerificaciÃ³n de Plata
+
+- [348 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42126737348).
+- Commit probado: 03b11fca8d48bb30eff917b51a32d742d25beb7c.
+- Verificados ambos productos, cashback y vÃ­nculos candidatos, doble conteo ISR, continuaciones/encabezados, fechas fuera de corte, referencias desconocidas y exclusiÃ³n de anexo fiscal.
+- Suite anterior conservada; informe y fuentes privados. El siguiente trabajo del orden aprobado es conciliaciÃ³n/cobertura por instituciÃ³n.
+
+## 2026-11-05 â€” AplicaciÃ³n local y prioridad corregida
+
+- Registrada la aclaraciÃ³n: los PDF son muestras para desarrollar lectores; los estados faltantes no bloquean la aplicaciÃ³n.
+- Interfaz GitHub oscura con categorÃ­as, instituciones y pestaÃ±as de cuenta/inversiones; bÃºsqueda y tablas paginadas.
+- Carga individual, detecciÃ³n por contenido, prioridad al emisor frente a contrapartes, extracciÃ³n de ambas vistas y fallback documental explÃ­cito.
+- Original y resultado atÃ³micos en SQLite, deduplicaciÃ³n binaria, descarga exacta, reapertura y revisiÃ³n con control de versiÃ³n; contraseÃ±as solo en memoria.
+- Sin APIs nuevas, CDN o servicios externos; localhost con verificaciÃ³n de Host/Origin y token para cambios.
+- InspecciÃ³n visual con documentos ficticios y pruebas HTTP del servidor real. PDF reales usados solo para probar formatos; sin informes personales nuevos ni importaciÃ³n al ledger.
+- ImportaciÃ³n financiera normalizada y resumen patrimonial siguen pendientes. Manual de aplicaciÃ³n y plan actualizados.
+
+### VerificaciÃ³n de aplicaciÃ³n local
+
+- [360 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42132916426).
+- Commit probado: e190c356571816aff4bcc0b93cbdde7509dca650.
+- Cubiertos HTTP real, carga y descarga exacta, duplicados, reapertura, dos vistas, retenciÃ³n de alertas, versiones de revisiÃ³n, contraseÃ±a no persistida, identidad del emisor, OCR y precisiÃ³n decimal.
+- JavaScript validado con `node --check`; inspecciÃ³n visual de bandeja y ambas pestaÃ±as en navegador con ejemplo ficticio.
+- La bandeja persistente estÃ¡ implementada. PrÃ³ximo objetivo: normalizaciÃ³n e importaciÃ³n financiera al ledger, sin depender de documentos faltantes.
+
+## 2026-11-05 â€” Openbank: del documento al libro financiero
+
+- Implementados plan automÃ¡tico, revisiÃ³n visible y confirmaciÃ³n financiera desde la aplicaciÃ³n; extracciÃ³n documental y aprobaciÃ³n financiera siguen separadas.
+- NormalizaciÃ³n de aportaciones/retiros, interÃ©s y retenciÃ³n explÃ­cita cero; orÃ­genes no acreditados permanecen pendientes.
+- ReducciÃ³n/aportaciÃ³n de traspasos internos con pareja Ãºnica, sin inflar capital externo; pares ambiguos bloqueados.
+- Anclas de apertura/cierre por perÃ­odo, meses fuera de orden, solapamientos bloqueados y huecos de cobertura visibles.
+- Guardado atÃ³mico de documento, aprobaciÃ³n, movimientos, evidencias, cobertura y plan; savepoints para transacciones anidadas.
+- Control de versiÃ³n y huella del plan/libro; reintentos idempotentes, sin cambios silenciosos en importaciones existentes.
+- Primera consulta del libro con cierres por producto/fecha e intereses/retenciones de perÃ­odos importados.
+- Pruebas y vista visual con documentos ficticios; ninguna contabilidad real confirmada. Otras instituciones, correcciones y resumen patrimonial completo siguen pendientes.
+
+### VerificaciÃ³n de importaciÃ³n financiera Openbank
+
+- [373 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42134255465).
+- Commit probado: ba69f6b09666b2598cc7e3869e703ff7a40b373f.
+- Trece pruebas nuevas verifican conversiÃ³n, pares internos, ambigÃ¼edad, origen pendiente, precisiÃ³n, idempotencia, reapertura, continuidad, meses fuera de orden, huecos, versiones/planes obsoletos, rollback completo y confirmaciÃ³n HTTP.
+- Suite previa conservada; JavaScript validado. InspecciÃ³n visual del plan y del libro con datos ficticios; prueba de generaciÃ³n de plan sobre formato real sin confirmar movimientos.
+- PrÃ³xima integraciÃ³n: extender la capa financiera a otra instituciÃ³n, manteniendo los lectores y reglas particulares.
+
+## 2026-11-05 â€” Mifel: confirmaciÃ³n financiera de cuenta remunerada
+
+- Plan automÃ¡tico y confirmaciÃ³n en la aplicaciÃ³n, con un solo perÃ­odo/cuenta compartida entre ambas vistas.
+- Normalizados interÃ©s bruto, retenciÃ³n ISR no nula o cero explÃ­cito y aportaciones/reducciones SPEI con origen pendiente.
+- Conservados fecha de cobro, rango remunerado, referencias de los pares y condiciones histÃ³ricas en el plan, sin duplicar por resumen/grupo.
+- Nuevos controles de cierre/interÃ©s/ISR, continuidad y solapamientos; transacciÃ³n, idempotencia y planes obsoletos reutilizados.
+- Libro multiinstituciÃ³n: Openbank y Mifel conviven sin colisiones, con cierres por fecha e interÃ©s menos ISR de perÃ­odos confirmados.
+- Pruebas ficticias y generaciÃ³n de plan sobre el formato real, sin confirmar movimientos personales. Sin dependencias o servicios externos nuevos.
+- Manual Mifel y documentaciÃ³n general actualizados; otras instituciones siguen pendientes de confirmaciÃ³n financiera.
+
+### VerificaciÃ³n de importaciÃ³n financiera Mifel
+
+- [387 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42135626963).
+- Commit probado: 98585b689ba2f96c6c956ad649a3995952cea2a2.
+- Catorce pruebas nuevas cubren cuenta compartida, ISR no nulo/cero, observaciÃ³n de interÃ©s cero, rangos remunerados, aportaciones/reducciones pendientes, duplicados, continuidad, orden de meses, bloqueo de discrepancias, rollback, coexistencia con Openbank y confirmaciÃ³n HTTP.
+- Suite previa conservada; JavaScript validado. Plan automÃ¡tico y cuenta Ãºnica con interÃ©s/ISR/neto comprobados en navegador con datos ficticios.
+- Prueba de generaciÃ³n de plan con formato real sin confirmar movimientos personales. Manual y cÃ³digo pÃºblicos; datos financieros privados fuera del repositorio.
+
+## 2026-11-05 â€” BanCoppel: confirmaciÃ³n financiera de cuenta de paso
+
+- Conectado dÃ©bito PDF al plan automÃ¡tico y confirmaciÃ³n del libro, sin crear producto de inversiÃ³n ni segunda cuenta.
+- Efectivo/SPEI/devoluciones como aportaciones/reducciones pendientes de origen y contrapartida, sin capital externo acreditado por suposiciÃ³n.
+- Comisiones e IVA separados en filas de cargos operativos; ISR cero documentado e interÃ©s solo si estÃ¡ publicado.
+- Identidad contradictoria rechazada y moneda nacional explÃ­cita requerida, sin inferir MXN por sÃ­mbolo dÃ³lar.
+- ReconciliaciÃ³n adicional de importes normalizados, fechas de cambio de aÃ±o, duplicados binarios, solapamientos, continuidad y atomicidad.
+- Libro con tres instituciones distintas, identificaciÃ³n de cuenta de paso y consulta separada de cargos e interÃ©s menos ISR.
+- Manual y pruebas ficticias; muestra real usada para validar plan sin confirmar movimientos personales. Sin dependencias ni pagos nuevos.
+
+### VerificaciÃ³n de importaciÃ³n financiera BanCoppel
+
+- [400 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42136586720).
+- Commit probado: 445543852e83afc35e68c82edcafea879df44d42.
+- Trece pruebas nuevas cubren cuenta de paso, efectivo/SPEI/devoluciones con origen pendiente, comisiones/IVA/ISR separados, ausencia de interÃ©s, cambio de aÃ±o, operaciones iguales legÃ­timas, identidad y moneda, solapamientos, continuidad, reintentos/reapertura, rollback, tres instituciones y confirmaciÃ³n HTTP.
+- Suite previa conservada y JavaScript validado; muestra real usada para generar plan sin confirmar movimientos personales.
+- CÃ³digo, manual y decisiones guardados; otras instituciones y conciliaciÃ³n entre cuentas permanecen pendientes.
+
+## 2026-11-05 â€” DiDi: confirmaciÃ³n financiera de ambos formatos
+
+- Plan automÃ¡tico y confirmaciÃ³n desde la aplicaciÃ³n para ambos formatos textuales de resumen.
+- Cuenta y perÃ­odo Ãºnicos compartidos entre pestaÃ±as; aportaciones y rendimientos separados sin duplicar el interÃ©s incluido en depÃ³sitos.
+- RetenciÃ³n cero explÃ­cita, referencias continuadas, fechas de cobro y condiciones histÃ³ricas preservadas; transferencias con origen pendiente.
+- NormalizaciÃ³n vuelve a comprobar cierre, depÃ³sitos, retiros, interÃ©s e ISR; referencias ausentes/repetidas, diferencias o moneda no reconocida bloquean.
+- Solapamientos, continuidad, meses fuera de orden y folios acotados por perÃ­odo; transacciÃ³n e idempotencia reutilizadas.
+- Cuatro instituciones coexisten en el libro sin fusionar cuentas ni duplicar las compartidas.
+- Manual actualizado, pruebas ficticias y generaciÃ³n de plan con muestra real sin confirmar movimientos personales; sin dependencias o servicios nuevos.
+
+### VerificaciÃ³n de importaciÃ³n financiera DiDi
+
+- [413 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42138993692).
+- Commit probado: d4d46872f0b8d302865f61c9fda666b0b6c70121.
+- Trece pruebas nuevas cubren ambos resÃºmenes, cuenta compartida, interÃ©s incluido en depÃ³sitos, folios continuados y escalones preservados, cero/sin interÃ©s, orÃ­genes pendientes, duplicados, meses fuera de orden, referencias/moneda/diferencias, rollback, cuatro instituciones y confirmaciÃ³n HTTP.
+- Suite previa conservada y JavaScript validado; muestra real utilizada para generar plan sin confirmar movimientos personales.
+- CÃ³digo, manual, lÃ­mites y decisiones guardados. ConfirmaciÃ³n financiera de otras instituciones y conciliaciÃ³n entre cuentas siguen pendientes.
+
+## 2026-11-06 â€” Fondeadora: cuenta operativa y revisiÃ³n explÃ­cita de moneda
+
+- ConfirmaciÃ³n de estados operativos completos y conciliados; reportes sin apertura/cierre conservados como evidencia, sin saldos o impuestos inventados.
+- Entradas/salidas, traspasos y Apartados con origen/destino pendientes; ninguna BÃ³veda, reinversiÃ³n o segundo saldo creado desde las pestaÃ±as.
+- Moneda desconocida conservada en extracciÃ³n. SelecciÃ³n MXN revisada desde la app, vinculada al plan y confirmaciÃ³n; no sobrescribe moneda publicada contradictoria ni se aplica a otros documentos.
+- Control adicional de fechas, cargos/abonos y totales; conceptos de compra/comisiÃ³n/interÃ©s/ISR no nulos requieren adaptaciÃ³n antes de confirmar.
+- Interfaz de moneda inspeccionada con datos ficticios; envÃ­o/revisiÃ³n/confirmaciÃ³n probados por HTTP real, con rollback, versiones, reintentos y cinco instituciones.
+- El reporte real permanece bloqueado por no publicar saldos, sin confirmar movimientos personales. CÃ³digo y manual sin nuevas dependencias o servicios obligatorios.
+
+### VerificaciÃ³n de importaciÃ³n operativa Fondeadora
+
+- [429 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42236172498).
+- Commit probado: 4c8e752dad3887aa0affd7272331a3eabf139750.
+- DiecisÃ©is pruebas nuevas cubren estados completos/vacÃ­os, reportes sin saldo, destino desconocido, moneda publicada/revisada, restricciones y versiones HTTP, fechas, conceptos no mapeados, duplicados, continuidad, tasas desconocidas/cero, rollback y coexistencia de cinco instituciones.
+- Suite previa conservada y JavaScript validado. Control de selecciÃ³n de moneda comprobado en navegador con una muestra ficticia; envÃ­o y confirmaciÃ³n comprobados por HTTP real.
+- Reporte real correctamente bloqueado por ausencia de saldos de apertura/cierre; sin confirmar movimientos personales. BÃ³vedas, productos adicionales y reportes parciales permanecen fuera de la confirmaciÃ³n financiera.
+
+
+## 2026-11-06 â€” Plata: confirmaciÃ³n financiera de dÃ©bito y ahorro
+
+- Plan automÃ¡tico y confirmaciÃ³n indivisible de dos productos, sin tercera cuenta por el agregado.
+- Cashback como aportaciÃ³n, traspaso propio Ãºnico enlazado, SPEI con origen pendiente y sin reinversiÃ³n inferida.
+- InterÃ©s/retenciÃ³n de filas sin duplicar el resumen combinado, ISR global o anexo fiscal; cero publicado por producto preservado.
+- Fechas de operaciÃ³n/cargo conservadas; cargos fuera de corte bloquean ambos productos sin cambiar fechas.
+- Controles de normalizaciÃ³n, continuidad, solapamiento, versiones, transacciÃ³n y reintentos; seis instituciones coexisten sin colisiones.
+- Catorce pruebas nuevas; suite local de 443 pruebas aprobada y JavaScript validado. Muestra real comprobada solo mediante vista previa: bloqueo temporal correcto y cero movimientos confirmados.
+- Manual y decisiones actualizados, sin nuevas dependencias o pagos obligatorios. Otros productos, imÃ¡genes y enlaces entre instituciones pendientes de confirmaciÃ³n financiera.
+
+### VerificaciÃ³n de importaciÃ³n financiera Plata
+
+- [443 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42287677713).
+- Commit probado: 06fa7f42d96e4a29591b968d65d8edcf0a6c6f0c.
+- Catorce pruebas nuevas cubren dos productos, cashback Ãºnico, traspaso neutral, origen SPEI pendiente, ISR no nulo/cero, anexo excluido, corte temporal, operaciÃ³n/cargo separados, operaciones iguales legÃ­timas, pares ambiguos, conceptos/moneda, continuidad, meses fuera de orden, duplicados, versiones, rollback, seis instituciones y confirmaciÃ³n HTTP.
+- Suite previa conservada; JavaScript validado. Muestra real utilizada solo para vista previa: bloqueo por fechas fuera del perÃ­odo y ningÃºn movimiento financiero confirmado.
+- CÃ³digo y manual publicados; confirmaciÃ³n desde imÃ¡genes, otros productos y conciliaciÃ³n entre instituciones siguen pendientes.
+
+
+## 2026-11-06 â€” SuperTasas: efectivo y observaciones a plazo
+
+- Plan y confirmaciÃ³n para efectivo conciliado, con posiciones a plazo fechadas en el plan y visibles por separado; ninguna cuenta o ganancia adicional por proyecciones.
+- Apertura como reducciÃ³n y devoluciÃ³n de principal como aportaciÃ³n, con origen pendiente; interÃ©s a la vista registrado una vez y cero ISR acotado al producto publicado.
+- Moneda explÃ­cita o revisada por documento. PDF protegido releÃ­do con contraseÃ±a transitoria, sin guardarla en plan/base ni alterar originales.
+- Bloqueo de pagos a plazo sin desglose acreditado de bruto/retenciÃ³n y de retenciones/comisiones no nulas, formatos incompletos o posiciones inconsistentes.
+- Diecinueve pruebas nuevas: transacciÃ³n, versiones, continuidad, meses fuera de orden, siete instituciones, moneda y contraseÃ±as tambiÃ©n por HTTP. JavaScript validado y muestra real probada solo mediante plan bloqueado, sin movimientos confirmados.
+- Manual, decisiones y lÃ­mites actualizados. Sin nuevas dependencias, servicios ni pagos obligatorios.
+
+### VerificaciÃ³n de importaciÃ³n de efectivo SuperTasas
+
+- [462 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42299302319).
+- Commit probado: a84406f1f824bf6fd9830d8278f144c3f2a0d5ba.
+- Diecinueve pruebas nuevas cubren efectivo Ãºnico, observaciones a plazo sin duplicaciÃ³n, principal devuelto/apertura, interÃ©s e ISR cero acotados, cobros no soportados, moneda publicada/revisada/contradictoria, PDF protegido sin guardar contraseÃ±as, versiones, rollback, continuidad, meses fuera de orden, siete instituciones y confirmaciÃ³n HTTP.
+- Suite previa conservada y JavaScript validado. La muestra real se utilizÃ³ solo para comprobar el bloqueo de cobros a plazo sin desglose acreditado, con cero movimientos financieros confirmados.
+- Manual y lÃ­mites publicados. Cartera contable de contratos, cobros a plazo con detalle fiscal, comisiones/retenciones no nulas, reinversiones y confirmaciÃ³n desde imÃ¡genes permanecen pendientes.
+
+
+## 2026-11-06 â€” Hey: pagos efectivos, pagarÃ©s y renovaciÃ³n pendiente
+
+- Plan automÃ¡tico y confirmaciÃ³n atÃ³mica de efectivo con principal, interÃ©s bruto e ISR separados; neto, devengo y proyecciones sin nuevos cobros.
+- PagarÃ©s/resumen de inversiones observados por fecha y propuestas de renovaciÃ³n con sus cuatro evidencias pendientes; sin segunda cuenta, reinversiÃ³n o capital externo inventados.
+- Moneda explÃ­cita o revisada por documento y lectura de PDF protegido con contraseÃ±a transitoria, sin guardarla.
+- Se exige conciliaciÃ³n de ambas vistas: discrepancias de proyecciÃ³n bloquean el lote completo sin importar solo efectivo.
+- Dieciocho pruebas nuevas: retenciÃ³n real/cero, capital, proyecciones, folios por categorÃ­a, moneda, contraseÃ±as, continuidad, transacciÃ³n, reintentos, ocho instituciones y confirmaciÃ³n HTTP.
+- Muestra real usada Ãºnicamente para plan: diferencia de Total Vigentes correctamente bloqueada y ningÃºn movimiento personal confirmado. Manual, lÃ­mites y decisiones actualizados; sin nuevas dependencias o pagos.
+
+### VerificaciÃ³n de importaciÃ³n de pagos Hey
+
+- [480 pruebas aprobadas, sin omisiones, intento 2](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42300205474/attempts/2).
+- Commit probado: 5779daa7e4aacd8bb256c973af45ebeaf4e14a7b.
+- Dieciocho pruebas nuevas cubren efectivo Ãºnico, principal y apertura, bruto/neto/ISR real y cero, proyecciones y devengo, renovaciÃ³n pendiente con cuatro evidencias, categorÃ­as por referencia, moneda revisada, PDF protegido sin guardar contraseÃ±a, discrepancias, continuidad, meses fuera de orden, versiones, rollback, ocho instituciones y confirmaciÃ³n HTTP.
+- Suite local y JavaScript aprobados. El primer intento remoto agotÃ³ el tiempo descargando paquetes OCR, antes de ejecutar pruebas; el reintento del mismo commit pasÃ³ completo sin cambios de cÃ³digo.
+- Muestra real utilizada solo para verificar el bloqueo por diferencia de Total Vigentes; ningÃºn movimiento personal confirmado. Manual y lÃ­mites publicados; cartera contractual y reinversiÃ³n confirmada permanecen pendientes.
+
+
+## 2026-11-06 â€” Kapital: pagos en ambos formatos y timbrado compensado
+
+- Plan automÃ¡tico y confirmaciÃ³n de pagos operativos, con pagarÃ©s/saldos de inversiÃ³n observados por fecha; sin duplicar capital o proyecciones.
+- Principal, interÃ©s e ISR pagados separados; apertura anterior conserva signo impreso y reduce efectivo, con origen pendiente.
+- Tipo de devoluciÃ³n de comisiÃ³n en el nÃºcleo: descuento y cargo de timbrado preservados, sin aportaciÃ³n/ganancia artificial y con cargos netos en el libro.
+- Moneda publicada/revisada y PDF protegido con contraseÃ±a transitoria; equivalencias entre contratos no fusionadas automÃ¡ticamente.
+- Dieciocho pruebas de integraciÃ³n y dos del nÃºcleo: ambos formatos, pagos, timbrado compensado/no compensado, proyecciones, moneda, contraseÃ±as, reintentos, versiones, rollback, nueve instituciones y confirmaciÃ³n HTTP.
+- Muestra real genera plan listo dentro del alcance, sin confirmar movimientos personales. Manual, lÃ­mites y decisiones guardados; sin nuevas dependencias o pagos.
+
+### VerificaciÃ³n de importaciÃ³n de pagos Kapital
+
+- [500 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42303313799).
+- Commit probado: aaf0dac2a03688857030ba23738b281b3ded1484.
+- Dieciocho pruebas de integraciÃ³n y dos del nÃºcleo cubren ambos formatos, principal/interÃ©s/ISR, timbrado compensado/no compensado, devoluciÃ³n sin capital o interÃ©s, proyecciones desconocidas, referencias por categorÃ­a, moneda, PDF protegido, versiones, rollback, meses fuera de orden, huecos, nueve instituciones y confirmaciÃ³n HTTP.
+- Suite local y JavaScript aprobados; ejecuciÃ³n remota completa sin omisiones. Muestra real utilizada solo para generar un plan listo, con cero movimientos personales confirmados.
+- CÃ³digo, manual y lÃ­mites publicados; cartera contractual, equivalencias entre identificadores y reinversiÃ³n confirmada pendientes.
+
+
+## 2026-11-06 â€” Doopla: efectivo por componentes y cobertura de retenciÃ³n
+
+- Plan automÃ¡tico y confirmaciÃ³n de pagos separados en principal/interÃ©s/IVA; inversiÃ³n/cancelaciÃ³n y depÃ³sitos/retiros con origen pendiente.
+- IVA recibido/pagado y recompensa como tipos especÃ­ficos, sin capital/interÃ©s/ISR artificiales; comisiÃ³n con IVA agrupada registrada una sola vez.
+- ISR ausente queda desconocido; total y neto tambiÃ©n si hay meses con cobertura incompleta. RetenciÃ³n documentada parcial y cero explÃ­cito diferenciados.
+- Cartera y cobranza observadas sin cobros acumulados o pÃ©rdidas automÃ¡ticas; continuidad de efectivo/plataforma y anexo repetido con actividad de capital bloqueado, en ambos Ã³rdenes de importaciÃ³n.
+- Moneda explÃ­cita/revisada y PDF protegido con contraseÃ±a transitoria; transacciÃ³n, reintentos y evidencia por fila/componente reutilizados.
+- Veinte pruebas de integraciÃ³n y una del nÃºcleo con datos ficticios: pagos, IVA, retenciÃ³n, recompensas, diferencias, duplicados legÃ­timos, versiones, rollback, diez instituciones y confirmaciÃ³n HTTP. NingÃºn movimiento personal confirmado.
+- Manual, lÃ­mites y decisiones actualizados; sin nuevas dependencias, servicios o pagos obligatorios.
+
+### VerificaciÃ³n de importaciÃ³n de efectivo Doopla
+
+- [521 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42304406900).
+- Commit probado: 47b01d5df4a0e8d97b3c3c5d66df40591a29bada.
+- Veinte pruebas de integraciÃ³n y una del nÃºcleo cubren pago por componentes, IVA separado, recompensa, comisiÃ³n agrupada, ISR ausente/cero/no nulo y cobertura parcial, cartera/cobranza observadas, anexos repetidos, pagos iguales legÃ­timos, moneda, PDF protegido, versiones, rollback, meses fuera de orden, diez instituciones y confirmaciÃ³n HTTP.
+- Suite local y JavaScript aprobados; ejecuciÃ³n remota completa sin omisiones. Pruebas ficticias y ningÃºn movimiento personal confirmado.
+- CÃ³digo, manual y lÃ­mites publicados; cartera contable por prÃ©stamo, contrapartidas, reinversiÃ³n, declaraciÃ³n anual y confirmaciÃ³n desde imÃ¡genes pendientes.
+
+
+## 2026-11-06 â€” Fintual: efectivo del portafolio y valuaciÃ³n observada
+
+- Plan automÃ¡tico y confirmaciÃ³n de efectivo con compras/ventas, depÃ³sitos/retiros y comisiÃ³n/IVA separados; origen de capital pendiente.
+- Posiciones anterior/actual, costo, valuaciÃ³n, variaciÃ³n, porcentaje, pendientes e ISR informativo conservados como observaciones sin ingresos/cargos adicionales.
+- Etiqueta explÃ­cita de efectivo del portafolio en plan y libro; retenciÃ³n/neto de efectivo desconocidos hasta acreditar atribuciÃ³n fiscal.
+- Moneda documentada y PDF protegido con contraseÃ±a transitoria; quince pruebas nuevas sobre conceptos, impuestos informativos, gastos, vacÃ­os, duplicados legÃ­timos, versiones, rollback, once instituciones y confirmaciÃ³n HTTP.
+- Muestra real comprobada solo mediante plan bloqueado por inconsistencia del valor inicial de cartera; ningÃºn movimiento personal confirmado. Manual y lÃ­mites publicados, sin nuevas dependencias o pagos.
+
+### VerificaciÃ³n de importaciÃ³n de efectivo Fintual
+
+- [536 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42307559452).
+- Commit probado: 58b9e27060317cd73ac9f5183a03a245e7390407.
+- Quince pruebas nuevas cubren efectivo Ãºnico, compra/venta sin ganancia supuesta, ISR informativo sin cargo o cero ficticio, valuaciÃ³n/porcentaje observados, comisiÃ³n/IVA, vacÃ­o explÃ­cito, diferencias/NaN/moneda, duplicados legÃ­timos, meses fuera de orden, versiones, rollback, PDF protegido, once instituciones y confirmaciÃ³n HTTP.
+- Suite local y JavaScript aprobados; ejecuciÃ³n remota completa sin omisiones. La muestra real se utilizÃ³ solo para verificar el bloqueo de inconsistencia en la composiciÃ³n del saldo inicial, con cero movimientos personales confirmados.
+- CÃ³digo y manual publicados; unidades/costo por lote, continuidad de posiciones, atribuciÃ³n fiscal y reinversiÃ³n confirmada permanecen pendientes.
+
+
+## 2026-11-06 â€” Alpaca: efectivo USD, dividendos y retenciÃ³n extranjera
+
+- Plan automÃ¡tico y confirmaciÃ³n de efectivo USD con compras/ventas, dividendos/intereses, comisiones y retenciÃ³n extranjera separados; sin ISR mexicano supuesto ni conversiÃ³n de monedas.
+- Tipos de dividendo y retenciÃ³n extranjera en el nÃºcleo, incluido cero extranjero explÃ­cito sin generar cero mexicano.
+- Posiciones/costo/resultados, acumulados y operaciones conservados como observaciones; Memopost solo excluido con efecto monetario cero acreditado.
+- Control de Holdings frente a cierre, Cost and Fees frente a comisiones, secciones y conceptos admitidos. PDF protegido con contraseÃ±a transitoria, sin guardarla.
+- Diecisiete pruebas de integraciÃ³n y dos del nÃºcleo con datos ficticios: ingreso/impuesto, compra/venta, gastos, acumulados, discrepancias, instrumentos no admitidos, Memopost, versiones, rollback, doce instituciones/USD-MXN y confirmaciÃ³n HTTP.
+- CÃ³digo y manual preparados sin nuevas dependencias, servicios o pagos obligatorios; ningÃºn movimiento personal confirmado.
+
+### VerificaciÃ³n de importaciÃ³n de efectivo Alpaca
+
+- [555 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42311958286).
+- Commit probado: 8cede6caf098577d5f17bea35cef04aadee9a356.
+- Diecisiete pruebas de integraciÃ³n y dos del nÃºcleo cubren efectivo USD Ãºnico, dividendos/retenciÃ³n extranjera distintos de interÃ©s/ISR mexicano, compra/venta, comisiones y Fees sin duplicar, cero extranjero, valuaciÃ³n/acumulados, Holdings/cierre, moneda/instrumentos, Memopost, meses fuera de orden, versiones, rollback, contraseÃ±a transitoria, doce instituciones y confirmaciÃ³n HTTP.
+- Suite local y JavaScript aprobados; ejecuciÃ³n remota completa sin omisiones. Pruebas ficticias y ningÃºn movimiento personal confirmado.
+- CÃ³digo, manual y lÃ­mites publicados; lotes/costo, ganancia realizada calculada, fiscalidad mexicana, conversiÃ³n documentada y reinversiones permanecen pendientes.
+
+
+## 2026-11-06 â€” CorrecciÃ³n de identidad: Fintual MXN/USD
+
+- Por instrucciÃ³n del titular, Alpaca deja de ser instituciÃ³n de registro y navegaciÃ³n; se conserva exclusivamente como custodio/perfil tÃ©cnico de Fintual USD.
+- DetecciÃ³n, selecciÃ³n manual, bandeja, plan y libro muestran Fintual. Nuevos documentos financieros guardan Fintual como instituciÃ³n; MXN/USD mantienen cuentas e importes separados.
+- Compatibilidad con documentos/lotes previos sin reescribir originales o auditorÃ­a, alterar referencias financieras o duplicar movimientos. CatÃ¡logo sin instituciÃ³n independiente Alpaca.
+- Ocho pruebas nuevas de identidad, selecciÃ³n, dos portafolios, registro en base, compatibilidad, agrupaciÃ³n y flujo HTTP; manuales y documentaciÃ³n corregidos.
+
+### VerificaciÃ³n de identidad Fintual
+
+- [563 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42316543597).
+- Commit probado: 99ae699ce479e5bc67e304f0400bfaf1d5638991.
+- Ocho pruebas nuevas verifican instituciÃ³n/candidatos/catÃ¡logo Fintual, selecciÃ³n del lector USD, registro financiero como Fintual, cuentas MXN/USD separadas, presentaciÃ³n compatible de documentos/lotes anteriores sin reescribir auditorÃ­a ni duplicar, agrupaciÃ³n y HTTP.
+- Suite local y JavaScript aprobados; ejecuciÃ³n remota completa. CorrecciÃ³n limitada a identidad, presentaciÃ³n y compatibilidad; importes e impuestos sin cambios.
+
+
+## 2026-11-06 â€” YoTePresto: apertura acreditada y desglose de cobro Ãºnico
+
+- Plan automÃ¡tico con revisiÃ³n explÃ­cita del candidato de apertura de efectivo o enlace a cierre contiguo confirmado, sin confundir saldo global con efectivo.
+- Pago Ãºnico enlazado a prÃ©stamo preexistente: principal cotejado con cambio de saldo e interÃ©s/IVA mensuales, con ISR e IVA retenido separados y comisiÃ³n con IVA una vez.
+- Cartera/acumulados/atrasos observados, sin rendimientos o capital externo duplicados. Pagos/retenciones mÃºltiples, cancelaciones y referencias ambiguas bloqueados.
+- RevisiÃ³n de apertura ligada a documento, versiÃ³n y plan; moneda y contraseÃ±a temporal tambiÃ©n admitidas. TransacciÃ³n, reintentos, continuidad y fechas preservados.
+- Catorce pruebas nuevas de apertura, componentes, controles, cero/ausencia ISR, meses en ambos Ã³rdenes, revisiÃ³n/rollback y confirmaciÃ³n HTTP; datos exclusivamente ficticios.
+- Manual y lÃ­mites documentados; sin nuevas dependencias o pagos. Fintual sigue siendo la instituciÃ³n de sus portafolios MXN/USD.
+
+### VerificaciÃ³n de importaciÃ³n YoTePresto
+
+- [577 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42317499606).
+- Commit probado: b6a2994ec8cac983305db10c704b1af745cc0236.
+- Catorce pruebas nuevas cubren candidato de apertura sin aprobaciÃ³n automÃ¡tica, revisiÃ³n ligada al plan/versiÃ³n, valores invÃ¡lidos, principal/pago Ãºnico, interÃ©s/IVA/ISR/comisiÃ³n, ambigÃ¼edades, cero/ausencia de retenciÃ³n, enlace contiguo, meses fuera de orden, solapamientos, moneda, rollback, contraseÃ±a y flujo HTTP.
+- Suite local y JavaScript aprobados; ejecuciÃ³n remota completa. Documentos ficticios y ningÃºn movimiento personal confirmado.
+- CÃ³digo y manual publicados. Pagos mÃºltiples, cancelaciones, cartera contable, reinversiÃ³n, fiscalidad anual y confirmaciÃ³n desde imÃ¡genes pendientes. Identidad Fintual MXN/USD preservada.
+
+
+## 2026-11-06 â€” CETESdirecto: efectivo liquidado y cobros sin desglose
+
+- Plan automÃ¡tico y confirmaciÃ³n de efectivo, compras, cobros e ISR; posiciones, precios, resultados y acumulados como observaciones.
+- AmortizaciÃ³n/venta como cobro de valores sin asignaciÃ³n de principal/interÃ©s, sin calcular capital desde valuaciÃ³n o duplicar el interÃ©s informado. InterÃ©s clasificado/neto desconocidos mientras falte asignaciÃ³n.
+- Registro y liquidaciÃ³n separados; fecha efectiva de liquidaciÃ³n dentro del perÃ­odo. Folios con distintas operaciones y cobros iguales legÃ­timos conservan evidencias.
+- Moneda documentada y contraseÃ±a transitoria para PDF protegido; columnas, cierres y totales normalizados, transacciÃ³n y reintentos existentes.
+- Dieciocho pruebas de integraciÃ³n y una del nÃºcleo: efectivo/valuaciÃ³n, cobros, interÃ©s/ISR perÃ­odo-acumulado, fechas, cÃ³digos, vacÃ­os, duplicados, meses fuera de orden, versiones/rollback, HTTP y coexistencia sin alterar Fintual MXN/USD.
+- Muestra real usada solo para verificar bloqueo por efectivo de resumen/detalle discordante, sin confirmar movimientos personales. Manual y lÃ­mites documentados, sin nuevas dependencias o pagos.
+
+### VerificaciÃ³n de importaciÃ³n de efectivo CETESdirecto
+
+- [596 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42318251572).
+- Commit probado: a121e77cab6a01f23312eee9f97c2365a1a25e4a.
+- Dieciocho pruebas de integraciÃ³n y una del nÃºcleo cubren cuenta de efectivo, cobros sin principal/interÃ©s supuestos, interÃ©s informado/clasificado, ISR perÃ­odo/acumulado, registro/liquidaciÃ³n, folios por cÃ³digo, venta, columnas, vacÃ­os, operaciones iguales legÃ­timas, meses fuera de orden, versiones, rollback, contraseÃ±a, HTTP y coexistencia con Fintual MXN/USD.
+- Suite local y JavaScript aprobados; ejecuciÃ³n remota completa. Muestra real usada Ãºnicamente para comprobar el bloqueo de discrepancia entre efectivo del resumen y detalle; ningÃºn movimiento personal confirmado.
+- CÃ³digo, manual y lÃ­mites publicados. Desglose de cobros, tÃ­tulos/costo por lote, continuidad de posiciones, reinversiÃ³n y fiscalidad anual pendientes; Fintual mantiene su identidad corregida.
+
+
+## 2026-11-06 â€” Cierre de pagos mÃºltiples y cancelaciones YoTePresto
+
+- Desglose revisado por fila para pagos y retenciones mÃºltiples, con prÃ©stamo acreditado, sumas exactas y controles mensuales; sin prorrateos de agregados.
+- Cancelaciones de prÃ©stamo/pago/comisiÃ³n/retenciÃ³n enlazadas a originales del mismo documento o meses anteriores. Reversos de componentes exactos y protecciÃ³n contra reutilizar/corregir un original sin resolver evidencia.
+- Tipos de reverso/devoluciÃ³n y netos coherentes de interÃ©s/IVA/ISR/comisiÃ³n; devoluciones sin ingreso o capital externo ficticios. Originales/auditorÃ­a conservados.
+- Continuidad global/efectivo/saldos y cambios de acumulados por prÃ©stamo, en ambos Ã³rdenes de meses. Ausencia explÃ­cita de movimientos distinguida de tabla ausente.
+- Interfaz de revisiÃ³n y selecciÃ³n de originales, con confirmaciÃ³n ligada a versiÃ³n/hash y operaciÃ³n atÃ³mica. PDF protegido y revisiones de apertura/moneda compatibles; documentaciÃ³n reescrita alrededor del flujo completo.
+- Treinta pruebas nuevas del flujo y tres del nÃºcleo, exclusivamente ficticias; ningÃºn movimiento personal confirmado. Sin nuevas dependencias o pagos, manteniendo Fintual MXN/USD.
+
+
+### VerificaciÃ³n del cierre de pagos mÃºltiples y cancelaciones YoTePresto
+
+- [629 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42321231780).
+- Commit probado: a2e54295eebec3af4ada6bf53beee703543cb023.
+- Treinta pruebas nuevas de integraciÃ³n y tres del nÃºcleo verifican pagos/retenciones mÃºltiples, revisiÃ³n por fila, cancelaciones de los cuatro tipos con originales actuales o histÃ³ricos, compatibilidad con planes anteriores, componentes exactos, dobles reversos, cambios del original, continuidad en ambos Ã³rdenes, importes/prÃ©stamos invÃ¡lidos, tablas vacÃ­as/ausentes, versiones, rollback, PDF protegido y HTTP.
+- Suite local y JavaScript aprobados; ejecuciÃ³n remota completa. Datos de prueba ficticios y ningÃºn movimiento personal confirmado.
+- CÃ³digo y manual publicados. Si el documento no acredita el desglose o el original, la aplicaciÃ³n solicita revisiÃ³n o bloquea la confirmaciÃ³n; no inventa informaciÃ³n. Cartera contable completa, reinversiÃ³n automÃ¡tica, fiscalidad anual y confirmaciÃ³n financiera desde imÃ¡genes conservan sus lÃ­mites documentados.
+
+
+## 2026-11-06 â€” EvoluciÃ³n financiera por cuenta y perÃ­odo
+
+- Consulta local de solo lectura sobre instantÃ¡nea SQLite: historia cronolÃ³gica por cuenta/moneda y fechas internas del documento, sin reconstruir meses ni sumar posiciones.
+- Panel por categorÃ­a/instituciÃ³n/producto, filtro de cuenta, tablas de apertura/aportaciones/retiros/interÃ©s/ISR/neto/cierre y detalle con evidencia y componentes.
+- SeparaciÃ³n de capital externo, cashback, traspasos, reinversiÃ³n, dividendos, impuesto extranjero, IVA, comisiones y cobros de valores sin desglose. Desconocido no equivale a cero; cancelaciones/devoluciones pueden producir netos negativos.
+- Cierre calculado frente al documental, huecos contiguos, revisiones posteriores y movimientos fuera de cobertura visibles, sin ajustar o reescribir el libro.
+- Diecisiete pruebas nuevas con datos ficticios; coexistencia de trece instituciones integradas y Fintual MXN/USD sin instituciÃ³n independiente del custodio. Sin dependencias o pagos nuevos. Manual EVOLUCION.md y plan actualizados.
+- VerificaciÃ³n sintÃ¡ctica JavaScript y flujo HTTP; validaciÃ³n visual en navegador pendiente porque el ejecutable Chromium no estÃ¡ disponible en este entorno. NingÃºn dato personal importado.
+
+### VerificaciÃ³n de evoluciÃ³n financiera
+
+- [646 pruebas aprobadas, sin omisiones](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42326357613).
+- Commit probado: 6351a1c52db88f6e09b49e7d94ca1a92b02711d6.
+- Diecisiete pruebas nuevas: anclas y traspasos sin capital duplicado, perÃ­odos fuera de orden/huecos, desconocido/cero, Fintual MXN/USD, cobros sin desglose, cancelaciones histÃ³ricas, precisiÃ³n decimal, revisiones dentro/fuera de perÃ­odo y cuenta, coexistencia de trece instituciones, lectura consistente y HTTP.
+- Suite local y JavaScript aprobados; ejecuciÃ³n remota completa. No se modificaron datos personales. La revisiÃ³n visual en navegador permanece pendiente por ausencia de Chromium en este entorno.
+
+
+## 2026-11-06 â€” Nu: confirmaciÃ³n financiera con distribuciÃ³n acreditada
+
+- Cuenta/Cajitas agregadas/garantÃ­a separadas, con revisiÃ³n de aperturas y distribuciÃ³n de bruto/ISR ligada a documento, versiÃ³n y plan. Globales registrados una vez al cierre por resumen, no como pagos diarios.
+- Traspasos con dos patas documentales Ãºnicas; congelar/descongelar conserva observaciÃ³n neutral, sin capital externo, ingresos o reinversiÃ³n ficticios.
+- Controles de composiciÃ³n, tablas, signos, fechas, importes, conceptos, depÃ³sitos/gastos brutos, cierres y continuidad. Apertura contigua no asigna rendimientos no nulos automÃ¡ticamente.
+- PDF protegido con contraseÃ±a temporal, revisiÃ³n de moneda, emisor histÃ³rico, confirmaciÃ³n atÃ³mica y evoluciÃ³n por producto. Sin saldos individuales inventados por Cajita ni nuevas dependencias/pagos.
+- Diecinueve pruebas nuevas, exclusivamente ficticias; ningÃºn movimiento personal importado. Manual IMPORTACION-NU.md, documentaciÃ³n y decisiÃ³n D029 actualizados. RevisiÃ³n visual de navegador pendiente por ausencia de Chromium en el entorno.
+
+### VerificaciÃ³n local de importaciÃ³n Nu
+
+- 665 pruebas aprobadas, sin omisiones, en la suite completa local; JavaScript sin errores sintÃ¡cticos.
+- Commit del cÃ³digo probado: 125c2ccb4bad74a72715f285a212e3e29eab4962.
+- Diecinueve pruebas nuevas verifican separaciÃ³n de productos, desgloses explÃ­citos, traspasos, reconocimiento al cierre, controles de filas/totales, monedas, revisiones/planes, historia, atomicidad, contraseÃ±as y HTTP.
+- CÃ³digo y manual publicados en main. La consulta de Actions todavÃ­a no devuelve una ejecuciÃ³n para este commit; verificaciÃ³n remota pendiente, sin atribuirle el resultado local. RevisiÃ³n visual en navegador tambiÃ©n pendiente por ausencia de Chromium en el entorno.
+
+
+## 2026-11-06 â€” Cierre del flujo Nu por Cajita individual
+
+- La ejecuciÃ³n pendiente del incremento anterior ya aprobÃ³: [665 pruebas en GitHub](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42327724619), commit 125c2ccb4bad74a72715f285a212e3e29eab4962.
+- Desglose individual acreditado sustituye el agregado: cuenta por Cajita, incluso sin movimientos, con apertura/cierre/bruto/ISR y conciliaciÃ³n global e individual. Nombres normalizados, historia contigua, no omisiÃ³n de Cajitas histÃ³ricas ni mezcla automÃ¡tica de granularidades.
+- Cashback explÃ­cito como aportaciÃ³n con origen, sin interÃ©s adicional; congelamientos como evidencia de liquidez, sin activo o reinversiÃ³n duplicados.
+- Doce pruebas adicionales y 677 pruebas locales aprobadas, sin omisiones; controles de JavaScript aprobados. NingÃºn dato personal importado.
+- Chrome local no se pudo instalar: el destino de descarga entregÃ³ HTML en lugar del ZIP. Se incorpora comprobaciÃ³n automÃ¡tica de navegador en Actions con carga ficticia, revisiÃ³n individual, confirmaciÃ³n, evoluciÃ³n y mÃ³vil; capturas de un dÃ­a. Resultado remoto del nuevo incremento por verificar.
+- Manuales, plan y decisiÃ³n D030 actualizados; no se aÃ±adieron dependencias de pago ni servicios crÃ­ticos externos.
+
+### VerificaciÃ³n final del flujo Nu
+
+- [677 pruebas aprobadas, sin omisiones, y flujo Chrome aprobado](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42329263937).
+- Commit probado: c189fc4a1ab13e2fdbfbb3a63a74ae76b4a2884a.
+- Treinta y una pruebas Nu entre integraciÃ³n de productos y Cajitas individuales; suite completa sin regresiones. JavaScript comprobado en CI.
+- Chrome completÃ³ revisiÃ³n individual desde la interfaz, confirmaciÃ³n financiera, evoluciÃ³n de tres cuentas sin agregado duplicado y comprobaciÃ³n de ancho mÃ³vil. Capturas ficticias de escritorio/mÃ³vil descargadas e inspeccionadas; fechas mÃ³viles mejoradas y limpieza del perfil Chrome corregida.
+- Se cierran los pendientes de Actions y revisiÃ³n visual anotados en incrementos anteriores. PDF/contraseÃ±a, distribuciÃ³n acreditada, saldos individuales revisados y cashback explÃ­cito listos dentro del formato conocido; la app conserva pendientes concretos cuando las fuentes no acreditan un dato.
+- Sin importaciÃ³n personal ni nuevas dependencias operativas. No se amplÃ­a el alcance a fiscalidad anual, devengo contractual supuesto o confirmaciÃ³n financiera automÃ¡tica de OCR; se mantienen las reglas documentadas.
+
+
+## 2026-11-06 â€” ConciliaciÃ³n de traspasos entre cuentas
+
+- Candidatos elegibles en el libro, evidencia de origen/destino, acreditaciÃ³n de propiedad y plan antes de confirmar. Igual importe/unidad entre cuentas distintas; varias coincidencias no se resuelven automÃ¡ticamente.
+- Dos revisiones y acta en una transacciÃ³n: misma reducciÃ³n/aportaciÃ³n, fechas e importes intactos, sin movimientos/capital externo nuevos. Versiones, hash, idempotencia y reapertura.
+- EvoluciÃ³n acepta la conciliaciÃ³n de origen acreditada sin falsa diferencia de efectivo; cambios financieros/evidencia posteriores seÃ±alan el vÃ­nculo para revisiÃ³n. Lotes originales preservados.
+- Once pruebas nuevas y 688 pruebas locales aprobadas, sin omisiones; JavaScript comprobado. Navegador CI ampliado a traspasos, ademÃ¡s de Nu; capturas exclusivamente ficticias por un dÃ­a.
+- Manual TRASPASOS-ENTRE-CUENTAS.md y decisiÃ³n D031. Sin datos personales, nuevas dependencias o pagos; conversiones, comisiones/tramos y conciliaciÃ³n uno a varios permanecen fuera del flujo de pareja completa.
+
+### VerificaciÃ³n de traspasos entre cuentas
+
+- [688 pruebas aprobadas, sin omisiones, y Chrome aprobado](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42330762816).
+- Commit probado: 8ac3e6abbb6f96712845deade4dee4595668c8a6.
+- Once pruebas nuevas cubren acreditaciÃ³n, compatibilidad, dos fechas/efectos conservados, exclusiÃ³n de capital econÃ³mico no transferible y evidencia cambiada, varias coincidencias, versiones/hash, rollback de ambas patas, idempotencia, reapertura, evoluciÃ³n y revisiÃ³n posterior; HTTP incluido.
+- Chrome comprobÃ³ selecciÃ³n, acreditaciÃ³n, plan, confirmaciÃ³n, evoluciÃ³n sin diferencias ficticias y ancho mÃ³vil; el flujo Nu tambiÃ©n sigue aprobado. Capturas ficticias de escritorio/mÃ³vil inspeccionadas; tabla de vÃ­nculos mÃ³vil legible con desplazamiento interno.
+- Procesos Chrome aislados y cierre de prueba robusto ante perfiles temporales ocupados. CÃ³digo/manual publicados; ningÃºn documento o movimiento personal importado. Sin dependencias o pagos operativos nuevos.
+
+
+## 2026-11-06 â€” Registro revisado cripto BingX/Pionex
+
+- Capturas con revisiÃ³n por tipo, cuenta/subcuenta, ejecuciÃ³n/pago/bot, activos, importes y desplazamiento horario explÃ­cito. Imagen original visible; OCR solo propone campos y conserva sus alertas.
+- Spot y rendimientos pagados con variaciones nativas; comisiones por activo conocido o desconocidas, sin saldo global/MXN/ISR inventados. Futuros, PnL/funding y resÃºmenes de bot observados sin sumar a spot.
+- Identidad por fill/pago/instante de bot. Varias fotos compatibles aÃ±aden evidencia; orden con varios fills no se colapsa y un conflicto no sobrescribe. SQLite local, revisiÃ³n/hash, transacciÃ³n, rollback, idempotencia y reapertura.
+- Nuevo panel Registro cripto por plataforma/cuenta/activo/tipo, fuentes accesibles y operaciones paginadas. Fuera del ledger de bancos; sin paquetes, APIs o pagos nuevos.
+- Diecinueve pruebas nuevas, fuentes exclusivamente ficticias; ningÃºn registro personal confirmado. Manual REGISTRO-CRIPTO.md y decisiÃ³n D032. ComprobaciÃ³n Chrome aÃ±adida junto con Nu/traspasos; resultados remotos por verificar.
+
+
+## 2026-11-07 â€” VerificaciÃ³n final del registro cripto
+
+- [707 pruebas aprobadas, sin omisiones, y tres flujos Chrome aprobados](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42381269241).
+- Commit probado: 302c149cd3d4fcf5371d4591c6dfc29664a08334.
+- Diecinueve pruebas nuevas del registro: identidad por ejecuciÃ³n/pago/resumen, foto adicional, cuentas/plataformas/unidades, desconocido/cero, precisiÃ³n, fecha con desplazamiento, observaciones de futuros/bots, atomicidad, reintentos, versiones/hash y HTTP con imagen original.
+- Chrome completÃ³ lectura de la captura original, revisiÃ³n y confirmaciÃ³n spot, consulta por activo y ancho mÃ³vil, ademÃ¡s de Nu y traspasos. Se inspeccionaron capturas ficticias de revisiÃ³n, escritorio y mÃ³vil.
+- Se corrigiÃ³ la sincronizaciÃ³n de la prueba de navegador: espera a que termine la confirmaciÃ³n visual antes de abrir Registro cripto. El fallo anterior no requerÃ­a modificar los datos ni la contabilidad.
+- Manual y cÃ³digo publicados. No se importaron operaciones personales. Las variaciones registradas siguen separadas de saldos completos, fiscalidad/costo por lote y contabilidad de futuros/wallets; no se inventan datos de esas etapas.
+
+
+## 2026-12-01 â€” Continuidad para Codex local
+
+- Instrucciones duraderas en AGENTS.md y estado/encargo en CODEX-CONTINUIDAD.md. Ãšltima base publicada y comprobaciones histÃ³ricas identificadas por commit/ejecuciÃ³n, sin atribuirles una nueva prueba local.
+- Borrador parcial de depÃ³sitos/retiros/wallets conservado como patch documental. No se aplica al cÃ³digo estable: faltan mÃ³dulo de conciliaciÃ³n, API, interfaz y pruebas. Ninguna funciÃ³n nueva se declara terminada.
+- El titular solicita acceso al PC mediante Codex local. La sesiÃ³n remota no se ha conectado a su Windows ni ha cambiado su modelo o permisos. La selecciÃ³n de equipo/carpeta se realiza en la app del titular, una acciÃ³n por vez.
+
+
+## 2026-12-01 â€” Issue #2: primer avance en rama local
+
+- Rama confirmada `codex-crypto-deposits-withdrawals`, iniciada desde `0d628fb`, checkout limpio al comenzar.
+- Se implementa en SQLite local captura revisada de depÃ³sito/retiro con IDs de operaciÃ³n/evento separados del TXID, red, activo, fecha con desplazamiento, estado completado, principal exacto con base neto/bruto y fee explÃ­cita o desconocida. Identidad no depende solo de TXID.
+- Wallet se elige expresamente solo para una imagen sin instituciÃ³n reconocida; sigue fuera del catÃ¡logo general y no se reclasifica BingX/Pionex. No consulta blockchain.
+- ConciliaciÃ³n sugerida y confirmaciÃ³n atÃ³mica de pareja completa exigen propiedad acreditada, mismo activo/red/principal/base/TXID y patas no usadas. Variaciones de cuenta retienen principal y fee; `external_asset_changes` excluye solo principales enlazados. Fees permanecen separados por pata. Sin TXID, tramos, puentes o diferencia de principal bruto/neto permanece pendiente.
+- Se aÃ±adieron pruebas sintÃ©ticas de depÃ³sito/retiro, fee desconocida, propiedad, incompatibilidad, reutilizaciÃ³n y reapertura. Prueba directa independiente de Pillow/PDF confirmÃ³ canonicalizaciÃ³n Decimal, enlace/reintento/reapertura, neutralidad del principal y fees distintas conservadas por pata.
+- VerificaciÃ³n lograda: `py_compile`, `node --check` para `web/crypto.js`/`web/app.js`, `git diff --check`; ledger/storage 46 pruebas aprobadas. `python -m unittest discover -v`: 625 tests descubiertos, 359 errores por extras `PIL`/`pypdf` ausentes (no es una suite aprobada). Chrome no ejecutado por las mismas dependencias; Tesseract no estÃ¡ en PATH.
 - Pendiente para cerrar issue: ejecutar con extras/Tesseract, resolver/testear balance bruto/neto cuando fee varÃ­a, mejorar panel para sugerencias y wallet, validar Chrome desktop/mÃ³vil y Actions, revisar diff completo y publicar solo evidencia/cÃ³digo ficticio. NingÃºn dato personal o documento financiero subido.
 
 
@@ -99,7 +889,6 @@ YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éíßo5é:-jZ.¶›­–)Þ³R2&Vv—7G&òFRfæ6W0 ¢22##bÓ
 - El ledger admite la pareja de reinversiÃ³n dentro de la misma cuenta/producto con importes distintos despuÃ©s de la revisiÃ³n especializada; no cambian las reglas de transferencias propias.
 - Suite: 751/751 en 71.7 s; 61 pruebas afectadas; Chrome Hey desktop/mÃ³vil con revisiÃ³n visual, y smokes Nu/traspasos/cripto desktop/mÃ³vil. node --check, py_compile, git diff --check OK. Datos/capturas sintÃ©ticos locales.
 - Pendiente Actions para el SHA del PR; otros formatos/productos de reinversiÃ³n siguen fuera.
-
 
 ## 2026-12-02 â€” Fee cripto en activo distinto
 
