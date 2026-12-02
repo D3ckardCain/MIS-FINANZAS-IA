@@ -293,3 +293,8 @@ La oferta de abril 2026 para persona física (p.15, tope MXN 5,000,000) y person
 ## D041 — Confirmación revisada de reinversión Hey
 
 Una propuesta automática de renovación no confirma reinversión. El usuario selecciona la candidata y revisa sus cuatro filas de la misma fecha. Solo se habilita el vínculo si principal devuelto + interés pagado - ISR retenido coincide exactamente con la nueva apertura, en Decimal, con contratos y evidencia fuente compatibles. El vínculo abarca solo devolución de principal y nueva apertura; el interés cobrado y el ISR permanecen movimientos independientes. La decisión y ambos IDs quedan en el plan con hash; cambios de selección invalidan la confirmación. Sin selección, fuente única, igualdad exacta o evidencia compatible, permanece pendiente. No se infiere equivalencia de inversiones fuera de este formato.
+
+
+## D042 — Comisión cripto en activo distinto
+
+Una fee distinta del activo transferido solo se confirma como salida separada con `fee_asset`, `fee_account`, `fee_reference` y pagador compatible del titular explícitos. Se carga a la cuenta indicada una sola vez; una referencia ya usada bloquea otra operación. Si la plataforma o un tercero soporta la comisión, no se carga a una cuenta propia y queda pendiente hasta modelar explícitamente ese pagador. Nunca se convierte ni se descuenta del principal, ni explica diferencias de enviado/recibido. Sin evidencia suficiente o con contradicción, permanece pendiente.

@@ -1,5 +1,6 @@
 """Registro cripto ficticio: identidades, activos, comisiones y observaciones."""
 from pathlib import Path
+import json
 import copy
 from decimal import Decimal
 import tempfile
@@ -44,7 +45,7 @@ def bot_review():
 def transfer_review(kind,account,event,**changes):
     data=dict(account=account,kind=kind,occurred_at='2026-01-06T12:00:00Z',status='completed',verified=True,
         transaction_id='evento-plataforma-'+event,event_id=event,txid='a'*64,network='ethereum',asset='USDT',
-        principal_amount='10',amount_basis='net',fee_treatment='separate',fee_amount=None,fee_asset=None,amount_sent=None,amount_received=None,fee_payer='recipient' if kind=='deposit' else 'sender',transfer_reference=None)
+        principal_amount='10',amount_basis='net',fee_treatment='separate',fee_amount=None,fee_asset=None,amount_sent=None,amount_received=None,fee_payer='recipient' if kind=='deposit' else 'sender',fee_account=None,fee_reference=None,transfer_reference=None)
     data.update(changes);return data
 
 
@@ -163,6 +164,100 @@ class CryptoBookTests(unittest.TestCase):
         self.assertEqual(self.book.summary()['documents'],0);self.assertEqual(self.book.summary()['operations'],[])
         self.confirm();self.assertTrue(self.book.confirm(self.doc['id'],revision=1,review=None,plan_hash='retry')['duplicate'])
         with CryptoBook(self.path) as reopened:self.assertEqual(reopened.summary()['documents'],1)
+
+    def test_transfer_fee_in_other_asset_charges_explicit_account_without_converting_principal(self):
+        outgoing=self.upload(extra='Retiro con fee en activo distinto')
+        out_review=transfer_review('withdrawal','Cuenta origen','fee-other-out',asset='ETH',principal_amount='10',
+            amount_sent='10',amount_received='10',fee_amount='0.0025',fee_asset='BNB',fee_payer='sender',
+            fee_account='Cuenta comisiones',fee_reference='fee-network-001')
+        self.confirm(outgoing,out_review)
+        incoming=self.upload(extra='Depósito principal igual')
+        self.confirm(incoming,transfer_review('deposit','Cuenta destino','fee-other-in',asset='ETH',principal_amount='10',txid='a'*64))
+        ids={op['event_id']:op['id'] for op in self.book.summary()['operations'] if op['kind'] in ('deposit','withdrawal')}
+        plan=self.book.transfer_plan(ids['fee-other-out'],ids['fee-other-in'],ownership_confirmed=True)
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.book.confirm_transfer(ids['fee-other-out'],ids['fee-other-in'],ownership_confirmed=True,plan_hash=plan['plan_hash'])
+        summary=self.book.summary()
+        out=next(op for op in summary['operations'] if op.get('event_id')=='fee-other-out')
+        fee=next(effect for effect in out['effects'] if effect['component']=='fee')
+        self.assertEqual((fee['asset'],fee['account'],fee['amount']),('BNB','cuenta comisiones','-0.0025'))
+        external={(x['account'],x['asset']):x['recorded_change'] for x in summary['external_asset_changes']}
+        self.assertEqual(external[('cuenta comisiones','BNB')],'-0.0025')
+        self.assertNotIn(('cuenta origen','ETH'),external)
+        self.assertEqual(sum(1 for op in summary['operations'] for effect in op['effects'] if effect['component']=='fee' and effect['asset']=='BNB'),1)
+
+    def test_cross_asset_fee_missing_account_reference_or_separate_treatment_stays_pending(self):
+        doc=self.upload(extra='Fee cruzada incompleta')
+        base=dict(asset='ETH',principal_amount='10',fee_amount='0.01',fee_asset='BNB',fee_payer='sender',fee_account='Cuenta fees',fee_reference='fee-ref')
+        variants=(dict(fee_account=None),dict(fee_reference=None),dict(fee_treatment='included',amount_sent='10',amount_received='10'),dict(amount_sent='10',amount_received='9'),dict(fee_asset='ETH',fee_treatment='included',fee_amount='1',amount_sent='10',amount_received='9',fee_account='Otra cuenta',fee_reference='fee-ref'))
+        for index,changes in enumerate(variants):
+            r=transfer_review('withdrawal','Cuenta A','fee-invalid-'+str(index),**(base|changes))
+            result=self.book.preview(doc['id'],review=r)
+            self.assertFalse(result['can_confirm'],result)
+            self.assertTrue(result['issues'])
+        unknown=transfer_review('withdrawal','Cuenta A','fee-unknown',asset='ETH',principal_amount='10',fee_amount=None,fee_asset=None)
+        prepared=self.book.preview(doc['id'],review=unknown)
+        self.assertTrue(prepared['can_confirm'],prepared['issues'])
+        self.confirm(doc,unknown)
+        operation=self.book.summary()['operations'][0]
+        self.assertIsNone(operation['fee_amount']);self.assertFalse(any(e['component']=='fee' for e in operation['effects']))
+
+    def test_platform_paid_cross_asset_fee_is_not_charged_to_own_account(self):
+        doc=self.upload(extra='La plataforma declara soportar fee BNB')
+        row=transfer_review('withdrawal','Cuenta origen','fee-platform',asset='ETH',principal_amount='10',
+            fee_amount='0.01',fee_asset='BNB',fee_payer='platform',fee_account='Cuenta plataforma fees',fee_reference='platform-fee-ref')
+        plan=self.book.preview(doc['id'],review=row)
+        self.assertFalse(plan['can_confirm'])
+        self.assertTrue(any('plataforma' in issue for issue in plan['issues']))
+        self.assertEqual(self.book.summary()['operations'],[])
+
+    def test_legacy_confirmed_transfer_without_new_fee_fields_remains_idempotent(self):
+        row=transfer_review('withdrawal','Cuenta origen','legacy-fee-schema',fee_amount=None,fee_asset=None)
+        first=self.upload(extra='Operación previa al esquema de fee_account')
+        confirmed=self.confirm(first,row)
+        stored=self.book.db.execute('SELECT canonical_json FROM crypto_operations WHERE id=?',(confirmed['operation_id'],)).fetchone()[0]
+        legacy=json.loads(stored);legacy.pop('fee_account');legacy.pop('fee_reference')
+        self.book.db.execute('UPDATE crypto_operations SET canonical_json=? WHERE id=?',(json.dumps(legacy,sort_keys=True),confirmed['operation_id']))
+
+        second=self.upload(extra='Nueva evidencia de la misma operación heredada')
+        plan=self.book.preview(second['id'],review=row)
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.assertTrue(plan['duplicate_operation'])
+        result=self.book.confirm(second['id'],revision=second['revision'],review=row,plan_hash=plan['plan_hash'])
+        self.assertTrue(result['duplicate_operation'])
+        summary=self.book.summary()
+        self.assertEqual(len(summary['operations']),1)
+        self.assertEqual(len(summary['operations'][0]['sources']),2)
+
+    def test_duplicate_cross_asset_fee_reference_blocks_second_charge(self):
+        first=self.upload(extra='Primer evento fee')
+        r1=transfer_review('withdrawal','Cuenta A','fee-ref-first',asset='ETH',principal_amount='10',fee_amount='0.01',fee_asset='BNB',fee_payer='sender',fee_account='Cuenta fees',fee_reference='charge-001')
+        self.confirm(first,r1)
+        second=self.upload(extra='Segundo evento repite la misma fee')
+        r2=transfer_review('withdrawal','Cuenta B','fee-ref-second',asset='ETH',principal_amount='5',fee_amount='0.01',fee_asset='BNB',fee_payer='sender',fee_account='Cuenta fees',fee_reference='CHARGE-001')
+        blocked=self.book.preview(second['id'],review=r2)
+        self.assertFalse(blocked['can_confirm']);self.assertIn('no se duplica',blocked['issues'][0])
+        summary=self.book.summary()
+        self.assertEqual(len(summary['operations']),1)
+        external={x['asset']:x['recorded_change'] for x in summary['external_asset_changes']}
+        self.assertEqual(external,{'ETH':'-10','BNB':'-0.01'})
+
+    def test_cross_asset_fee_confirmation_rolls_back_and_retry_is_idempotent(self):
+        doc=self.upload(extra='Rollback de cargo en activo distinto')
+        r=transfer_review('withdrawal','Cuenta origen','fee-rollback',asset='ETH',principal_amount='3',fee_amount='0.004',fee_asset='BNB',fee_payer='sender',fee_account='Cuenta fees',fee_reference='fee-rollback-ref')
+        plan=self.book.preview(doc['id'],review=r);self.assertTrue(plan['can_confirm'],plan['issues'])
+        save=self.book._save_evidence
+        def fail_after_write(*args):save(*args);raise ValueError('fallo tras guardar evidencia de comisión')
+        with patch.object(self.book,'_save_evidence',side_effect=fail_after_write):
+            with self.assertRaisesRegex(ValueError,'fallo tras guardar evidencia'):
+                self.book.confirm(doc['id'],revision=doc['revision'],review=r,plan_hash=plan['plan_hash'])
+        self.assertEqual(self.book.summary()['operations'],[])
+        self.assertEqual(self.book.summary()['documents'],0)
+        self.confirm(doc,r)
+        summary=self.book.summary()
+        self.assertEqual(len(summary['operations']),1)
+        external={(x['account'],x['asset']):x['recorded_change'] for x in summary['external_asset_changes']}
+        self.assertEqual(external,{('cuenta fees','BNB'):'-0.004',('cuenta origen','ETH'):'-3'})
 
     def test_revision_hash_and_new_operation_invalidate_stale_plan(self):
         p=self.book.preview(self.doc['id'],review=review())
