@@ -837,3 +837,10 @@
 - Chrome fue repetido después del ajuste de interfaz: flujo cripto y selección/confirmación de tramos aprobados en escritorio/móvil; también smoke de Nu y traspasos bancarios. `py_compile`, `node --check` y `git diff --check` aprobados.
 - Actions inicial sobre SHA `2b50ce8` pasó las 729 pruebas y falló en el paso conjunto de Chrome con timeout de 20 s, sin indicar qué smoke. Se elevó el timeout CDP a 60 s para Nu/traspasos/cripto y se añadieron marcas de etapa al workflow. Los tres smokes pasaron localmente después; pendiente repetir Actions sobre el nuevo SHA.
 - Fuera de alcance: puentes, conversiones, redes/activos distintos, montos/base neto-bruto distintos, diferencias no explicadas, comisiones incluidas/desconocidas y operaciones sin TXID. No hay lectura blockchain, saldo global ni prueba independiente de propiedad. Issue #2 sigue abierto; sin documentos/datos personales ni costo operativo.
+
+## 2026-12-02 — Respuesta obsoleta al preparar tramos
+
+- Hallazgo en PR #4: la selección podía cambiar mientras esperaba `group-plan`; una respuesta tardía restauraba el plan anterior y permitía confirmar patas distintas a las visibles.
+- Se versionan cambios de selección y confirmación de propiedad; cada respuesta se descarta si la versión o el snapshot IDs/propiedad difieren. El plan preparado se vuelve a validar antes de confirmar y envía exclusivamente los IDs del snapshot verificado.
+- Smoke Chrome añade respuesta HTTP retenida: inicia plan para retiro+A+B, cambia a retiro+A+C antes de liberar respuesta, verifica que no queda confirmación antigua, vuelve a preparar y confirma A+C. Aserta que B no aparece en payload/grupo conciliado.
+- Pendiente: ejecutar suite de navegador local y Actions para nuevo SHA; contestar/resolver hallazgo solo tras validación remota aprobada. PR #4 e issue #2 permanecen abiertos.

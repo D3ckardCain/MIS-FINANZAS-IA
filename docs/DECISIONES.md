@@ -257,3 +257,10 @@
 **Compatibilidad:** todas las patas tienen TXID publicado, mismo activo/red/base neto-bruto, lados con cuentas distintas y propiedad de todas las cuentas confirmada. Totales calculados con el sumador Decimal exacto; solo igualdad exacta admite confirmación. Las patas conservan fechas, evidencia, TXID y fees independientes.
 **Control/persistencia:** grupo y miembros se confirman dentro de una transacción SQLite. Hash del libro invalida planes stale; ID de grupo determinista y operación única entre grupo/enlaces simples bloquean duplicación/reuso. El principal de todas las patas enlazadas se excluye del cambio externo; fees permanecen.
 **Límites:** diferencias no explicadas, TXID ausente, tratamiento de fee no confirmado, puentes, cambios de red, conversiones, varias monedas y cadenas sin modelo quedan pendientes. No consulta blockchain ni prueba propiedad fuera de la declaración explícita. El selector se ofrece en escritorio y móvil; la validación local del navegador no equivale a aprobación remota de CI.
+
+
+## D035 — Versión de selección para confirmar tramos cripto
+
+**Problema:** una respuesta demorada de `group-plan` podía restaurar en la interfaz un plan calculado para patas anteriores a la selección visible. El plan podía confirmar A+B aunque el usuario ya había cambiado a A+C.
+**Control:** cambios en patas o propiedad avanzan un contador de versión. Cada petición guarda versión y snapshot de IDs/propiedad; su respuesta solo se muestra si ambos siguen iguales. El estado preparado guarda ese snapshot y versión, y el handler de confirmación los compara de nuevo antes de enviar IDs y hash. La petición de confirmación usa los IDs del snapshot verificado.
+**Prueba:** Chrome retiene la respuesta HTTP de `group-plan`, cambia selección de retiro+A+B a retiro+A+C, libera la respuesta y comprueba que no aparece botón de confirmar. Luego prepara y confirma A+C; el payload observado y grupo final no contienen B. No es agrupación automática.

@@ -21,7 +21,8 @@ if __name__=='__main__':
             for platform,kind,event,amount,txid in (
                 ('BingX','Withdrawal','tranche-out','10','f'),
                 ('Pionex','Deposit','tranche-in-a','4','1'),
-                ('Pionex','Deposit','tranche-in-b','6','2')):
+                ('Pionex','Deposit','tranche-in-b','6','2'),
+                ('Pionex','Deposit','tranche-in-c','6','3')):
                 transfer=[platform,'Type: '+kind,'Transaction ID: platform-'+event,'Event ID: '+event,
                     'TXID: '+txid*64,'Network: Ethereum','Amount: '+amount+' USDT','Fee: 0.1 USDT',
                     'Time: 2026-01-06 12:00:00','Status: Completed']

@@ -93,8 +93,10 @@ function renderTransferGroupSelection(data,target){
   panel.append(el('p','Selecciona manualmente cada pata. Se acepta un retiro frente a varios depósitos o varios retiros frente a un depósito, solo con total Decimal exacto, mismo activo/red/base y propiedad confirmada. No se agrupa por importes coincidentes.','footnote'));
   const ownership=el('input');ownership.type='checkbox';ownership.setAttribute('aria-label','Acredito propiedad de todas las cuentas seleccionadas');
   const ownLabel=el('label','Declaro que controlo todas las cuentas seleccionadas','transfer-ownership');ownLabel.append(ownership);panel.append(ownLabel);
-  const selections={withdrawal:[],deposit:[]},result=el('div');let prepared=null;
-  const invalidate=()=>{prepared=null;result.replaceChildren();};ownership.onchange=invalidate;
+  const selections={withdrawal:[],deposit:[]},result=el('div');let prepared=null,selectionVersion=0;
+  const currentSelection=()=>({outgoing_ids:selections.withdrawal.filter(x=>x.checked).map(x=>x.value).sort(),incoming_ids:selections.deposit.filter(x=>x.checked).map(x=>x.value).sort(),ownership_confirmed:ownership.checked});
+  const sameSelection=(a,b)=>a&&b&&a.ownership_confirmed===b.ownership_confirmed&&JSON.stringify(a.outgoing_ids)===JSON.stringify(b.outgoing_ids)&&JSON.stringify(a.incoming_ids)===JSON.stringify(b.incoming_ids);
+  const invalidate=()=>{selectionVersion++;prepared=null;result.replaceChildren();};ownership.onchange=invalidate;
   function side(kind,items){
     const fieldset=document.createElement('fieldset');fieldset.className='transfer-group-legs';
     fieldset.append(el('legend',kind==='withdrawal'?'Retiros seleccionables':'Depósitos seleccionables'));
@@ -110,15 +112,19 @@ function renderTransferGroupSelection(data,target){
   const sides=el('div',undefined,'transfer-group-columns');sides.append(side('withdrawal',withdrawals),side('deposit',deposits));
   const planButton=el('button','Preparar selección explícita');planButton.onclick=()=>run(async()=>{
     if(!ownership.checked)throw new Error('Confirma que controlas todas las cuentas seleccionadas.');
-    const outgoing_ids=selections.withdrawal.filter(x=>x.checked).map(x=>x.value),incoming_ids=selections.deposit.filter(x=>x.checked).map(x=>x.value);
-    prepared=await api('/api/crypto/transfers/group-plan',{outgoing_ids,incoming_ids,ownership_confirmed:true});result.replaceChildren();
+    const version=selectionVersion,selection=currentSelection();
+    const response=await api('/api/crypto/transfers/group-plan',{outgoing_ids:selection.outgoing_ids,incoming_ids:selection.incoming_ids,ownership_confirmed:selection.ownership_confirmed});
+    if(version!==selectionVersion||!sameSelection(selection,currentSelection()))return;
+    prepared={...response,selection,selectionVersion:version};result.replaceChildren();
     for(const issue of prepared.issues||[])result.append(el('p',issue,'alert'));
     if(!prepared.can_confirm)return;
     renderObject({retiros:prepared.outgoing_ids.length,depositos:prepared.incoming_ids.length,principal_retiro:prepared.outgoing_total,principal_deposito:prepared.incoming_total,activo:prepared.asset,red:prepared.network,base:prepared.amount_basis},result);
     const confirmGroup=el('button','Confirmar traspaso por tramos','primary');confirmGroup.onclick=()=>run(async()=>{
-      if(!prepared||!ownership.checked)throw new Error('Vuelve a acreditar la propiedad y preparar la selección.');
+      const plan=prepared;
+      if(!plan||plan.selectionVersion!==selectionVersion||!sameSelection(plan.selection,currentSelection())){invalidate();throw new Error('La selección o propiedad cambió. Prepara de nuevo el traspaso.');}
       if(!confirm('Confirmar la selección completa de traspaso por tramos?'))return;
-      await api('/api/crypto/transfers/group-confirm',{outgoing_ids:prepared.outgoing_ids,incoming_ids:prepared.incoming_ids,ownership_confirmed:true,plan_hash:prepared.plan_hash});await openCryptoBook();
+      if(plan.selectionVersion!==selectionVersion||!sameSelection(plan.selection,currentSelection())){invalidate();throw new Error('La selección o propiedad cambió. Prepara de nuevo el traspaso.');}
+      await api('/api/crypto/transfers/group-confirm',{outgoing_ids:plan.selection.outgoing_ids,incoming_ids:plan.selection.incoming_ids,ownership_confirmed:plan.selection.ownership_confirmed,plan_hash:plan.plan_hash});await openCryptoBook();
     });result.append(confirmGroup);
   });
   panel.append(sides,planButton,result);target.append(panel);
