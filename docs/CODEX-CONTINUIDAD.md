@@ -14,7 +14,7 @@ Base de código/documentación: `d6e71c379a4359f44be03327862ca577a919b696` en `m
 
 ## Tarea actual y alcance de esta rama
 
-Implementar traspasos propios por tramos con selección expresa de todas las patas: uno-a-varios o varios-a-uno, propiedad confirmada, activo/red/base compartidos, igualdad Decimal exacta, TXID/fecha/evidencia/fee por pata, confirmación atómica versionada, reintento idempotente y bloqueo de reuso. Las pruebas locales de libro/API reportadas para el código actual son 41 aprobadas; Chrome de cripto escritorio/móvil pasó con datos ficticios y capturas inspeccionadas. Falta repetir verificaciones finales tras documentar, publicar y esperar Actions para el SHA final.
+Implementar traspasos propios por tramos con selección expresa de todas las patas: uno-a-varios o varios-a-uno, propiedad confirmada, activo/red/base compartidos, igualdad Decimal exacta, TXID/fecha/evidencia/fee por pata, confirmación atómica versionada, reintento idempotente y bloqueo de reuso. Implementación y validación local completas: 729 pruebas totales (41 cripto/libro/API), Chrome escritorio/móvil y comprobaciones estáticas aprobadas. La rama está publicada como PR #4; queda esperar Actions para el SHA final y revisión antes de integrar.
 
 El archivo `borradores/cripto-traspasos-wallets-incompleto.patch` se conserva como evidencia histórica sin aplicar literalmente: el diseño funcional se implementó en el módulo existente y con el catálogo actual. La descripción/criterios del borrador quedan supersedidos por `docs/DECISIONES.md` D033/D034 y `docs/REGISTRO-CRIPTO.md`; no reutilizar sus referencias a un módulo ausente.
 
