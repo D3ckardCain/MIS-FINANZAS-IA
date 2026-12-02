@@ -30,7 +30,7 @@ const labels = {
   min_amount:'Importe mínimo',max_balance_per_client:'Saldo máximo por cliente',commission:'Comisión',before_tax:'Antes de impuestos',
   conditions:'Condiciones publicadas',note:'Alcance',source_organization:'Institución fuente',source_url:'Fuente oficial',source_page:'Página fuente',
   source_calculated_on:'Fecha de cálculo de la fuente',supertasas_empresarial:'SuperTasas Empresarial',
-  persona_moral:'Persona moral',every_28_days:'Cada 28 días',on_demand:'A la vista',
+  persona_moral:'Persona moral',every_28_days:'Cada 28 días',on_demand:'A la vista',source_unspecified:'Frecuencia no especificada en la ficha',
   gat_nominal_reported:'GAT nominal publicado', gat_real_reported:'GAT real publicado',
   interest:'Interés', withholding:'Retención', fees:'Comisiones', vat:'IVA', isr:'ISR',
   cash_withdrawals:'Retiros en efectivo',other_charges:'Otros cargos',

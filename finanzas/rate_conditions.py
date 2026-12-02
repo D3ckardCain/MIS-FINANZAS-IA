@@ -59,11 +59,11 @@ _COMMON = dict(
 
 
 PUBLISHED_CONDITIONS = (
-    RateCondition(**_COMMON, term_days=364, payout_mode="maturity", annual_rate=Decimal("9.00"), gat_nominal=Decimal("9.00"), gat_real=Decimal("5.06")),
+    RateCondition(**_COMMON, term_days=364, payout_mode="source_unspecified", annual_rate=Decimal("9.00"), gat_nominal=Decimal("9.00"), gat_real=Decimal("5.06")),
     RateCondition(**_COMMON, term_days=364, payout_mode="every_28_days", annual_rate=Decimal("8.40"), gat_nominal=Decimal("8.73"), gat_real=Decimal("4.80")),
-    RateCondition(**_COMMON, term_days=182, payout_mode="maturity", annual_rate=Decimal("8.20"), gat_nominal=Decimal("8.37"), gat_real=Decimal("4.45")),
-    RateCondition(**_COMMON, term_days=91, payout_mode="maturity", annual_rate=Decimal("7.60"), gat_nominal=Decimal("7.82"), gat_real=Decimal("3.92")),
-    RateCondition(**_COMMON, term_days=28, payout_mode="maturity", annual_rate=Decimal("7.00"), gat_nominal=Decimal("7.23"), gat_real=Decimal("3.35")),
+    RateCondition(**_COMMON, term_days=182, payout_mode="source_unspecified", annual_rate=Decimal("8.20"), gat_nominal=Decimal("8.37"), gat_real=Decimal("4.45")),
+    RateCondition(**_COMMON, term_days=91, payout_mode="source_unspecified", annual_rate=Decimal("7.60"), gat_nominal=Decimal("7.82"), gat_real=Decimal("3.92")),
+    RateCondition(**_COMMON, term_days=28, payout_mode="source_unspecified", annual_rate=Decimal("7.00"), gat_nominal=Decimal("7.23"), gat_real=Decimal("3.35")),
     RateCondition(**_COMMON, term_days=None, payout_mode="on_demand", annual_rate=Decimal("6.90"), gat_nominal=Decimal("7.12"), gat_real=Decimal("3.25")),
 )
 

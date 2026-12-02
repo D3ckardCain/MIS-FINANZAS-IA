@@ -10,7 +10,7 @@ from finanzas.rate_conditions import (
 def find(**overrides):
     values=dict(product_id='supertasas_empresarial',customer_segment='persona_moral',
         operation_date=date(2026,4,15),amount=D('100'),client_total_balance=D('100'),
-        term_days=364,payout_mode='maturity')
+        term_days=364,payout_mode='source_unspecified')
     values.update(overrides)
     return find_published_condition(**values)
 
@@ -24,14 +24,18 @@ class HistoricalRateConditionsTests(unittest.TestCase):
         self.assertTrue(all(row['source_page']==16 and row['source_url'].startswith('https://') for row in data['conditions']))
 
     def test_selects_exact_term_and_interest_payout_mode(self):
-        at_maturity=find();every_28=find(payout_mode='every_28_days')
-        self.assertEqual(at_maturity.annual_rate,D('9.00'))
+        unspecified=find();every_28=find(payout_mode='every_28_days')
+        self.assertEqual(unspecified.annual_rate,D('9.00'))
         self.assertEqual(every_28.annual_rate,D('8.40'))
         self.assertEqual(every_28.gat_nominal,D('8.73'))
         self.assertEqual(find(term_days=182).annual_rate,D('8.20'))
         self.assertEqual(find(term_days=91).annual_rate,D('7.60'))
         self.assertEqual(find(term_days=28).annual_rate,D('7.00'))
         self.assertEqual(find(term_days=None,payout_mode='on_demand').annual_rate,D('6.90'))
+
+    def test_does_not_infer_maturity_payment_when_source_omits_frequency(self):
+        self.assertIsNone(find(payout_mode='maturity'))
+        self.assertEqual(find().payout_mode,'source_unspecified')
 
     def test_wrong_segment_term_or_expired_date_has_no_fallback(self):
         self.assertIsNone(find(customer_segment='persona_fisica'))
