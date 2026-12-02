@@ -47,3 +47,10 @@ Limitaciones: puentes/conversiones, fees en otro activo o no acreditadas, difere
 `main` remoto: `13aa82f4e50e248268b9cd0ecf108ca8e8946606`; PR #5 integrado con Actions aprobado para HEAD `6108955b818b233215cbb2e86232fdf1d1693f25`. Issue #2 permanece abierto. La rama `codex/historical-terms-provenance` parte de este main. El checkout local conserva cambios anteriores de PR #5 contra refs viejos; no se usó reset/clean ni se cambiaron permisos. Tesseract local 5.5.5/Leptonica 1.87.0 según `docs/ENTORNO-TESSERACT-WINDOWS.md`.
 
 Tasas/reinversión: Hey ya entrega contratos fechados y propuestas con evidencia; SuperTasas expone tasas y proyecciones; el ledger soporta vínculos explícitos de reinversión. El cambio normaliza su procedencia y estatus sin calcular rendimiento. 739 tests OK y Chrome desktop/móvil Nu/traspasos/cripto OK; CI/Actions del PR nuevo queda pendiente. Limitaciones y siguiente alcance, en D038/PLAN: catálogo de condiciones históricas oficiales (vigencia, plazos, topes, escalones y elegibilidad) y fixture visual específico de términos Hey/SuperTasas.
+
+
+## Continuidad — catálogo de tasas (2026-12-02)
+
+Corrección de estado: PR #6 fue fusionado por squash en `main` como `53534e0b016a8f65097e3c35f4142d7230c57ea2`; Actions aprobó el HEAD `261734d4b7608370d01ab39fad9b72a078e5c012` (run 46842471692). Issue #2 sigue abierto.
+
+Siguiente rama remota: `codex/supertasas-historical-terms`, desde `main` `53534e0`. Implementa una ficha oficial con vigencia abril 2026 para SuperTasas Empresarial, persona moral. Suite completa 746 OK (739 base + 7), Chrome desktop/móvil para catálogo y los tres flujos Nu/traspasos/cripto aprobados en Actions run 46846220318 para código SHA `6f22b264d8ab63648c7876db4cafe6334735fb24`. Primera ejecución local tuvo `ConnectionResetError`, repetición completa pasó. Un commit documental posterior volverá a correr Actions en su SHA final. Frecuencias no publicadas siguen desconocidas. No se aplica a otras cuentas/fechas ni calcula intereses. El checkout local sigue en refs antiguos; preservar sin reset/clean ni cambios ACL; publicación mediante GitHub API.

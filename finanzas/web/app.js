@@ -24,6 +24,13 @@ const labels = {
   rate_status:'Estado de la tasa',projected_yield_status:'Clasificación del rendimiento proyectado',
   realized_yield:'Rendimiento realizado conciliado',reinvested_amount:'Importe reinvertido confirmado',
   reinvestment_status:'Estado de reinversión',
+  product_id:'Identificador de producto',product_name:'Producto publicado',customer_segment:'Segmento',currency:'Moneda',
+  valid_from:'Oferta válida desde',valid_to:'Oferta válida hasta',calculated_on:'Calculada al',term_days:'Plazo (días)',
+  payout_mode:'Frecuencia de pago',annual_rate:'Tasa anual fija (%)',gat_nominal:'GAT nominal (%)',gat_real:'GAT real (%)',
+  min_amount:'Importe mínimo',max_balance_per_client:'Saldo máximo por cliente',commission:'Comisión',before_tax:'Antes de impuestos',
+  conditions:'Condiciones publicadas',note:'Alcance',source_organization:'Institución fuente',source_url:'Fuente oficial',source_page:'Página fuente',
+  source_calculated_on:'Fecha de cálculo de la fuente',supertasas_empresarial:'SuperTasas Empresarial',
+  persona_moral:'Persona moral',every_28_days:'Cada 28 días',on_demand:'A la vista',source_unspecified:'Frecuencia no especificada en la ficha',
   gat_nominal_reported:'GAT nominal publicado', gat_real_reported:'GAT real publicado',
   interest:'Interés', withholding:'Retención', fees:'Comisiones', vat:'IVA', isr:'ISR',
   cash_withdrawals:'Retiros en efectivo',other_charges:'Otros cargos',
@@ -78,7 +85,7 @@ const labels = {
   evidence_id:'Identificador de evidencia', name:'Campo', operation_kind:'Tipo de operación',
   timezone:'Zona horaria', account:'Cuenta', source_lines:'Líneas de origen',
   principal:'Capital', principal_paid:'Capital pagado', interest_paid:'Interés pagado',
-  maturity:'Vencimiento', rate:'Tasa', start:'Inicio', end:'Fin', quantity:'Cantidad',
+  maturity:'Al vencimiento', rate:'Tasa', start:'Inicio', end:'Fin', quantity:'Cantidad',
   debit:'Cargo', credit:'Abono', investments:'Inversiones', reconciled:'Conciliación',
   cuenta_a_la_vista_remunerada:'Cuenta a la vista remunerada',
   candidate_requires_review:'Candidato pendiente de revisión', interest_received:'Interés cobrado',
@@ -175,7 +182,7 @@ function renderNavigation() {
 function showList() {
   financialPassword=null;
   $('overview').hidden = false; $('detail').hidden = true;
-  $('book').hidden = true; $('book-nav').classList.remove('selected');$('crypto').hidden=true;$('crypto-nav').classList.remove('selected');
+  $('book').hidden = true; $('book-nav').classList.remove('selected');$('crypto').hidden=true;$('crypto-nav').classList.remove('selected');$('rate-conditions').hidden=true;$('rate-nav').classList.remove('selected');
   $('page-title').textContent = selected ? name(selected) : 'Archivo financiero';
   $('crumb').textContent = selected ? name(selected) : 'Archivo financiero';
   renderNavigation(); renderDocuments();
@@ -216,7 +223,7 @@ function renderObject(data, container, level=0) {
     const val=data[key];
     if (Array.isArray(val) && !val.length) continue;
     const details=el('details',undefined,'data-section');
-    details.open = ['summary','rows','entries','observations','fields','movements','periods'].includes(key) && level<2;
+    details.open = ['summary','rows','entries','observations','fields','movements','periods','conditions'].includes(key) && level<2;
     details.append(el('summary',label(key)+(Array.isArray(val)?' · '+val.length:'')));
     const content=el('div',undefined,'nested');renderObject(val,content,level+1);details.append(content);container.append(details);
   }
@@ -628,7 +635,7 @@ function renderTransfers(data,target) {
 }
 async function openBook() {
   financialPassword=null;
-  $('crypto').hidden=true;$('crypto-nav').classList.remove('selected');
+  $('crypto').hidden=true;$('crypto-nav').classList.remove('selected');$('rate-conditions').hidden=true;$('rate-nav').classList.remove('selected');
   const [data,evolution,transfers]=await Promise.all([api('/api/book'),api('/api/book/evolution'),api('/api/book/transfers')]);
   selected=null;renderNavigation();
   $('overview').hidden=true;$('detail').hidden=true;$('book').hidden=false;
@@ -651,5 +658,36 @@ async function openBook() {
 }
 $('book-nav').onclick=()=>run(openBook);
 $('book-refresh').onclick=()=>run(openBook);
+function renderRateConditions(data,target){
+  target.replaceChildren(el('p',data.note,'footnote'));
+  const list=el('div',undefined,'condition-list');
+  for(const row of data.conditions){
+    const card=el('article',undefined,'condition-card');
+    const head=el('div',undefined,'condition-card-head');
+    const title=el('div');title.append(el('h2',row.term_days===null?'A la vista':String(row.term_days)+' días · '+value(row.payout_mode)));
+    title.append(el('p',row.product_name+' · '+value(row.customer_segment),'muted'));
+    head.append(title,el('strong',row.annual_rate+'%','condition-rate'));card.append(head);
+    const grid=el('dl',undefined,'condition-grid');
+    for(const key of ['valid_from','valid_to','calculated_on','currency','gat_nominal','gat_real','min_amount','max_balance_per_client','commission','before_tax','conditions']){
+      const field=el('div',undefined,key==='conditions'?'condition-field condition-terms':'condition-field');
+      field.append(el('dt',label(key)),el('dd',value(row[key])));grid.append(field);
+    }
+    card.append(grid);
+    const source=document.createElement('a');source.href=row.source_url;source.target='_blank';source.rel='noopener noreferrer';
+    source.textContent='Ver ficha oficial · página '+row.source_page;card.append(source);list.append(card);
+  }
+  target.append(list);
+}
+async function openRateConditions(){
+  financialPassword=null;
+  const data=await api('/api/rate-conditions');
+  $('notice').textContent='';
+  for(const id of ['overview','detail','book','crypto'])$(id).hidden=true;
+  $('book-nav').classList.remove('selected');$('crypto-nav').classList.remove('selected');$('all').classList.remove('selected');
+  $('rate-conditions').hidden=false;$('rate-nav').classList.add('selected');$('crumb').textContent='Tasas históricas';
+  renderRateConditions(data,$('rate-conditions-content'));
+}
+$('rate-nav').onclick=()=>run(openRateConditions);
+$('rate-refresh').onclick=()=>run(openRateConditions);
 run(async()=>{await refresh();showList();});
 window.addEventListener('focus',()=>{if(!busy)fetch('/api/state').then(r=>connection(r.ok)).catch(()=>connection(false));});

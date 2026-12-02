@@ -278,3 +278,8 @@ El usuario debe seleccionar explícitamente ambas patas, acreditar cuentas propi
 ## D038 — Procedencia histórica de términos y estimaciones
 
 Hey y SuperTasas etiquetan sus posiciones como observaciones documentales con documento, página/línea, corte y fechas contractuales publicadas. Fechas reportadas se preservan si se contradicen, pero no se afirman como período efectivo. Tasas son declaradas, nunca se aplican retrospectivamente para recalcular intereses. Importes proyectados son estimaciones; rendimiento realizado/reinversión confirmada permanecen desconocidos sin evidencia conciliada. No se completan condiciones no visibles; un catálogo futuro requiere fuentes oficiales fechadas por ejercicio y producto.
+
+
+## D039 — Condiciones históricas fechadas y segmentadas
+
+Una condición pública se identifica por producto, segmento legal, vigencia, fecha de cálculo/publicación, moneda, importe mínimo, saldo máximo por cliente, plazo, frecuencia de pago, tasa, GAT, comisiones y fuente/página oficial. No se resuelve la condición sin fecha, producto/segmento, plazo/frecuencia, importe y saldo total de cliente confirmados. Fecha fuera de la vigencia, otro segmento, dato ausente o ambigüedad deja el resultado sin coincidencia y sin fallback. La tasa y GAT publicados son referencia; no generan interés realizado ni sustituyen evidencia de cobro. Frecuencia de pago omitida por la fuente queda desconocida; no se infiere pago al vencimiento. Solo se registra una periodicidad cuando se publica explícitamente. El catálogo local no depende de red.

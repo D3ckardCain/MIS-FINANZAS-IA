@@ -864,3 +864,11 @@
 - Hey/SuperTasas ahora presentan localizador del documento, fecha de observación, fechas contractuales publicadas, tasa como observación, proyección como estimación y campos desconocidos para rendimiento realizado/reinversión. Contradicciones de fechas quedan visibles sin declarar vigencia válida.
 - Pruebas afectadas: 40 OK. Suite completa: 739 OK en 67.9 s (736 base + 3 nuevas). `node --check`, `py_compile`, `git diff --check` OK. Chrome real con datos ficticios: Nu, traspasos y cripto desktop/móvil OK. No hay fixture visual dedicado de términos Hey/SuperTasas.
 - Sin recalcular períodos históricos ni añadir condiciones comerciales sin fuente oficial fechada. Pendientes: escalones, topes, elegibilidad y vigencias externas históricas; revisión de reinversiones entre instituciones.
+
+
+## 2026-12-02 — Catálogo local fechado de tasas SuperTasas Empresarial
+
+- Se consultó la ficha pública oficial de Crediclub, folleto de abril 2026, página 16. Se documentaron tasas, GAT, plazos/frecuencia, mínimo, máximo por cliente y vigencia 01–30 abril 2026. Segmento publicado: persona moral.
+- Nuevo catálogo sin llamadas de red en ejecución, API local protegida y vista de escritorio/móvil. Tarjetas legibles muestran tasas, GAT, plazo/frecuencia, topes y fuente. La resolución interna requiere fecha, producto/segmento, plazo/frecuencia, importe y saldo global explícitos; fuera de vigencia/segmento/tope no hay fallback. Frecuencia omitida por la fuente permanece desconocida, sin inferir pago al vencimiento. Sin cálculo ni asociación automática a cuenta.
+- Pruebas de condiciones/API: 7 nuevas; 47 afectadas OK. Suite completa: 746 OK en 68.8 s (739 base + 7). La primera ejecución tuvo un `ConnectionResetError` local en HTTP; la repetición completa inmediata pasó. `node --check`, `py_compile`, `git diff --check` OK. Chrome real: vista de tasas móvil/escritorio, Nu, traspasos y cripto aprobados con fixtures ficticios. Actions run 46846220318 aprobó el SHA `6f22b264d8ab63648c7876db4cafe6334735fb24`; se repetirá para el SHA documental final.
+- Fuente directa, interpretación y límites en `docs/FUENTES-TASAS.md`. Tasas no se trasladan a persona física ni a fechas no cubiertas.
