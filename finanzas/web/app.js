@@ -271,7 +271,9 @@ function renderView() {
   } else $('view').append(el('p','Esta vista no pudo extraerse con el formato disponible. El original está conservado.','muted'));
 }
 async function openDocument(id) {
-  current=await api('/api/documents/'+id);const result=current.result;
+  current=await api('/api/documents/'+id);
+  heyReinvestmentSelectionVersion++;financialPlanSelectionVersion=heyReinvestmentSelectionVersion;
+  const result=current.result;
   if(['bingx','pionex'].includes(result.institution))lane='investments';
   $('crypto').hidden=true;$('crypto-nav').classList.remove('selected');
   $('overview').hidden=true;$('book').hidden=true;$('detail').hidden=false;$('notice').textContent='';

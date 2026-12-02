@@ -30,6 +30,12 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     await evaluate('document.querySelector("#documents .filename").click()');
     await until('financialPlan?.renewal_proposals?.length===1 && document.querySelector("#financial-plan")?.hidden===false');
     assert.equal(await evaluate('financialPlan.renewal_proposals[0].status'),'candidate_requires_review');
+    const initialCheckbox='[aria-label="Confirmar reinversión Hey 0000101 a 0000102"]';
+    await evaluate(`(()=>{const c=document.querySelector('${initialCheckbox}');c.checked=true;c.dispatchEvent(new Event('change'));document.querySelector("#all").click();})()`);
+    await until('document.querySelector("#documents .filename")!==null');
+    await evaluate('document.querySelector("#documents .filename").click()');
+    await until('financialPlan?.renewal_proposals?.length===1 && document.querySelector("#financial-plan")?.hidden===false');
+    assert.equal(await evaluate(`document.querySelector('${initialCheckbox}').checked`),false,'Reabrir documento descarta selección no aplicada');
     const checkbox='[aria-label="Confirmar reinversión Hey 0000101 a 0000102"]';
     assert.equal(await evaluate(`document.querySelector('${checkbox}').checked`),false);
     await evaluate(`(()=>{const c=document.querySelector('${checkbox}');c.checked=true;c.dispatchEvent(new Event('change'));})()`);
