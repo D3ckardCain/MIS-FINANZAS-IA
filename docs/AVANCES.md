@@ -901,8 +901,9 @@
 
 ## 2026-12-02 — Correcciones de revisión para comisiones cripto
 
-- Se atendieron los dos hallazgos P2 del PR #13: una fee en otro activo no justifica diferencias entre enviado/recibido del principal cuando ambos importes están acreditados; y la revisión de enlaces y tramos muestra cuenta efectiva por efecto, cuenta de cargo y referencia. Diferencias no explicadas permanecen pendientes.
-- Prueba regresiva para importes incompatibles; el smoke Chrome comprueba cuenta/ref y cuenta efectiva antes de confirmar pareja y tramo.
-- Suite completa local: **757/757 en 80.454 s**; módulo cripto/API: **54/54 en 12.124 s**, incluye OCR HTTP real; smoke Chrome cripto desktop/móvil. `node --check`, `py_compile` y `git diff --check` aprobados en la rama reconstruida. Fixtures ficticios/locales.
-- Entorno local: Python 3.11.9, SQLite 3.45.1, Pillow 13.0.0, pypdf 6.10.0, Tesseract 5.5.5, Leptonica 1.87.0 y modelos `eng`/`spa`; reproducción en `docs/ENTORNO-TESSERACT-WINDOWS.md`.
-- Actions y revisión del nuevo SHA pendientes. Checkout `main` y rama de recuperación intactos; PR #12 sustituido, issue #2 abierto.
+- Se atendieron tres hallazgos P2: las fees en otro activo no justifican diferencias de principal enviado/recibido cuando ambos son conocidos; la revisión de parejas y tramos muestra la cuenta efectiva por efecto y la cuenta/ref de cargo; cuenta y referencia de cargo se rechazan con fees de tratamiento incluido/desconocido.
+- Regresiones para principal contradictorio y cuenta incompatible con fee incluida. Smoke Chrome comprueba cuenta efectiva, cuenta y referencia antes de confirmar pareja y tramo.
+- Suite completa local: **757/757 en 78.372 s**; libro/API cripto: **54/54 en 12.155 s**, incluye OCR HTTP real. Chrome cripto escritorio/móvil, `node --check`, `py_compile` y `git diff --check` aprobados en clon de trabajo limpio, fixtures ficticios.
+- Entorno: Python 3.11.9, SQLite 3.45.1, Pillow 13.0.0, pypdf 6.10.0, Tesseract 5.5.5, Leptonica 1.87.0 y modelos `eng`/`spa`; guía en `docs/ENTORNO-TESSERACT-WINDOWS.md`.
+- Actions y nueva revisión del SHA final pendientes. Issue #2 permanece abierto; PR #12 sustituido. Checkout `main` y recuperación preservados. No se publicaron datos personales.
+
