@@ -516,7 +516,7 @@ function showPlan(plan) {
       const response=await api('/api/documents/'+documentId+'/plan',{revision,
         currency_confirmation:plan.currency_confirmation||null,cash_opening_confirmation:plan.cash_opening_confirmation||null,
         operation_review,password:financialPassword});
-      if(selectionVersion!==heyReinvestmentSelectionVersion || current?.id!==documentId || current?.revision!==documentRevision) {
+      if(selectionVersion!==heyReinvestmentSelectionVersion || current?.id!==documentId || current?.revision!==revision) {
         message('La selección de reinversión cambió durante la respuesta; el plan anterior se descartó. Aplica otra vez la selección visible.');return;
       }
       showPlan(response);
@@ -555,7 +555,7 @@ function showPlan(plan) {
 async function requestFinancialPlan(documentId,revision,payload) {
   const selectionVersion=heyReinvestmentSelectionVersion,documentRevision=revision??current?.revision;
   const response=await api('/api/documents/'+documentId+'/plan',payload);
-  if(selectionVersion!==heyReinvestmentSelectionVersion || current?.id!==documentId || current?.revision!==revision) {
+  if(selectionVersion!==heyReinvestmentSelectionVersion || current?.id!==documentId || current?.revision!==documentRevision) {
     message('La selección de reinversión cambió durante la respuesta; el plan anterior se descartó. Prepara otra vez la selección visible.');return null;
   }
   showPlan(response);return response;
