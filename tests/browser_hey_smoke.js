@@ -47,6 +47,8 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     };
     await holdNextPlan("[...document.querySelectorAll('#financial-plan button')].find(b=>b.textContent==='Aplicar revisión de renovaciones Hey').click()");
     await evaluate(`(()=>{const c=document.querySelector('${checkbox}');c.checked=true;c.dispatchEvent(new Event('change'));})()`);
+    await evaluate("[...document.querySelectorAll('#financial-plan button')].find(b=>b.textContent==='Aplicar revisión de renovaciones Hey').click()");
+    await until('financialPlan?.renewal_proposals?.[0]?.status==="confirmed_in_plan" && !document.querySelector("#confirm").hidden');
     await holdNextPlan('document.querySelector("#prepare").click()');
     await evaluate(`(()=>{const c=document.querySelector('${checkbox}');c.checked=true;c.dispatchEvent(new Event('change'));})()`);
     await evaluate("[...document.querySelectorAll('#financial-plan button')].find(b=>b.textContent==='Aplicar revisión de renovaciones Hey').click()");

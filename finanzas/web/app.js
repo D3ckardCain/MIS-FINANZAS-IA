@@ -1,6 +1,6 @@
 'use strict';
 const $ = id => document.getElementById(id);
-let state, current, financialPlan, financialPassword = null, selected = null, lane = 'debit', busy = false, heyReinvestmentSelectionVersion = 0;
+let state, current, financialPlan, financialPassword = null, selected = null, lane = 'debit', busy = false, heyReinvestmentSelectionVersion = 0, financialPlanSelectionVersion = 0;
 const labels = {
   nu_summary_observation:'Resumen global Nu observado',nu_changes_observation:'Cambios documentales por Cajita',nu_freeze_observations:'Congelamientos y liberaciones observados',
   cajitas_aggregate:'Cajitas · agregado',cajita:'Cajita',collateral:'Crédito con garantía',guarantee:'Garantía',
@@ -328,7 +328,7 @@ $('save-category').onclick=()=>run(async()=>{
   await api('/api/group',{institution:current.result.institution,category:$('category').value});await refresh();message('Categoría guardada.');
 });
 function showPlan(plan) {
-  financialPlan=plan;
+  financialPlan=plan;financialPlanSelectionVersion=heyReinvestmentSelectionVersion;
   const panel=$('financial-plan');panel.hidden=false;panel.replaceChildren();
   panel.append(el('h2',plan.status==='imported'?'Importación confirmada':plan.can_confirm?'Plan listo para confirmar':'Plan pendiente de resolver'));
   for(const issue of plan.issues)panel.append(el('p',issue,'alert'));
@@ -553,6 +553,9 @@ function showPlan(plan) {
   $('confirm').hidden=!plan.can_confirm;$('confirm').disabled=!plan.can_confirm;
 }
 async function requestFinancialPlan(documentId,revision,payload) {
+  if(financialPlanSelectionVersion!==heyReinvestmentSelectionVersion) {
+    message('La selección Hey cambió; aplica primero la revisión visible antes de continuar.');return null;
+  }
   const selectionVersion=heyReinvestmentSelectionVersion,documentRevision=revision??current?.revision;
   const response=await api('/api/documents/'+documentId+'/plan',payload);
   if(selectionVersion!==heyReinvestmentSelectionVersion || current?.id!==documentId || current?.revision!==documentRevision) {
@@ -561,6 +564,9 @@ async function requestFinancialPlan(documentId,revision,payload) {
   showPlan(response);return response;
 }
 $('prepare').onclick=()=>run(async()=>{
+  if(financialPlanSelectionVersion!==heyReinvestmentSelectionVersion) {
+    message('La selección Hey cambió; aplica primero la revisión visible antes de preparar el plan.');return;
+  }
   const documentId=current.id,revision=current.revision,selectionVersion=heyReinvestmentSelectionVersion;
   const response=await api('/api/documents/'+documentId+'/plan',{
     revision,currency_confirmation:financialPlan?.currency_confirmation||null,cash_opening_confirmation:financialPlan?.cash_opening_confirmation||null,operation_review:financialPlan?.operation_review||null,password:financialPassword});
