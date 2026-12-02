@@ -41,6 +41,8 @@ Dos fotos de la misma identidad y los mismos datos añaden evidencia a una sola 
 
 Una propuesta se muestra solo cuando existe un único par compatible de ida y vuelta. Si hay varias patas con el mismo TXID/principal, no se sugiere ni permite confirmar un enlace ambiguo; Registro cripto muestra el motivo pendiente. Sin TXID, activo/red/principal/base idénticos o con distinta red, activo, importe, fee que cambia el principal, tratamiento de comisión no separado, puentes, tramos o conversiones, se requiere más evidencia y no se crea una pareja.
 
+Para redes EVM reconocidas (Ethereum/ERC-20, Polygon, Arbitrum, Optimism, Base, BNB Smart Chain y otras indicadas explícitamente por el validador), se acepta TXID hexadecimal de 32 bytes con o sin `0x`. El valor escrito se conserva literalmente en la operación/evidencia. Solo la comparación de conciliación quita prefijo y normaliza mayúsculas en esas redes, de modo que formatos equivalentes producen un candidato único. No se aplica esa equivalencia a otras redes; el prefijo `0x` allí se rechaza y TXID con distinta representación permanece sin conciliar.
+
 El PnL realizado/no realizado, funding y beneficio de bot son observaciones de esas capturas; no se suman al registro spot ni se presentan como efectivo conciliado. Un resumen no se duplica con operaciones subyacentes. Futuros/contratos, bots y pagos requieren sus identificadores y campos específicos.
 
 ## Persistencia y alcance

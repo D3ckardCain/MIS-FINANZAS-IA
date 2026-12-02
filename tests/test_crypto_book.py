@@ -294,6 +294,53 @@ class CryptoBookTests(unittest.TestCase):
             r=transfer_review('withdrawal','Cuenta A','evento-7',**changes)
             self.assertFalse(self.book.preview(self.doc['id'],review=r)['can_confirm'])
 
+    def test_evm_txid_accepts_0x_and_preserves_the_published_value(self):
+        published='0x'+'aB'*32
+        doc=self.upload(extra='Retiro EVM con prefijo')
+        prepared=transfer_review('withdrawal','Cuenta EVM','evento-evm-prefijo',txid=published)
+        plan=self.book.preview(doc['id'],review=prepared)
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.book.confirm(doc['id'],revision=doc['revision'],review=prepared,plan_hash=plan['plan_hash'])
+        operation=next(x for x in self.book.summary()['operations'] if x['event_id']=='evento-evm-prefijo')
+        self.assertEqual(operation['txid'],published)
+
+    def test_malformed_evm_and_non_evm_0x_txids_are_rejected(self):
+        for network,txid in (('ethereum','0x'+'a'*63),('ethereum','0x'+'g'*64),('solana','0x'+'a'*64)):
+            doc=self.upload(extra='TXID inválido '+network+txid[-2:])
+            candidate=transfer_review('withdrawal','Cuenta A','evento-invalid-'+network+txid[-2:],network=network,txid=txid)
+            plan=self.book.preview(doc['id'],review=candidate)
+            self.assertFalse(plan['can_confirm'],(network,txid,plan['issues']))
+            self.assertTrue(any('TXID' in issue or 'hash' in issue for issue in plan['issues']))
+
+    def test_evm_txid_prefix_and_hex_case_variants_reconcile_once(self):
+        outgoing=self.upload(extra='Retiro con TXID EVM publicado')
+        outgoing_txid='0x'+'aB'*32
+        self.confirm(outgoing,transfer_review('withdrawal','Cuenta EVM A','evento-evm-out',txid=outgoing_txid))
+        incoming=self.upload(extra='Depósito con TXID EVM sin prefijo')
+        incoming_txid='AB'*32
+        self.confirm(incoming,transfer_review('deposit','Cuenta EVM B','evento-evm-in',txid=incoming_txid))
+        summary=self.book.summary()
+        self.assertEqual(len(summary['transfer_suggestions']),1)
+        self.assertEqual(summary['transfer_suggestions'][0]['txid'],outgoing_txid)
+        ids={op['kind']:op['id'] for op in summary['operations'] if op['kind'] in ('withdrawal','deposit')}
+        plan=self.book.transfer_plan(ids['withdrawal'],ids['deposit'],ownership_confirmed=True)
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.book.confirm_transfer(ids['withdrawal'],ids['deposit'],ownership_confirmed=True,plan_hash=plan['plan_hash'])
+        linked=self.book.summary()
+        self.assertEqual(len(linked['transfers']),1);self.assertEqual(linked['pending_transfer_operations'],0)
+        self.assertEqual({op['txid'] for op in linked['operations'] if op['kind'] in ('withdrawal','deposit')},{outgoing_txid,incoming_txid})
+
+    def test_non_evm_txid_case_is_not_normalized_as_an_evm_hash(self):
+        outgoing=self.upload(extra='Retiro red no EVM')
+        self.confirm(outgoing,transfer_review('withdrawal','Cuenta no EVM A','evento-nonevm-out',network='solana',txid='a'*64))
+        incoming=self.upload(extra='Depósito red no EVM')
+        self.confirm(incoming,transfer_review('deposit','Cuenta no EVM B','evento-nonevm-in',network='solana',txid='A'*64))
+        self.assertEqual(self.book.transfer_suggestions(),[])
+        ids={op['kind']:op['id'] for op in self.book.summary()['operations'] if op['kind'] in ('withdrawal','deposit')}
+        plan=self.book.transfer_plan(ids['withdrawal'],ids['deposit'],ownership_confirmed=True)
+        self.assertFalse(plan['can_confirm'])
+        self.assertTrue(any('txid' in issue for issue in plan['issues']))
+
 
 class CryptoHttpTests(unittest.TestCase):
     setUp=test_intake.LocalHttpTests.setUp

@@ -21,6 +21,23 @@ _FIELDS={
     'derivative':{'order_id','trade_id','pair','contracts','contracts_unit','settlement_asset','realized_pnl','unrealized_pnl','funding','fee_amount','fee_asset'},
     'bot_summary':{'bot_id','profit_amount','asset'},
 }
+_EVM_NETWORKS=frozenset({
+    'ethereum','ethereum mainnet','eth','erc20','polygon','polygon pos','polygon mainnet','matic',
+    'arbitrum','arbitrum one','arbitrum one (arb)','optimism','optimism mainnet','op mainnet',
+    'base','base mainnet','bsc','bnb smart chain','binance smart chain','bep20',
+    'avalanche c-chain','avax c-chain','avalanche c chain','fantom','fantom opera','ftm',
+    'gnosis','gnosis chain','xdai','celo','linea','scroll','zksync era','zksync era mainnet',
+    'mantle','blast','opbnb','cronos','moonbeam','moonriver','harmony','aurora','metis',
+    'polygon zkevm','kava evm','mode','taiko','sei evm','world chain','ink'
+})
+
+
+def _txid_key(network,txid):
+    """Normaliza solo hashes EVM conocidos para compararlos; conserva la evidencia aparte."""
+    if txid is None:return None
+    if network in _EVM_NETWORKS:
+        return txid[2:].casefold() if txid[:2].casefold()=='0x' else txid.casefold()
+    return txid
 
 
 def _text(value,label,limit=120):
@@ -81,7 +98,11 @@ def _canonical(platform,r):
             principal_amount=_amount(r['principal_amount'],positive=True),amount_basis=r['amount_basis'],fee_treatment=r['fee_treatment'])
         if data['amount_basis'] not in ('net','gross'):raise ValueError('Indica si el principal acreditado/enviado es neto o bruto.')
         if data['fee_treatment'] not in ('separate','included','unknown'):raise ValueError('Indica si la comisión es un cargo separado, está incluida en el principal o es desconocida.')
-        if data['txid'] is not None and not re.fullmatch(r'[A-Fa-f0-9]{16,200}',data['txid']):raise ValueError('TXID debe conservarse como hash hexadecimal; eventos internos requieren el flujo específico pendiente.')
+        if data['txid'] is not None:
+            if data['network'] in _EVM_NETWORKS:
+                if not re.fullmatch(r'(?:0x)?[A-Fa-f0-9]{64}',data['txid']):raise ValueError('En redes EVM el TXID debe ser un hash de 32 bytes hexadecimal, con o sin prefijo 0x.')
+            elif not re.fullmatch(r'[A-Fa-f0-9]{16,200}',data['txid']):
+                raise ValueError('TXID debe conservarse como hash hexadecimal; el formato 0x solo se admite en redes EVM.')
         if platform=='wallet' and data['txid'] is None:raise ValueError('Wallet requiere TXID publicado; transferencias internas no se concilian en este flujo.')
         amount=Decimal(data['principal_amount']);effect(data['asset'],amount if kind=='deposit' else amount.copy_negate(),'transfer_principal')
         identity=(kind,data['network'],data['transaction_id'],data['event_id'])
@@ -183,7 +204,7 @@ class CryptoBook:
         for oid,o in outgoing:
             for iid,i in incoming:
                 if (o['platform'],o['account'])==(i['platform'],i['account']):continue
-                if (o['asset'],o['network'],o['principal_amount'],o['amount_basis'],o['txid'])==(i['asset'],i['network'],i['principal_amount'],i['amount_basis'],i['txid']) and o['txid'] is not None:
+                if (o['asset'],o['network'],o['principal_amount'],o['amount_basis'])==(i['asset'],i['network'],i['principal_amount'],i['amount_basis']) and o['txid'] is not None and _txid_key(o['network'],o['txid'])==_txid_key(i['network'],i['txid']):
                     candidates.append(dict(outgoing_id=oid,incoming_id=iid,asset=o['asset'],network=o['network'],principal=o['principal_amount'],amount_basis=o['amount_basis'],txid=o['txid'],outgoing_account=o['platform']+':'+o['account'],incoming_account=i['platform']+':'+i['account']))
         return candidates
     def transfer_suggestions(self):
@@ -223,8 +244,9 @@ class CryptoBook:
         if len(rows)==2:
             a,b=rows[0][1],rows[1][1]
             if (a['platform'],a['account'])==(b['platform'],b['account']):issues.append('El origen y destino deben ser cuentas distintas.')
-            for k in ('asset','network','principal_amount','amount_basis','txid'):
+            for k in ('asset','network','principal_amount','amount_basis'):
                 if a[k]!=b[k]:issues.append('No coincide '+k+'; no se infiere red, puente, comisión ni conversión.')
+            if a['txid'] is not None and _txid_key(a['network'],a['txid'])!=_txid_key(b['network'],b['txid']):issues.append('No coincide txid; no se infiere red, puente, comisión ni conversión.')
             if a['txid'] is None:issues.append('TXID ausente: traslado interno fuera del flujo admitido.')
             matches=self._transfer_candidates()
             selected=next((candidate for candidate in matches if candidate['outgoing_id']==outgoing_id and candidate['incoming_id']==incoming_id),None)
