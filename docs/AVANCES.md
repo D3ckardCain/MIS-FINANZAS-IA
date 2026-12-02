@@ -870,5 +870,5 @@
 
 - Se consultó la ficha pública oficial de Crediclub, folleto de abril 2026, página 16. Se documentaron tasas, GAT, plazos/frecuencia, mínimo, máximo por cliente y vigencia 01–30 abril 2026. Segmento publicado: persona moral.
 - Nuevo catálogo sin llamadas de red en ejecución, API local protegida y vista de escritorio/móvil. La búsqueda requiere fecha, producto/segmento, plazo, frecuencia, importe y saldo global explícitos; fuera de vigencia/segmento/tope no hay fallback. Sin cálculo de rendimiento ni asociación automática a cuenta.
-- Suite de condiciones/API: 6 tests OK; smoke Chrome Nu revisó catálogo, segmento, fechas, tasa y responsive. Suite completa pendiente.
+- Tests de condiciones/API: 6 OK; pruebas afectadas 46 OK. Suite completa 745 OK en 70.8 s (739 base + 6 nuevas). `node --check`, `py_compile`, `git diff --check` OK. Chrome real desktop/móvil: smoke Nu (catálogo, segmento, fechas, tasa y responsive), traspasos y cripto OK con datos ficticios. Actions del PR nuevo pendiente.
 - Fuente directa, interpretación y límites en `docs/FUENTES-TASAS.md`. Tasas no se trasladan a persona física ni a fechas no cubiertas.
