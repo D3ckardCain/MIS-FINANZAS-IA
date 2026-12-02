@@ -143,12 +143,14 @@ class CryptoBook:
         self.db.executescript('''
             CREATE TABLE IF NOT EXISTS crypto_operations(id TEXT PRIMARY KEY,canonical_json TEXT NOT NULL,effects_json TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS crypto_transfers(id TEXT PRIMARY KEY,outgoing_id TEXT NOT NULL UNIQUE REFERENCES crypto_operations(id),incoming_id TEXT NOT NULL UNIQUE REFERENCES crypto_operations(id),plan_json TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS crypto_transfer_groups(id TEXT PRIMARY KEY,plan_json TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+            CREATE TABLE IF NOT EXISTS crypto_transfer_group_legs(group_id TEXT NOT NULL REFERENCES crypto_transfer_groups(id),operation_id TEXT NOT NULL UNIQUE REFERENCES crypto_operations(id),role TEXT NOT NULL CHECK(role IN ('withdrawal','deposit')),position INTEGER NOT NULL,PRIMARY KEY(group_id,role,position));
             CREATE TABLE IF NOT EXISTS crypto_evidence(document_id TEXT PRIMARY KEY,operation_id TEXT NOT NULL REFERENCES crypto_operations(id),source_revision INTEGER NOT NULL,review_json TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
         ''')
     def close(self):self.db.close()
     def __enter__(self):return self
     def __exit__(self,*args):self.close()
-    def _state(self):return _hash(dict(transfers=self.db.execute('SELECT * FROM crypto_transfers ORDER BY id').fetchall(),operations=self.db.execute('SELECT * FROM crypto_operations ORDER BY id').fetchall(),evidence=self.db.execute('SELECT * FROM crypto_evidence ORDER BY document_id').fetchall()))
+    def _state(self):return _hash(dict(transfers=self.db.execute('SELECT * FROM crypto_transfers ORDER BY id').fetchall(),transfer_groups=self.db.execute('SELECT * FROM crypto_transfer_groups ORDER BY id').fetchall(),transfer_group_legs=self.db.execute('SELECT * FROM crypto_transfer_group_legs ORDER BY group_id,role,position').fetchall(),operations=self.db.execute('SELECT * FROM crypto_operations ORDER BY id').fetchall(),evidence=self.db.execute('SELECT * FROM crypto_evidence ORDER BY document_id').fetchall()))
     def _existing(self,identifier):
         row=self.db.execute('SELECT operation_id,source_revision FROM crypto_evidence WHERE document_id=?',(identifier,)).fetchone()
         return dict(status='confirmed',can_confirm=False,document_id=identifier,operation_id=row[0],revision=row[1],duplicate=True,issues=[]) if row else None
@@ -196,10 +198,16 @@ class CryptoBook:
     def _save_transfer(self,transfer_id,outgoing_id,incoming_id,plan,outgoing_date,incoming_date):
         record=dict(plan=plan,outgoing_date=outgoing_date,incoming_date=incoming_date)
         self.db.execute('INSERT INTO crypto_transfers VALUES(?,?,?,?)',(transfer_id,outgoing_id,incoming_id,json.dumps(record,sort_keys=True)))
+    def _save_transfer_group(self,group_id,plan):
+        self.db.execute('INSERT INTO crypto_transfer_groups(id,plan_json) VALUES(?,?)',(group_id,json.dumps(plan,sort_keys=True)))
+        for role,ids in (('withdrawal',plan['outgoing_ids']),('deposit',plan['incoming_ids'])):
+            self.db.executemany('INSERT INTO crypto_transfer_group_legs(group_id,operation_id,role,position) VALUES(?,?,?,?)',((group_id,ident,role,index) for index,ident in enumerate(ids)))
+    def _transfer_linked(self,identifier):
+        return bool(self.db.execute('SELECT 1 FROM crypto_transfers WHERE outgoing_id=? OR incoming_id=? UNION ALL SELECT 1 FROM crypto_transfer_group_legs WHERE operation_id=? LIMIT 1',(identifier,identifier,identifier)).fetchone())
     def _transfer_candidates(self):
         ops=[(i,d) for i,c in self.db.execute('SELECT id,canonical_json FROM crypto_operations') for d in [json.loads(c)] if d.get('kind') in ('deposit','withdrawal')]
-        outgoing=[(i,d) for i,d in ops if d['kind']=='withdrawal' and self.db.execute('SELECT 1 FROM crypto_transfers WHERE outgoing_id=?',(i,)).fetchone() is None]
-        incoming=[(i,d) for i,d in ops if d['kind']=='deposit' and self.db.execute('SELECT 1 FROM crypto_transfers WHERE incoming_id=?',(i,)).fetchone() is None]
+        outgoing=[(i,d) for i,d in ops if d['kind']=='withdrawal' and not self._transfer_linked(i)]
+        incoming=[(i,d) for i,d in ops if d['kind']=='deposit' and not self._transfer_linked(i)]
         candidates=[]
         for oid,o in outgoing:
             for iid,i in incoming:
@@ -218,6 +226,7 @@ class CryptoBook:
     def pending_transfer_details(self):
         operations=[(i,d) for i,c in self.db.execute('SELECT id,canonical_json FROM crypto_operations') for d in [json.loads(c)] if d.get('kind') in ('deposit','withdrawal')]
         linked={ident for row in self.db.execute('SELECT outgoing_id,incoming_id FROM crypto_transfers') for ident in row}
+        linked.update(row[0] for row in self.db.execute('SELECT operation_id FROM crypto_transfer_group_legs'))
         candidates=self._transfer_candidates();degrees={}
         for candidate in candidates:
             for ident in (candidate['outgoing_id'],candidate['incoming_id']):degrees[ident]=degrees.get(ident,0)+1
@@ -240,7 +249,7 @@ class CryptoBook:
             if not row:issues.append('Falta una operación confirmada.');continue
             d=json.loads(row[0]);rows.append((ident,d,json.loads(row[1])))
             if d['kind']!=kind:issues.append('Dirección de patas incompatible.')
-            if self.db.execute('SELECT 1 FROM crypto_transfers WHERE outgoing_id=? OR incoming_id=?',(ident,ident)).fetchone():issues.append('Una pata ya fue conciliada y no se puede reutilizar.')
+            if self._transfer_linked(ident):issues.append('Una pata ya fue conciliada y no se puede reutilizar.')
         if len(rows)==2:
             a,b=rows[0][1],rows[1][1]
             if (a['platform'],a['account'])==(b['platform'],b['account']):issues.append('El origen y destino deben ser cuentas distintas.')
@@ -269,6 +278,70 @@ class CryptoBook:
             self.db.commit();return dict(status='confirmed',transfer_id=transfer_id)
         finally:
             if self.db.in_transaction:self.db.rollback()
+    def transfer_group_plan(self,outgoing_ids,incoming_ids,*,ownership_confirmed=False):
+        issues=[]
+        def selection(ids,label):
+            if not isinstance(ids,list):issues.append('Selecciona explícitamente las patas de '+label+'.');return []
+            clean=[]
+            for ident in ids:
+                if not isinstance(ident,str) or not ident.strip():issues.append('La selección contiene un identificador inválido.');continue
+                clean.append(ident)
+            if len(clean)!=len(set(clean)):issues.append('Una misma pata aparece repetida en la selección.')
+            return sorted(set(clean))
+        out_ids=selection(outgoing_ids,'retiro');in_ids=selection(incoming_ids,'depósito')
+        if set(out_ids)&set(in_ids):issues.append('Una operación no puede ser retiro y depósito en la misma selección.')
+        if not ((len(out_ids)==1 and len(in_ids)>=2) or (len(in_ids)==1 and len(out_ids)>=2)):
+            issues.append('Selecciona exactamente una pata en un lado y dos o más patas en el otro.')
+        if ownership_confirmed is not True:issues.append('Confirma expresamente que controlas todas las cuentas seleccionadas.')
+        rows=[]
+        for ids,expected in ((out_ids,'withdrawal'),(in_ids,'deposit')):
+            for ident in ids:
+                row=self.db.execute('SELECT canonical_json,effects_json FROM crypto_operations WHERE id=?',(ident,)).fetchone()
+                if not row:issues.append('Una pata seleccionada no existe o no está confirmada.');continue
+                data=json.loads(row[0]);effects=json.loads(row[1]);rows.append((ident,expected,data,effects))
+                if data['kind']!=expected:issues.append('Tipo de pata incompatible con la dirección seleccionada.')
+                if self._transfer_linked(ident):issues.append('Una pata seleccionada ya fue conciliada y no se puede reutilizar.')
+                if data.get('txid') is None:issues.append('Cada pata requiere su TXID publicado; traslados internos sin TXID siguen pendientes.')
+        if rows:
+            assets={row[2]['asset'] for row in rows};networks={row[2]['network'] for row in rows};bases={row[2]['amount_basis'] for row in rows}
+            if len(assets)!=1:issues.append('Las patas deben usar el mismo activo; no se convierte automáticamente.')
+            if len(networks)!=1:issues.append('Las patas deben usar la misma red; puentes y cambios de red siguen pendientes.')
+            if len(bases)!=1:issues.append('Las patas deben declarar la misma base neto/bruto para sumar importes comparables.')
+            out_accounts={(row[2]['platform'],row[2]['account']) for row in rows if row[1]=='withdrawal'}
+            in_accounts={(row[2]['platform'],row[2]['account']) for row in rows if row[1]=='deposit'}
+            if out_accounts & in_accounts:issues.append('La cuenta origen y destino deben ser distintas.')
+            try:
+                outgoing_total=_sum(Decimal(row[2]['principal_amount']) for row in rows if row[1]=='withdrawal')
+                incoming_total=_sum(Decimal(row[2]['principal_amount']) for row in rows if row[1]=='deposit')
+            except (KeyError,TypeError,ValueError):
+                outgoing_total=incoming_total=None;issues.append('No se pudo calcular el total exacto de las patas.')
+            if outgoing_total is not None and incoming_total is not None and outgoing_total!=incoming_total:
+                issues.append('La suma de los principales no coincide exactamente; diferencias no explicadas permanecen pendientes.')
+        else:outgoing_total=incoming_total=None
+        plan=dict(outgoing_ids=out_ids,incoming_ids=in_ids,ownership_confirmed=ownership_confirmed,
+            outgoing_total=_number(outgoing_total) if outgoing_total is not None else None,
+            incoming_total=_number(incoming_total) if incoming_total is not None else None,
+            asset=next(iter({row[2]['asset'] for row in rows}),None),network=next(iter({row[2]['network'] for row in rows}),None),
+            amount_basis=next(iter({row[2]['amount_basis'] for row in rows}),None),issues=issues,can_confirm=not issues,state_hash=self._state())
+        if plan['can_confirm']:plan['plan_hash']=_hash(plan)
+        return plan
+    def confirm_transfer_group(self,outgoing_ids,incoming_ids,*,ownership_confirmed,plan_hash):
+        self.db.execute('BEGIN IMMEDIATE')
+        try:
+            valid=(isinstance(outgoing_ids,list) and isinstance(incoming_ids,list)
+                and all(isinstance(ident,str) and ident.strip() for ident in outgoing_ids+incoming_ids)
+                and len(outgoing_ids)==len(set(outgoing_ids)) and len(incoming_ids)==len(set(incoming_ids)))
+            if valid:
+                group_id=_hash(['crypto-transfer-group',sorted(outgoing_ids),sorted(incoming_ids)])
+                prior=self.db.execute('SELECT id FROM crypto_transfer_groups WHERE id=?',(group_id,)).fetchone()
+                if prior:return dict(status='confirmed',transfer_group_id=prior[0],duplicate=True)
+            plan=self.transfer_group_plan(outgoing_ids,incoming_ids,ownership_confirmed=ownership_confirmed)
+            if not plan['can_confirm'] or plan['plan_hash']!=plan_hash:raise ValueError('El plan de traspaso por tramos cambió o contiene pendientes.')
+            group_id=_hash(['crypto-transfer-group',plan['outgoing_ids'],plan['incoming_ids']])
+            self._save_transfer_group(group_id,plan)
+            self.db.commit();return dict(status='confirmed',transfer_group_id=group_id,duplicate=False)
+        finally:
+            if self.db.in_transaction:self.db.rollback()
     def summary(self):
         self.db.execute('BEGIN')
         try:
@@ -279,20 +352,27 @@ class CryptoBook:
                 operations.append(data|dict(id=identifier,effects=effects,sources=sources))
                 for e in effects:
                     key=(data['platform'],data['account'],e['asset']);groups.setdefault(key,[]).append(Decimal(e['amount']))
-            links=[]
+            operation_by_id={o['id']:o for o in operations};links=[]
             for tid,out_id,in_id,plan_json in self.db.execute('SELECT * FROM crypto_transfers'):
-                outgoing=next((o for o in operations if o['id']==out_id),None);incoming=next((o for o in operations if o['id']==in_id),None)
+                outgoing=operation_by_id.get(out_id);incoming=operation_by_id.get(in_id)
                 if outgoing and incoming:links.append(dict(transfer_id=tid,outgoing=outgoing|dict(transfer_role='outgoing'),incoming=incoming|dict(transfer_role='incoming'),plan=json.loads(plan_json)))
+            transfer_groups=[]
+            for group_id,plan_json in self.db.execute('SELECT id,plan_json FROM crypto_transfer_groups ORDER BY created_at,id'):
+                plan=json.loads(plan_json);legs={'withdrawal':[],'deposit':[]}
+                for operation_id,role in self.db.execute('SELECT operation_id,role FROM crypto_transfer_group_legs WHERE group_id=? ORDER BY role,position',(group_id,)):
+                    if operation_id in operation_by_id:legs[role].append(operation_by_id[operation_id])
+                transfer_groups.append(dict(transfer_group_id=group_id,outgoing=legs['withdrawal'],incoming=legs['deposit'],plan=plan))
             operations.sort(key=lambda o:(o['occurred_at'],o['id']))
             deltas=[dict(platform=p,account=a,asset=asset,recorded_change=_number(_sum(values))) for (p,a,asset),values in sorted(groups.items())]
             linked_ids={op['id'] for link in links for op in (link['outgoing'],link['incoming'])}
+            linked_ids.update(op['id'] for group in transfer_groups for op in group['outgoing']+group['incoming'])
             external={}
             for op in operations:
                 for e in op['effects']:
                     if op['id'] in linked_ids and e['component']=='transfer_principal':continue
                     key=(op['platform'],op['account'],e['asset']);external.setdefault(key,[]).append(Decimal(e['amount']))
             external_deltas=[dict(platform=p,account=a,asset=asset,recorded_change=_number(_sum(values))) for (p,a,asset),values in sorted(external.items())]
-            return dict(operations=operations,asset_changes=deltas,external_asset_changes=external_deltas,transfers=links,pending_transfer_operations=sum(1 for o in operations if o['kind'] in ('deposit','withdrawal') and not any(o['id'] in (l['outgoing']['id'],l['incoming']['id']) for l in links)),pending_transfer_details=self.pending_transfer_details(),transfer_suggestions=self.transfer_suggestions(),documents=self.db.execute('SELECT COUNT(*) FROM crypto_evidence').fetchone()[0],
+            return dict(operations=operations,asset_changes=deltas,external_asset_changes=external_deltas,transfers=links,transfer_groups=transfer_groups,pending_transfer_operations=sum(1 for o in operations if o['kind'] in ('deposit','withdrawal') and o['id'] not in linked_ids),pending_transfer_details=self.pending_transfer_details(),transfer_suggestions=self.transfer_suggestions(),documents=self.db.execute('SELECT COUNT(*) FROM crypto_evidence').fetchone()[0],
                 unknown_fee_operations=sum(o['kind']!='bot_summary' and o['fee_amount'] is None for o in operations),
                 note='Variaciones de operaciones registradas, no saldos. Historial y aperturas no acreditados; comisiones desconocidas hacen parcial el neto. Activos/plataformas/cuentas permanecen separados. Futuros y bots son observaciones sin efecto patrimonial automático.')
         finally:self.db.rollback()

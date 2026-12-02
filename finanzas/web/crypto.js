@@ -83,6 +83,46 @@ async function showCryptoReview(){
     });result.append(confirm);
   });panel.append(fields,basisHint,caption,prepare,result);
 }
+function renderTransferGroupSelection(data,target){
+  const pendingIds=new Set((data.pending_transfer_details||[]).map(item=>item.operation_id));
+  const operations=data.operations.filter(op=>pendingIds.has(op.id)&&['withdrawal','deposit'].includes(op.kind));
+  const withdrawals=operations.filter(op=>op.kind==='withdrawal'),deposits=operations.filter(op=>op.kind==='deposit');
+  if(withdrawals.length+deposits.length<3||!withdrawals.length||!deposits.length)return;
+  const panel=el('section',undefined,'panel transfer-panel transfer-group-panel');
+  panel.append(el('h2','Conciliar traspaso propio por tramos'));
+  panel.append(el('p','Selecciona manualmente cada pata. Se acepta un retiro frente a varios depósitos o varios retiros frente a un depósito, solo con total Decimal exacto, mismo activo/red/base y propiedad confirmada. No se agrupa por importes coincidentes.','footnote'));
+  const ownership=el('input');ownership.type='checkbox';ownership.setAttribute('aria-label','Acredito propiedad de todas las cuentas seleccionadas');
+  const ownLabel=el('label','Declaro que controlo todas las cuentas seleccionadas','transfer-ownership');ownLabel.append(ownership);panel.append(ownLabel);
+  const selections={withdrawal:[],deposit:[]},result=el('div');let prepared=null;
+  const invalidate=()=>{prepared=null;result.replaceChildren();};ownership.onchange=invalidate;
+  function side(kind,items){
+    const fieldset=document.createElement('fieldset');fieldset.className='transfer-group-legs';
+    fieldset.append(el('legend',kind==='withdrawal'?'Retiros seleccionables':'Depósitos seleccionables'));
+    for(const op of items){
+      const row=el('div',undefined,'transfer-group-leg');const checkbox=el('input');checkbox.type='checkbox';checkbox.value=op.id;
+      checkbox.setAttribute('aria-label',`${op.kind} ${op.event_id||op.id} ${op.platform}:${op.account} ${op.principal_amount} ${op.asset}`);checkbox.onchange=invalidate;
+      const label=el('label',undefined,'transfer-group-option');label.append(checkbox,el('span',`${op.platform}:${op.account} · ${op.event_id||op.id} · ${op.occurred_at} · ${op.principal_amount} ${op.asset} (${op.amount_basis}) · ${op.network} · TXID ${op.txid||'ausente'} · fee ${op.fee_amount??'desconocida'} ${op.fee_asset||''}`));row.append(label);
+      for(const source of op.sources||[]){const open=el('button','Abrir evidencia · '+source.document_id.slice(0,10));open.onclick=()=>run(()=>openDocument(source.document_id));row.append(open);}
+      fieldset.append(row);
+    }
+    selections[kind]=Array.from(fieldset.querySelectorAll('input[type=checkbox]'));return fieldset;
+  }
+  const sides=el('div',undefined,'transfer-group-columns');sides.append(side('withdrawal',withdrawals),side('deposit',deposits));
+  const planButton=el('button','Preparar selección explícita');planButton.onclick=()=>run(async()=>{
+    if(!ownership.checked)throw new Error('Confirma que controlas todas las cuentas seleccionadas.');
+    const outgoing_ids=selections.withdrawal.filter(x=>x.checked).map(x=>x.value),incoming_ids=selections.deposit.filter(x=>x.checked).map(x=>x.value);
+    prepared=await api('/api/crypto/transfers/group-plan',{outgoing_ids,incoming_ids,ownership_confirmed:true});result.replaceChildren();
+    for(const issue of prepared.issues||[])result.append(el('p',issue,'alert'));
+    if(!prepared.can_confirm)return;
+    renderObject({retiros:prepared.outgoing_ids.length,depositos:prepared.incoming_ids.length,principal_retiro:prepared.outgoing_total,principal_deposito:prepared.incoming_total,activo:prepared.asset,red:prepared.network,base:prepared.amount_basis},result);
+    const confirmGroup=el('button','Confirmar traspaso por tramos','primary');confirmGroup.onclick=()=>run(async()=>{
+      if(!prepared||!ownership.checked)throw new Error('Vuelve a acreditar la propiedad y preparar la selección.');
+      if(!confirm('Confirmar la selección completa de traspaso por tramos?'))return;
+      await api('/api/crypto/transfers/group-confirm',{outgoing_ids:prepared.outgoing_ids,incoming_ids:prepared.incoming_ids,ownership_confirmed:true,plan_hash:prepared.plan_hash});await openCryptoBook();
+    });result.append(confirmGroup);
+  });
+  panel.append(sides,planButton,result);target.append(panel);
+}
 async function openCryptoBook(){
   financialPassword=null;selected=null;const data=await api('/api/crypto');renderNavigation();
   for(const id of ['overview','detail','book'])$(id).hidden=true;$('crypto').hidden=false;$('all').classList.remove('selected');$('book-nav').classList.remove('selected');$('crypto-nav').classList.add('selected');$('crumb').textContent='Registro cripto';
@@ -95,6 +135,7 @@ async function openCryptoBook(){
   if(data.transfer_suggestions?.length){const box=el('section',undefined,'panel transfer-panel');box.append(el('h2','Posibles traspasos · propiedad pendiente de acreditar'));
     for(const suggestion of data.transfer_suggestions){const row=el('p',`${suggestion.outgoing_account} → ${suggestion.incoming_account} · ${suggestion.principal} ${suggestion.asset} · ${suggestion.network} · TXID ${suggestion.txid}`);const owned=el('input');owned.type='checkbox';owned.setAttribute('aria-label','Acredito propiedad de ambas cuentas');const labelOwned=el('label','Declaro que controlo ambas cuentas');labelOwned.append(owned);const prep=el('button','Confirmar enlace');prep.onclick=()=>run(async()=>{if(!owned.checked)throw new Error('Acredita la propiedad de ambas cuentas.');const plan=await api('/api/crypto/transfers/plan',{outgoing_id:suggestion.outgoing_id,incoming_id:suggestion.incoming_id,ownership_confirmed:true});if(!plan.can_confirm)throw new Error(plan.issues.join(' '));if(!confirm('Confirmar enlace entre estas dos patas documentales?'))return;await api('/api/crypto/transfers/confirm',{outgoing_id:suggestion.outgoing_id,incoming_id:suggestion.incoming_id,ownership_confirmed:true,plan_hash:plan.plan_hash});await openCryptoBook();});box.append(row,labelOwned,prep);}
     target.append(box);}
+  renderTransferGroupSelection(data,target);
   for(const platform of ['bingx','pionex','wallet']){
     const ops=data.operations.filter(o=>o.platform===platform);if(!ops.length)continue;
     target.append(el('h2',platform==='wallet'?'Wallet propia':name(platform)));
@@ -114,5 +155,6 @@ async function openCryptoBook(){
     }
   }
   for(const link of data.transfers||[]){const section=el('section',undefined,'panel transfer-panel');section.append(el('h2','Traspaso propio confirmado · principal neutralizado'));renderObject({asset:link.outgoing.asset,network:link.outgoing.network,principal:link.outgoing.principal_amount,from:link.outgoing.platform+':'+link.outgoing.account,from_date:link.outgoing.occurred_at,to:link.incoming.platform+':'+link.incoming.account,to_date:link.incoming.occurred_at,txid:link.outgoing.txid},section);target.append(section);}
+  for(const group of data.transfer_groups||[]){const section=el('section',undefined,'panel transfer-panel');section.append(el('h2','Traspaso propio por tramos confirmado · principal neutralizado'));renderObject({retiros:group.outgoing.map(op=>({platform:op.platform,account:op.account,event_id:op.event_id,occurred_at:op.occurred_at,principal_amount:op.principal_amount,asset:op.asset,network:op.network,txid:op.txid,fee_amount:op.fee_amount,fee_asset:op.fee_asset,evidence:op.sources.map(source=>source.document_id)})),depositos:group.incoming.map(op=>({platform:op.platform,account:op.account,event_id:op.event_id,occurred_at:op.occurred_at,principal_amount:op.principal_amount,asset:op.asset,network:op.network,txid:op.txid,fee_amount:op.fee_amount,fee_asset:op.fee_asset,evidence:op.sources.map(source=>source.document_id)})),total_retiro:group.plan.outgoing_total,total_deposito:group.plan.incoming_total,asset:group.plan.asset,network:group.plan.network,amount_basis:group.plan.amount_basis},section);target.append(section);}
 }
 $('crypto-nav').onclick=()=>run(openCryptoBook);$('crypto-refresh').onclick=()=>run(openCryptoBook);
