@@ -298,7 +298,7 @@ async function openDocument(id) {
   const isCrypto=(['bingx','pionex','wallet'].includes(result.institution)||(!result.institution&&result.format==='image'&&!result.candidates?.length))&&result.format==='image';
   $('financial-import').hidden=isCrypto;$('crypto-review').hidden=!isCrypto;
   if(isCrypto)await showCryptoReview();
-  if(['openbank','mifel','bancoppel','didi','fondeadora','plata','supertasas','hey','kapital','doopla','fintual','yotepresto','cetesdirecto','nu'].includes(result.institution) && result.format==='pdf')showPlan(await api('/api/documents/'+id+'/plan'));
+  if(['openbank','mifel','bancoppel','didi','fondeadora','plata','supertasas','hey','kapital','doopla','fintual','yotepresto','cetesdirecto','nu'].includes(result.institution) && result.format==='pdf')await requestFinancialPlan(id,current.revision,{});
 }
 $('all').onclick=()=>{selected=null;current=null;showList();};
 $('back').onclick=()=>{current=null;showList();};
@@ -341,7 +341,7 @@ function showPlan(plan) {
     const unlock=el('button','Desbloquear plan');
     unlock.onclick=()=>run(async()=>{
       financialPassword=input.value;input.value='';
-      try {showPlan(await api('/api/documents/'+current.id+'/plan',{revision:plan.revision,password:financialPassword}));}
+      try {await requestFinancialPlan(current.id,plan.revision,{revision:plan.revision,password:financialPassword});}
       catch(error) {financialPassword=null;throw error;}
     });
     group.append(caption,unlock,el('p','Solo se mantiene en memoria durante esta revisión; no se guarda en el plan ni en la base de datos.','footnote'));panel.append(group);
@@ -353,8 +353,8 @@ function showPlan(plan) {
     caption.append(check,el('span',` Verifiqué con mis fuentes la apertura de efectivo de ${plan.cash_opening_candidate} MXN. Es un candidato aritmético; no está publicado en el estado.`));
     const apply=el('button','Acreditar apertura de efectivo');apply.onclick=()=>run(async()=>{
       if(!check.checked)throw new Error('El documento queda pendiente hasta acreditar la apertura de efectivo.');
-      showPlan(await api('/api/documents/'+current.id+'/plan',{revision:plan.revision,
-        cash_opening_confirmation:plan.cash_opening_candidate,operation_review:plan.operation_review||null,currency_confirmation:plan.currency_confirmation||null,password:financialPassword}));
+      await requestFinancialPlan(current.id,plan.revision,{revision:plan.revision,
+        cash_opening_confirmation:plan.cash_opening_candidate,operation_review:plan.operation_review||null,currency_confirmation:plan.currency_confirmation||null,password:financialPassword});
     });group.append(caption,apply);panel.append(group);
   }
   if(plan.cash_opening_source)panel.append(el('p',plan.cash_opening_source==='user_review'?
@@ -368,7 +368,7 @@ function showPlan(plan) {
     caption.append(select);const apply=el('button','Aplicar revisión de moneda');
     apply.onclick=()=>run(async()=>{
       if(select.value!=='MXN')throw new Error('El documento queda pendiente hasta acreditar una moneda admitida.');
-      showPlan(await api('/api/documents/'+current.id+'/plan',{revision:plan.revision,currency_confirmation:'MXN',cash_opening_confirmation:plan.cash_opening_confirmation||null,operation_review:plan.operation_review||null,password:financialPassword}));
+      await requestFinancialPlan(current.id,plan.revision,{revision:plan.revision,currency_confirmation:'MXN',cash_opening_confirmation:plan.cash_opening_confirmation||null,operation_review:plan.operation_review||null,password:financialPassword});
     });
     group.append(caption,apply);panel.append(group);
   }
@@ -427,8 +427,8 @@ function showPlan(plan) {
           }nu.cajitas.push(row);
         }
       }
-      showPlan(await api('/api/documents/'+current.id+'/plan',{revision:plan.revision,password:financialPassword,
-        currency_confirmation:plan.currency_confirmation||null,operation_review:{nu}}));
+      await requestFinancialPlan(current.id,plan.revision,{revision:plan.revision,password:financialPassword,
+        currency_confirmation:plan.currency_confirmation||null,operation_review:{nu}});
     });form.append(apply);panel.append(form);
   }
   if(plan.review_rows?.length) {
@@ -488,8 +488,8 @@ function showPlan(plan) {
           review[row.type][row.id]=values;
         }
       }
-      showPlan(await api('/api/documents/'+current.id+'/plan',{revision:plan.revision,operation_review:review,
-        cash_opening_confirmation:plan.cash_opening_confirmation||null,currency_confirmation:plan.currency_confirmation||null,password:financialPassword}));
+      await requestFinancialPlan(current.id,plan.revision,{revision:plan.revision,operation_review:review,
+        cash_opening_confirmation:plan.cash_opening_confirmation||null,currency_confirmation:plan.currency_confirmation||null,password:financialPassword});
     });form.append(apply);panel.append(form);
   }
   if(plan.currency_source==='user_review')panel.append(el('p','Moneda del plan: MXN, indicada expresamente por el usuario.','footnote'));
@@ -551,6 +551,14 @@ function showPlan(plan) {
     ...(plan.payment_groups?{payment_groups:plan.payment_groups}:{}),
     ...(plan.investment_transfer_evidence?{investment_transfer_evidence:plan.investment_transfer_evidence}:{})},panel);
   $('confirm').hidden=!plan.can_confirm;$('confirm').disabled=!plan.can_confirm;
+}
+async function requestFinancialPlan(documentId,revision,payload) {
+  const selectionVersion=heyReinvestmentSelectionVersion;
+  const response=await api('/api/documents/'+documentId+'/plan',payload);
+  if(selectionVersion!==heyReinvestmentSelectionVersion || current?.id!==documentId || current?.revision!==revision) {
+    message('La selección de reinversión cambió durante la respuesta; el plan anterior se descartó. Prepara otra vez la selección visible.');return null;
+  }
+  showPlan(response);return response;
 }
 $('prepare').onclick=()=>run(async()=>{
   const documentId=current.id,revision=current.revision,selectionVersion=heyReinvestmentSelectionVersion;
