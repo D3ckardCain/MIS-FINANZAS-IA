@@ -1,6 +1,6 @@
 'use strict';
 const $ = id => document.getElementById(id);
-let state, current, financialPlan, financialPassword = null, selected = null, lane = 'debit', busy = false;
+let state, current, financialPlan, financialPassword = null, selected = null, lane = 'debit', busy = false, heyReinvestmentSelectionVersion = 0, financialPlanSelectionVersion = 0;
 const labels = {
   nu_summary_observation:'Resumen global Nu observado',nu_changes_observation:'Cambios documentales por Cajita',nu_freeze_observations:'Congelamientos y liberaciones observados',
   cajitas_aggregate:'Cajitas · agregado',cajita:'Cajita',collateral:'Crédito con garantía',guarantee:'Garantía',
@@ -271,7 +271,9 @@ function renderView() {
   } else $('view').append(el('p','Esta vista no pudo extraerse con el formato disponible. El original está conservado.','muted'));
 }
 async function openDocument(id) {
-  current=await api('/api/documents/'+id);const result=current.result;
+  current=await api('/api/documents/'+id);
+  heyReinvestmentSelectionVersion++;financialPlanSelectionVersion=heyReinvestmentSelectionVersion;
+  const result=current.result;
   if(['bingx','pionex'].includes(result.institution))lane='investments';
   $('crypto').hidden=true;$('crypto-nav').classList.remove('selected');
   $('overview').hidden=true;$('book').hidden=true;$('detail').hidden=false;$('notice').textContent='';
@@ -298,7 +300,7 @@ async function openDocument(id) {
   const isCrypto=(['bingx','pionex','wallet'].includes(result.institution)||(!result.institution&&result.format==='image'&&!result.candidates?.length))&&result.format==='image';
   $('financial-import').hidden=isCrypto;$('crypto-review').hidden=!isCrypto;
   if(isCrypto)await showCryptoReview();
-  if(['openbank','mifel','bancoppel','didi','fondeadora','plata','supertasas','hey','kapital','doopla','fintual','yotepresto','cetesdirecto','nu'].includes(result.institution) && result.format==='pdf')showPlan(await api('/api/documents/'+id+'/plan'));
+  if(['openbank','mifel','bancoppel','didi','fondeadora','plata','supertasas','hey','kapital','doopla','fintual','yotepresto','cetesdirecto','nu'].includes(result.institution) && result.format==='pdf')await requestFinancialPlan(id,current.revision);
 }
 $('all').onclick=()=>{selected=null;current=null;showList();};
 $('back').onclick=()=>{current=null;showList();};
@@ -328,7 +330,7 @@ $('save-category').onclick=()=>run(async()=>{
   await api('/api/group',{institution:current.result.institution,category:$('category').value});await refresh();message('Categoría guardada.');
 });
 function showPlan(plan) {
-  financialPlan=plan;
+  financialPlan=plan;financialPlanSelectionVersion=heyReinvestmentSelectionVersion;
   const panel=$('financial-plan');panel.hidden=false;panel.replaceChildren();
   panel.append(el('h2',plan.status==='imported'?'Importación confirmada':plan.can_confirm?'Plan listo para confirmar':'Plan pendiente de resolver'));
   for(const issue of plan.issues)panel.append(el('p',issue,'alert'));
@@ -341,7 +343,7 @@ function showPlan(plan) {
     const unlock=el('button','Desbloquear plan');
     unlock.onclick=()=>run(async()=>{
       financialPassword=input.value;input.value='';
-      try {showPlan(await api('/api/documents/'+current.id+'/plan',{revision:plan.revision,password:financialPassword}));}
+      try {await requestFinancialPlan(current.id,plan.revision,{revision:plan.revision,password:financialPassword});}
       catch(error) {financialPassword=null;throw error;}
     });
     group.append(caption,unlock,el('p','Solo se mantiene en memoria durante esta revisión; no se guarda en el plan ni en la base de datos.','footnote'));panel.append(group);
@@ -353,8 +355,8 @@ function showPlan(plan) {
     caption.append(check,el('span',` Verifiqué con mis fuentes la apertura de efectivo de ${plan.cash_opening_candidate} MXN. Es un candidato aritmético; no está publicado en el estado.`));
     const apply=el('button','Acreditar apertura de efectivo');apply.onclick=()=>run(async()=>{
       if(!check.checked)throw new Error('El documento queda pendiente hasta acreditar la apertura de efectivo.');
-      showPlan(await api('/api/documents/'+current.id+'/plan',{revision:plan.revision,
-        cash_opening_confirmation:plan.cash_opening_candidate,operation_review:plan.operation_review||null,currency_confirmation:plan.currency_confirmation||null,password:financialPassword}));
+      await requestFinancialPlan(current.id,plan.revision,{revision:plan.revision,
+        cash_opening_confirmation:plan.cash_opening_candidate,operation_review:plan.operation_review||null,currency_confirmation:plan.currency_confirmation||null,password:financialPassword});
     });group.append(caption,apply);panel.append(group);
   }
   if(plan.cash_opening_source)panel.append(el('p',plan.cash_opening_source==='user_review'?
@@ -368,7 +370,7 @@ function showPlan(plan) {
     caption.append(select);const apply=el('button','Aplicar revisión de moneda');
     apply.onclick=()=>run(async()=>{
       if(select.value!=='MXN')throw new Error('El documento queda pendiente hasta acreditar una moneda admitida.');
-      showPlan(await api('/api/documents/'+current.id+'/plan',{revision:plan.revision,currency_confirmation:'MXN',cash_opening_confirmation:plan.cash_opening_confirmation||null,operation_review:plan.operation_review||null,password:financialPassword}));
+      await requestFinancialPlan(current.id,plan.revision,{revision:plan.revision,currency_confirmation:'MXN',cash_opening_confirmation:plan.cash_opening_confirmation||null,operation_review:plan.operation_review||null,password:financialPassword});
     });
     group.append(caption,apply);panel.append(group);
   }
@@ -427,8 +429,8 @@ function showPlan(plan) {
           }nu.cajitas.push(row);
         }
       }
-      showPlan(await api('/api/documents/'+current.id+'/plan',{revision:plan.revision,password:financialPassword,
-        currency_confirmation:plan.currency_confirmation||null,operation_review:{nu}}));
+      await requestFinancialPlan(current.id,plan.revision,{revision:plan.revision,password:financialPassword,
+        currency_confirmation:plan.currency_confirmation||null,operation_review:{nu}});
     });form.append(apply);panel.append(form);
   }
   if(plan.review_rows?.length) {
@@ -488,11 +490,40 @@ function showPlan(plan) {
           review[row.type][row.id]=values;
         }
       }
-      showPlan(await api('/api/documents/'+current.id+'/plan',{revision:plan.revision,operation_review:review,
-        cash_opening_confirmation:plan.cash_opening_confirmation||null,currency_confirmation:plan.currency_confirmation||null,password:financialPassword}));
+      await requestFinancialPlan(current.id,plan.revision,{revision:plan.revision,operation_review:review,
+        cash_opening_confirmation:plan.cash_opening_confirmation||null,currency_confirmation:plan.currency_confirmation||null,password:financialPassword});
     });form.append(apply);panel.append(form);
   }
   if(plan.currency_source==='user_review')panel.append(el('p','Moneda del plan: MXN, indicada expresamente por el usuario.','footnote'));
+  if(plan.status!=='imported' && plan.renewal_proposals?.length) {
+    const group=el('div',undefined,'panel resolution');group.append(el('h2','Revisión de renovación Hey'));
+    group.append(el('p','Cada propuesta reúne cuatro filas del mismo día: devolución de principal, interés pagado, ISR retenido y nueva apertura. Solo se ofrece confirmar si principal + interés - ISR coincide exactamente con la nueva apertura. La confirmación enlaza únicamente ambos principales; interés cobrado e ISR permanecen como movimientos separados.','footnote'));
+    const selected=plan.operation_review?.hey_reinvestment_ids||[],checks=[];
+    for(const proposal of plan.renewal_proposals) {
+      const field=el('fieldset');field.append(el('legend',`${proposal.previous_contract} → ${proposal.next_contract} · ${proposal.effective_date}`));
+      field.append(el('p',`Principal devuelto ${proposal.principal_returned} MXN · interés cobrado ${proposal.interest_paid} MXN · ISR retenido ${proposal.withholding} MXN · nueva apertura ${proposal.reinvested} MXN`));
+      field.append(el('p',`Comprobación exacta: ${proposal.principal_returned} + ${proposal.interest_paid} - ${proposal.withholding} = ${proposal.reinvested} MXN`,'footnote'));
+      const evidence=el('details');evidence.append(el('summary','Ver cuatro referencias de evidencia'));
+      for(const [page,line] of proposal.source_lines||[])evidence.append(el('p',`Página ${page}, línea ${line}`,'subtitle'));
+      const source=el('button','Abrir documento original');source.onclick=()=>run(()=>openDocument(current.id));evidence.append(source);field.append(evidence);
+      const caption=el('label',undefined,'opening-review'),check=el('input');check.type='checkbox';
+      check.checked=selected.includes(proposal.proposal_id);check.setAttribute('aria-label',`Confirmar reinversión Hey ${proposal.previous_contract} a ${proposal.next_contract}`);
+      check.addEventListener('change',()=>{heyReinvestmentSelectionVersion++;financialPlan=null;$('confirm').hidden=true;$('confirm').disabled=true;});
+      caption.append(check,el('span',` Revisé las cuatro filas y confirmo esta renovación como reinversión (${proposal.status==='confirmed_in_plan'?'seleccionada para el plan':'pendiente de confirmación'}).`));field.append(caption);checks.push({proposal,check});group.append(field);
+    }
+    const apply=el('button','Aplicar revisión de renovaciones Hey');apply.onclick=()=>run(async()=>{
+      const ids=checks.filter(item=>item.check.checked).map(item=>item.proposal.proposal_id);
+      const selectionVersion=heyReinvestmentSelectionVersion,documentId=current.id,revision=plan.revision;
+      const operation_review={...(plan.operation_review||{}),hey_reinvestment_ids:ids};
+      const response=await api('/api/documents/'+documentId+'/plan',{revision,
+        currency_confirmation:plan.currency_confirmation||null,cash_opening_confirmation:plan.cash_opening_confirmation||null,
+        operation_review,password:financialPassword});
+      if(selectionVersion!==heyReinvestmentSelectionVersion || current?.id!==documentId || current?.revision!==revision) {
+        message('La selección de reinversión cambió durante la respuesta; el plan anterior se descartó. Aplica otra vez la selección visible.');return;
+      }
+      showPlan(response);
+    });group.append(apply);panel.append(group);
+  }
   const product=row=>row.role==='cajita'?'Cajita · '+row.product_name:row.role==='cajitas_aggregate'?'Cajitas · agregado':row.role==='collateral'?'Crédito con garantía':row.role==='fund_cash'?'Efectivo del portafolio':row.role==='transit'?'Cuenta de paso':row.shared_account?'Cuenta remunerada · ambas vistas':laneLabel(row.lane);
   renderObject({periods:plan.periods.map(p=>({product:product(p),...p})),
     movements:plan.movements.map(m=>({product:product(m),...m,origin:m.origin===null?'No aplica':m.origin})),
@@ -523,8 +554,29 @@ function showPlan(plan) {
     ...(plan.investment_transfer_evidence?{investment_transfer_evidence:plan.investment_transfer_evidence}:{})},panel);
   $('confirm').hidden=!plan.can_confirm;$('confirm').disabled=!plan.can_confirm;
 }
-$('prepare').onclick=()=>run(async()=>showPlan(await api('/api/documents/'+current.id+'/plan',{
-  revision:current.revision,currency_confirmation:financialPlan?.currency_confirmation||null,cash_opening_confirmation:financialPlan?.cash_opening_confirmation||null,operation_review:financialPlan?.operation_review||null,password:financialPassword})));
+async function requestFinancialPlan(documentId,revision,payload) {
+  if(financialPlanSelectionVersion!==heyReinvestmentSelectionVersion) {
+    message('La selección Hey cambió; aplica primero la revisión visible antes de continuar.');return null;
+  }
+  const selectionVersion=heyReinvestmentSelectionVersion,documentRevision=revision??current?.revision;
+  const response=await api('/api/documents/'+documentId+'/plan',payload);
+  if(selectionVersion!==heyReinvestmentSelectionVersion || current?.id!==documentId || current?.revision!==documentRevision) {
+    message('La selección de reinversión cambió durante la respuesta; el plan anterior se descartó. Prepara otra vez la selección visible.');return null;
+  }
+  showPlan(response);return response;
+}
+$('prepare').onclick=()=>run(async()=>{
+  if(financialPlanSelectionVersion!==heyReinvestmentSelectionVersion) {
+    message('La selección Hey cambió; aplica primero la revisión visible antes de preparar el plan.');return;
+  }
+  const documentId=current.id,revision=current.revision,selectionVersion=heyReinvestmentSelectionVersion;
+  const response=await api('/api/documents/'+documentId+'/plan',{
+    revision,currency_confirmation:financialPlan?.currency_confirmation||null,cash_opening_confirmation:financialPlan?.cash_opening_confirmation||null,operation_review:financialPlan?.operation_review||null,password:financialPassword});
+  if(selectionVersion!==heyReinvestmentSelectionVersion || current?.id!==documentId || current?.revision!==revision) {
+    message('La selección de reinversión cambió durante la respuesta; el plan anterior se descartó. Prepara otra vez la selección visible.');return;
+  }
+  showPlan(response);
+});
 $('confirm').onclick=()=>run(async()=>{
   if(!financialPlan?.can_confirm)return;
   const plan=await api('/api/documents/'+current.id+'/confirm',{revision:financialPlan.revision,plan_hash:financialPlan.plan_hash,

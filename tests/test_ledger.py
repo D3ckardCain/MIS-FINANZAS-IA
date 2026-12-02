@@ -219,5 +219,21 @@ class LedgerTests(unittest.TestCase):
             book.record(movement("c", account="ahorro_c", origin=Origin.OWN_TRANSFER, transfer_id="t"))
 
 
+    def test_reinvestment_link_can_be_same_account_and_net_interest_and_tax_exactly(self):
+        book=Ledger()
+        for event in (
+            movement('principal',amount='1000',origin=Origin.REINVESTMENT,transfer_id='rollover'),
+            movement('interest',kind=Kind.INTEREST,amount='5'),
+            movement('tax',kind=Kind.WITHHOLDING,amount='1'),
+            movement('opening',kind=Kind.WITHDRAWAL,amount='1004',origin=Origin.REINVESTMENT,transfer_id='rollover'),
+        ):book.record(event)
+        self.assertEqual(book.balances()[('ahorro_a','MXN')],D('0'))
+        self.assertEqual(book.interest_received('MXN'),D('5'))
+        self.assertEqual(book.withholding_recorded('MXN'),D('1'))
+        self.assertEqual(book.external_contributions('MXN'),0)
+        self.assertEqual(book.pending_transfers(),())
+        with self.assertRaisesRegex(ValueError,'Vínculo ya conciliado'):
+            book.record(movement('third',origin=Origin.REINVESTMENT,transfer_id='rollover'))
+
 if __name__ == "__main__":
     unittest.main()

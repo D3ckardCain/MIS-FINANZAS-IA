@@ -77,3 +77,8 @@ Referencia inicial local para Crediclub SuperTasas.com Empresarial, dirigida a p
 ## SuperTasas segmentado por producto
 
 El catálogo local contiene dos fichas oficiales para abril de 2026: persona moral (p.16) y persona física (p.15). Se separan producto, segmento, topes y fuente/página. Los porcentajes coinciden en la publicación y no generan cálculos de rendimiento. Sigue pendiente incorporar otras vigencias y productos desde fuentes oficiales, así como conciliar rendimiento realmente cobrado y reinversiones con evidencia.
+
+
+## Renovación Hey revisada explícitamente
+
+Una propuesta de renovación no crea vínculo automáticamente. Hey permite seleccionar la candidata si sus cuatro filas con misma fecha, contratos y evidencia confirman principal devuelto + interés pagado - ISR retenido = nueva apertura en Decimal. Solo principal devuelto/apertura se enlazan; interés/ISR permanecen separados. La revisión queda ligada al plan hash y se invalida con cambios de selección. Otras fuentes/productos y reinversiones entre instituciones siguen pendientes.
