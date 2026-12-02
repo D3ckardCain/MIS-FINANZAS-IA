@@ -54,3 +54,12 @@ Tasas/reinversión: Hey ya entrega contratos fechados y propuestas con evidencia
 Corrección de estado: PR #6 fue fusionado por squash en `main` como `53534e0b016a8f65097e3c35f4142d7230c57ea2`; Actions aprobó el HEAD `261734d4b7608370d01ab39fad9b72a078e5c012` (run 46842471692). Issue #2 sigue abierto.
 
 Siguiente rama remota: `codex/supertasas-historical-terms`, desde `main` `53534e0`. Implementa una ficha oficial con vigencia abril 2026 para SuperTasas Empresarial, persona moral. Suite completa 746 OK (739 base + 7), Chrome desktop/móvil para catálogo y los tres flujos Nu/traspasos/cripto aprobados en Actions run 46846220318 para código SHA `6f22b264d8ab63648c7876db4cafe6334735fb24`. Primera ejecución local tuvo `ConnectionResetError`, repetición completa pasó. Un commit documental posterior volverá a correr Actions en su SHA final. Frecuencias no publicadas siguen desconocidas. No se aplica a otras cuentas/fechas ni calcula intereses. El checkout local sigue en refs antiguos; preservar sin reset/clean ni cambios ACL; publicación mediante GitHub API.
+
+
+## Continuidad — ficha SuperTasas persona física (2026-12-02)
+
+- Inicio autónomo: 2026-12-02 07:34:49 UTC; fin previsto: 14:34:49 UTC. Main remoto base de este incremento: `6cbda8d117e1f5be3ca5b1a77f65d714777e8f49`; PR #7 integrado y Actions aprobado. Issue #2 abierto; no había PRs abiertos.
+- Checkout local: rama `codex/crypto-fees-reconciliation`, `HEAD 633858d`, seis commits locales antiguos por delante de la referencia remota y varios cambios previos en el worktree. Se conserva sin sobrescribir, resetear o limpiar. Este PR parte de main mediante GitHub API. No se cambiaron permisos.
+- Catálogo añadido: segunda ficha oficial SuperTasas persona física (p.15), separada de persona moral (p.16); mínimo MXN 1, tope físico MXN 5m frente a MXN 8m empresarial, tasas/GAT abril 2026. Comisión posible en corresponsales queda condicional y sin valor. Fuente oficial: https://supertasas.com/costosycomisiones-04-26.pdf#page=15.
+- Validación local con `.venv`, Tesseract 5.5.5/Leptonica 1.87.0: 747/747 pruebas; 20 afectadas; HTTP y Chrome real Nu, traspasos y cripto en escritorio/móvil. Captura de tasas móvil revisada, sintética/no publicada. `node --check`, `py_compile`, `git diff --check` OK.
+- Próximo: PR/Actions en SHA exacto, atender fallos/hallazgos, actualizar issue #2 e integrar solo con revisión/CI aprobados; mantener issue abierto.

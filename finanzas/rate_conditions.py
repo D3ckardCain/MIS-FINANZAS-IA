@@ -1,12 +1,14 @@
 """Condiciones históricas públicas; no consulta red ni calcula rendimientos."""
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import date
 from decimal import Decimal
 
 
+SOURCE_URL_PERSONAL = "https://supertasas.com/costosycomisiones-04-26.pdf#page=15"
 SOURCE_URL = "https://supertasas.com/costosycomisiones-04-26.pdf#page=16"
 SOURCE_ORGANIZATION = "Crediclub S.A. de C.V., S.F.P."
 PRODUCT = "supertasas_empresarial"
+PRODUCT_PERSONAL = "supertasas_personal"
 SEGMENT = "persona_moral"
 VALID_FROM = date(2026, 4, 1)
 VALID_TO = date(2026, 4, 30)
@@ -31,6 +33,7 @@ class RateCondition:
     min_amount: Decimal
     max_balance_per_client: Decimal
     commission: Decimal
+    commission_conditions: str
     before_tax: bool
     conditions: str
     source_organization: str
@@ -49,6 +52,7 @@ _COMMON = dict(
     min_amount=MIN_AMOUNT,
     max_balance_per_client=MAX_BALANCE_PER_CLIENT,
     commission=Decimal("0"),
+    commission_conditions="La ficha no prevé comisión del producto.",
     before_tax=True,
     conditions=("Captación para persona moral; mínimo 1 MXN, saldo máximo de 8,000,000 MXN por cliente. "
                 "Tasa fija una vez contratado; nuevas ofertas pueden cambiar. Sin comisión en la ficha citada."),
@@ -58,7 +62,7 @@ _COMMON = dict(
 )
 
 
-PUBLISHED_CONDITIONS = (
+_BUSINESS_CONDITIONS = (
     RateCondition(**_COMMON, term_days=364, payout_mode="source_unspecified", annual_rate=Decimal("9.00"), gat_nominal=Decimal("9.00"), gat_real=Decimal("5.06")),
     RateCondition(**_COMMON, term_days=364, payout_mode="every_28_days", annual_rate=Decimal("8.40"), gat_nominal=Decimal("8.73"), gat_real=Decimal("4.80")),
     RateCondition(**_COMMON, term_days=182, payout_mode="source_unspecified", annual_rate=Decimal("8.20"), gat_nominal=Decimal("8.37"), gat_real=Decimal("4.45")),
@@ -66,6 +70,23 @@ PUBLISHED_CONDITIONS = (
     RateCondition(**_COMMON, term_days=28, payout_mode="source_unspecified", annual_rate=Decimal("7.00"), gat_nominal=Decimal("7.23"), gat_real=Decimal("3.35")),
     RateCondition(**_COMMON, term_days=None, payout_mode="on_demand", annual_rate=Decimal("6.90"), gat_nominal=Decimal("7.12"), gat_real=Decimal("3.25")),
 )
+
+_PERSONAL_CONDITIONS = tuple(
+    replace(condition,
+        product_id=PRODUCT_PERSONAL,
+        product_name="Crediclub SuperTasas.com",
+        customer_segment="persona_fisica",
+        max_balance_per_client=Decimal("5000000"),
+        commission_conditions=("La ficha no prevé comisión del producto; operaciones por corresponsales financieros "
+                               "pueden generar una comisión adicional. No se cuantifica sin evidencia."),
+        conditions=("Captación para persona física mayor de edad residente en México, con cuenta bancaria, "
+                    "identificación oficial y comprobante de domicilio; mínimo 1 MXN y tope de 5,000,000 MXN por cliente. "
+                    "Tasa fija una vez contratado; nuevas ofertas pueden cambiar."),
+        source_url=SOURCE_URL_PERSONAL,
+        source_page=15)
+    for condition in _BUSINESS_CONDITIONS)
+
+PUBLISHED_CONDITIONS = _PERSONAL_CONDITIONS + _BUSINESS_CONDITIONS
 
 
 def published_conditions():
@@ -78,7 +99,7 @@ def published_conditions():
                 row[key]=str(value)
         rows.append(row)
     return dict(source_calculated_on="2026-04-01",conditions=rows,
-        note="Referencia documental local. No se aplica a otras personas/productos, fuera de vigencia ni a cálculos históricos sin revisión.")
+        note="Referencia documental local. Producto y segmento deben coincidir; no se aplica fuera de vigencia ni calcula rendimientos.")
 
 
 def find_published_condition(*,product_id,customer_segment,operation_date,amount,client_total_balance,term_days,payout_mode):

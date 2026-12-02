@@ -28,9 +28,9 @@ const labels = {
   valid_from:'Oferta válida desde',valid_to:'Oferta válida hasta',calculated_on:'Calculada al',term_days:'Plazo (días)',
   payout_mode:'Frecuencia de pago',annual_rate:'Tasa anual fija (%)',gat_nominal:'GAT nominal (%)',gat_real:'GAT real (%)',
   min_amount:'Importe mínimo',max_balance_per_client:'Saldo máximo por cliente',commission:'Comisión',before_tax:'Antes de impuestos',
-  conditions:'Condiciones publicadas',note:'Alcance',source_organization:'Institución fuente',source_url:'Fuente oficial',source_page:'Página fuente',
-  source_calculated_on:'Fecha de cálculo de la fuente',supertasas_empresarial:'SuperTasas Empresarial',
-  persona_moral:'Persona moral',every_28_days:'Cada 28 días',on_demand:'A la vista',source_unspecified:'Frecuencia no especificada en la ficha',
+  conditions:'Condiciones publicadas',commission_conditions:'Notas sobre comisiones',note:'Alcance',source_organization:'Institución fuente',source_url:'Fuente oficial',source_page:'Página fuente',
+  source_calculated_on:'Fecha de cálculo de la fuente',supertasas_empresarial:'SuperTasas Empresarial',supertasas_personal:'SuperTasas persona física',
+  persona_moral:'Persona moral',persona_fisica:'Persona física',every_28_days:'Cada 28 días',on_demand:'A la vista',source_unspecified:'Frecuencia no especificada en la ficha',
   gat_nominal_reported:'GAT nominal publicado', gat_real_reported:'GAT real publicado',
   interest:'Interés', withholding:'Retención', fees:'Comisiones', vat:'IVA', isr:'ISR',
   cash_withdrawals:'Retiros en efectivo',other_charges:'Otros cargos',
@@ -668,7 +668,7 @@ function renderRateConditions(data,target){
     title.append(el('p',row.product_name+' · '+value(row.customer_segment),'muted'));
     head.append(title,el('strong',row.annual_rate+'%','condition-rate'));card.append(head);
     const grid=el('dl',undefined,'condition-grid');
-    for(const key of ['valid_from','valid_to','calculated_on','currency','gat_nominal','gat_real','min_amount','max_balance_per_client','commission','before_tax','conditions']){
+    for(const key of ['valid_from','valid_to','calculated_on','currency','gat_nominal','gat_real','min_amount','max_balance_per_client','commission','commission_conditions','before_tax','conditions']){
       const field=el('div',undefined,key==='conditions'?'condition-field condition-terms':'condition-field');
       field.append(el('dt',label(key)),el('dd',value(row[key])));grid.append(field);
     }

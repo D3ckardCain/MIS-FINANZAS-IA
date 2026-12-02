@@ -45,9 +45,11 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     fs.writeFileSync('artifacts/nu-mobile.png',Buffer.from((await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
     await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
     await evaluate('document.querySelector("#rate-nav").click()');await until('document.querySelector("#rate-conditions").hidden===false');
-    await until('document.querySelectorAll("#rate-conditions .condition-card").length===6');
+    await until('document.querySelectorAll("#rate-conditions .condition-card").length===12');
     assert.equal(await evaluate('document.querySelector("#rate-conditions-content").textContent.includes("Frecuencia no especificada")'),true);
-    assert.equal(await evaluate('document.querySelector("#rate-conditions-content").textContent.includes("persona moral")'),true);
+    assert.equal(await evaluate('document.querySelector("#rate-conditions-content").textContent.includes("persona moral")'),true,'Se muestra el segmento moral');
+    assert.equal(await evaluate('document.querySelector("#rate-conditions-content").textContent.includes("persona física")'),true,'Se muestra el segmento físico');
+    assert.equal(await evaluate('document.querySelector("#rate-conditions-content").textContent.includes("corresponsales financieros")'),true,'Se presenta la salvedad de comisión potencial');
     assert.equal(await evaluate('document.querySelector("#rate-conditions-content").textContent.includes("2026-04-30")'),true);
     assert.equal(await evaluate('document.querySelector("#rate-conditions-content").textContent.includes("9.00")'),true);
     fs.writeFileSync('artifacts/rates-desktop.png',Buffer.from((await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
