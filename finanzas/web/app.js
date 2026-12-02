@@ -298,7 +298,7 @@ async function openDocument(id) {
   const isCrypto=(['bingx','pionex','wallet'].includes(result.institution)||(!result.institution&&result.format==='image'&&!result.candidates?.length))&&result.format==='image';
   $('financial-import').hidden=isCrypto;$('crypto-review').hidden=!isCrypto;
   if(isCrypto)await showCryptoReview();
-  if(['openbank','mifel','bancoppel','didi','fondeadora','plata','supertasas','hey','kapital','doopla','fintual','yotepresto','cetesdirecto','nu'].includes(result.institution) && result.format==='pdf')await requestFinancialPlan(id,current.revision,{});
+  if(['openbank','mifel','bancoppel','didi','fondeadora','plata','supertasas','hey','kapital','doopla','fintual','yotepresto','cetesdirecto','nu'].includes(result.institution) && result.format==='pdf')await requestFinancialPlan(id,current.revision);
 }
 $('all').onclick=()=>{selected=null;current=null;showList();};
 $('back').onclick=()=>{current=null;showList();};
@@ -516,7 +516,7 @@ function showPlan(plan) {
       const response=await api('/api/documents/'+documentId+'/plan',{revision,
         currency_confirmation:plan.currency_confirmation||null,cash_opening_confirmation:plan.cash_opening_confirmation||null,
         operation_review,password:financialPassword});
-      if(selectionVersion!==heyReinvestmentSelectionVersion || current?.id!==documentId || current?.revision!==revision) {
+      if(selectionVersion!==heyReinvestmentSelectionVersion || current?.id!==documentId || current?.revision!==documentRevision) {
         message('La selección de reinversión cambió durante la respuesta; el plan anterior se descartó. Aplica otra vez la selección visible.');return;
       }
       showPlan(response);
@@ -553,7 +553,7 @@ function showPlan(plan) {
   $('confirm').hidden=!plan.can_confirm;$('confirm').disabled=!plan.can_confirm;
 }
 async function requestFinancialPlan(documentId,revision,payload) {
-  const selectionVersion=heyReinvestmentSelectionVersion;
+  const selectionVersion=heyReinvestmentSelectionVersion,documentRevision=revision??current?.revision;
   const response=await api('/api/documents/'+documentId+'/plan',payload);
   if(selectionVersion!==heyReinvestmentSelectionVersion || current?.id!==documentId || current?.revision!==revision) {
     message('La selección de reinversión cambió durante la respuesta; el plan anterior se descartó. Prepara otra vez la selección visible.');return null;
