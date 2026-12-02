@@ -17,7 +17,16 @@ sudo apt-get install tesseract-ocr tesseract-ocr-eng tesseract-ocr-spa
 python -m pip install -r requirements-pdf.txt -r requirements-image.txt
 ```
 
-En Windows se necesita el ejecutable local tesseract en PATH, con los modelos de inglés/español instalados, además de los paquetes Python. No se ha validado todavía una instalación Windows del proyecto.
+En Windows, el proyecto puede usar una instalación aislada dentro de `.venv`:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-pdf.txt -r requirements-image.txt
+```
+
+Coloca `tesseract.exe` en `.venv\tesseract\bin`, sus DLL junto a él o en `.venv\build\msys64\mingw64\bin`, y los modelos `eng.traineddata` y `spa.traineddata` en `.venv\tesseract\share\tessdata`. `iniciar.bat` antepone esas rutas solo al proceso local. En esta rama se validó Tesseract 5.5.5 compilado desde el tag oficial `5.5.5` (commit `4292f6890aa86ef64eba32090358f40f69dd6d28`) y los modelos `tessdata_fast` en el commit `87416418657359cb625c412a48b6e1d6d41c29bd`. La instalación y compilación son locales y no se incluyen en Git.
+
+La ejecución del lector no necesita Internet; la descarga/verificación de fuentes, modelos y paquetes sí requiere conexión durante la preparación. No desactives la verificación TLS ni la firma de paquetes. Consulta el procedimiento de versiones y compilación reproducible en [ENTORNO-TESSERACT-WINDOWS.md](ENTORNO-TESSERACT-WINDOWS.md).
 
 El lector consulta los idiomas locales. Prefiere spa+eng cuando ambos están disponibles; si solo usa inglés, conserva una advertencia. Un idioma solicitado que no está instalado produce un error explícito.
 

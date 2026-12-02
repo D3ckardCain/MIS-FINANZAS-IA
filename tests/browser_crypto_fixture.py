@@ -4,14 +4,20 @@ import tempfile
 from finanzas.app import make_server
 from finanzas.intake import Inbox
 from tests.test_crypto_images import spot
-from tests.test_images import picture
-from finanzas.imaging import LocalOcr
+from tests.test_images import picture,evidence,FixedEngine
 
 if __name__=='__main__':
     with tempfile.TemporaryDirectory() as tmp:
         path=Path(tmp)/'bandeja.sqlite3'
-        raw=picture(spot(**{'Total':'75.00 USDT'}))
-        with Inbox(path) as inbox:inbox.upload(raw,'BingX FICTICIO.png',engine=LocalOcr(languages='eng'))
+        lines=spot(**{'Total':'75.00 USDT'});raw=picture(lines)
+        with Inbox(path) as inbox:
+            inbox.upload(raw,'BingX FICTICIO.png',engine=FixedEngine(evidence(lines)))
+            for platform,kind,event in (('BingX','Withdrawal','out-row'),('Pionex','Deposit','in-row'),('Pionex','Deposit','in-pending-row')):
+                transfer=[platform,'Type: '+kind,'Transaction ID: platform-'+event,'Event ID: '+event,
+                    'TXID: '+'d'*64,'Network: Ethereum','Amount: 10 USDT','Fee: 0.1 USDT',
+                    'Time: 2026-01-06 12:00:00','Status: Completed']
+                filename=platform+(' TRANSFER PENDIENTE.png' if event=='in-pending-row' else ' TRANSFER FICTICIO.png')
+                inbox.upload(picture(transfer),filename,engine=FixedEngine(evidence(transfer)))
         with make_server(path) as server:
             print('TEST_URL=http://127.0.0.1:'+str(server.server_port),flush=True)
             server.serve_forever()

@@ -75,7 +75,7 @@ def analyze(content, *, institution=None, password=None, engine=None):
     """Detecta por contenido, nunca por el nombre. Contraseña solo en memoria."""
     if not isinstance(content, bytes) or not content or len(content) > MAX_UPLOAD:
         raise ValueError('Archivo vacío o mayor de 32 MiB')
-    if institution and institution not in NAMES:
+    if institution and institution not in NAMES and institution!='wallet':
         raise ValueError('Institución no admitida')
     identifier = sha256(content).hexdigest()
     result = dict(id=identifier, institution=None, candidates=[], format=None,
@@ -106,7 +106,13 @@ def analyze(content, *, institution=None, password=None, engine=None):
     if 'alpaca' in found and all(k in ('fintual','alpaca') for k in found) and institution in (None,'fintual','alpaca'):
         institution='alpaca' if 'fintual' not in found or re.search(r'Alpaca.*Monthly Statement|Account No:',text,re.I) else 'fintual'
     if institution:
-        if institution not in found:
+        if institution=='wallet' and not found and result['format']=='image':
+            result['issues']=['Wallet identificada manualmente; verifica la procedencia de la captura.']
+            result['source_confirmation']='user_wallet_review'
+        elif institution=='wallet' and found:
+            result['issues']=['La imagen coincide con una institución reconocida; no se reclasifica como wallet.']
+            return result
+        elif institution not in found:
             result['issues'] = ['La institución elegida no está acreditada por el contenido.']
             return result
     elif len(found) == 1:
@@ -116,17 +122,20 @@ def analyze(content, *, institution=None, password=None, engine=None):
         return result
     result['institution'] = institution
     for lane in ('debit', 'investments'):
-        if institution in ('bingx', 'pionex') and lane == 'debit':
+        if institution in ('bingx', 'pionex','wallet') and lane == 'debit':
             result['views'][lane] = dict(status='not_applicable', issues=['No aplica cuenta bancaria de débito.'])
             continue
-        reader = reader_for(institution, lane)
+        if institution=='wallet' and lane=='investments':
+            from .crypto_images import CryptoImageReader
+            reader=CryptoImageReader('wallet')
+        else:reader = reader_for(institution, lane)
         try:
             if evidence is not None:
                 class CachedOcr:
                     def read(self, _): return evidence
                 preview = reader.read_image(content, engine=CachedOcr())
                 mode = 'ocr'
-            elif institution in ('bingx', 'pionex'):
+            elif institution in ('bingx', 'pionex','wallet'):
                 raise ValueError('Este lector requiere una captura de la operación.')
             else:
                 try:
@@ -243,6 +252,7 @@ class Inbox:
         return self.get(identifier) | {'duplicate': False}
 
     def reprocess(self, identifier, *, expected_revision, institution=None, password=None, engine=None):
+        if institution=='wallet':raise ValueError('Usa la identificación manual de wallet con confirmación expresa de propiedad.')
         row = self.db.execute('SELECT * FROM intake_files WHERE id=?', (identifier,)).fetchone()
         if row is None: raise ValueError('Documento no encontrado')
         if row['revision'] != expected_revision: raise ValueError('Documento cambió: vuelve a abrirlo')
@@ -251,6 +261,19 @@ class Inbox:
             changed = self.db.execute('UPDATE intake_files SET result=?,revision=revision+1 WHERE id=? AND revision=?',
                 (json.dumps(result, ensure_ascii=False), identifier, expected_revision)).rowcount
             if changed != 1: raise ValueError('Documento cambió: vuelve a abrirlo')
+        return self.get(identifier)
+
+    def identify_wallet(self, identifier, *, expected_revision, acknowledged):
+        if acknowledged is not True: raise ValueError('Confirma que reconoces esta captura como wallet propia.')
+        row=self.db.execute('SELECT * FROM intake_files WHERE id=?',(identifier,)).fetchone()
+        if type(expected_revision) is not int or row is None or row['revision']!=expected_revision:raise ValueError('Documento cambió: vuelve a abrirlo.')
+        prior=json.loads(row['result'])
+        if prior.get('format')!='image' or prior.get('institution') in ('bingx','pionex') or prior.get('candidates'):
+            raise ValueError('La imagen no es una captura sin institución reconocida para identificar como wallet.')
+        result=analyze(bytes(row['original']),institution='wallet')
+        with self.db:
+            changed=self.db.execute('UPDATE intake_files SET result=?,revision=revision+1 WHERE id=? AND revision=?',(json.dumps(result,ensure_ascii=False),identifier,expected_revision)).rowcount
+            if changed!=1:raise ValueError('Documento cambió: vuelve a abrirlo.')
         return self.get(identifier)
 
     def review(self, identifier, *, expected_revision, decision):

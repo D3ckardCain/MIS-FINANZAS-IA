@@ -16,7 +16,12 @@ def _fold(value):
 ALIASES = {
     "order_id": ("order id", "id de orden", "id de la orden"),
     "trade_id": ("trade id", "execution id", "fill id", "id de ejecucion"),
-    "transaction_id": ("transaction id", "txid", "id de transaccion"),
+    "transaction_id": ("transaction id", "id de transaccion", "record id", "id de operacion"),
+    "event_id": ("event id", "row id", "id de evento", "id de fila"),
+    "txid": ("txid", "tx hash", "transaction hash", "hash de transaccion"),
+    "network": ("network", "chain", "red"),
+    "operation_type": ("transaction type", "type", "tipo de operacion"),
+    "amount": ("amount", "transfer amount", "principal", "importe transferido"),
     "bot_id": ("bot id", "id del bot"),
     "time": ("time", "date", "fecha", "fecha y hora", "order time", "execution time", "hora"),
     "pair": ("trading pair", "pair", "symbol", "par", "simbolo"),
@@ -35,7 +40,7 @@ ALIASES = {
     "yield": ("interest", "yield", "rendimiento", "interes"),
     "status": ("status", "estado"),
 }
-_NUMERIC = {"quantity", "contracts", "price", "total", "fee", "realized_pnl",
+_NUMERIC = {"amount", "quantity", "contracts", "price", "total", "fee", "realized_pnl",
             "unrealized_pnl", "pnl_displayed", "bot_profit", "funding", "yield"}
 
 
@@ -140,7 +145,7 @@ def _label(line):
 
 class CryptoImageReader:
     def __init__(self, platform, *, account=None, timezone=None, decimal_mode="auto"):
-        if platform not in ("bingx", "pionex"):
+        if platform not in ("bingx", "pionex", "wallet"):
             raise ValueError("Plataforma no admitida")
         if decimal_mode not in ("auto", "international", "spanish"):
             raise ValueError("Convención decimal no admitida")
@@ -160,12 +165,13 @@ class CryptoImageReader:
         lines = evidence.lines
         full = _fold(" ".join(line.text for line in lines))
         other = "pionex" if self.platform == "bingx" else "bingx"
-        if other in full and self.platform not in full:
+        if other in full and self.platform != "wallet" and self.platform not in full:
             raise ImageReadError("La captura muestra otra plataforma")
         issues = list(evidence.issues)
         if other in full and self.platform in full:
             issues.append("Varias plataformas visibles: comprobar el alcance de la captura")
-        if self.platform not in full:
+        if self.platform=="wallet":issues.append("Wallet seleccionada por el usuario; verificar aplicación, cuenta y red con la imagen")
+        elif self.platform not in full:
             issues.append("Marca de plataforma no visible: confirmar selección contra la imagen")
         fields = []
         for index, line in enumerate(lines):
@@ -208,7 +214,10 @@ class CryptoImageReader:
         market = _fold(str(by_name["market"].value)) if "market" in by_name else ""
         side = _fold(str(by_name["side"].value)) if "side" in by_name else ""
         kind = "unknown"
-        if "bot_id" in by_name or "bot_profit" in by_name:
+        transfer_type=_fold(str(by_name["operation_type"].value)) if "operation_type" in by_name else side
+        if transfer_type in ("deposit","deposito","receive","received"):kind="deposit"
+        elif transfer_type in ("withdrawal","withdraw","retiro","send","sent"):kind="withdrawal"
+        elif "bot_id" in by_name or "bot_profit" in by_name:
             kind = "bot_summary"
             issues.append("Resumen de bot: no duplicar con operaciones ni asumir beneficio realizado")
         elif "yield" in by_name:
@@ -233,7 +242,10 @@ class CryptoImageReader:
                 if name not in by_name:
                     issues.append("Campo pendiente: " + name)
         status = _fold(str(by_name["status"].value)) if "status" in by_name else ""
-        if status not in ("filled", "completed", "executed", "completada", "ejecutada"):
+        if kind in ("deposit","withdrawal"):
+            if status not in ("completed","completada","ejecutada","success","successful"):
+                issues.append("Estado de depósito/retiro pendiente de comprobar")
+        elif status not in ("filled", "completed", "executed", "completada", "ejecutada"):
             issues.append("Estado de ejecución pendiente de comprobar")
         issues.append("Captura parcial: no acredita saldo total ni historial completo; revisión obligatoria")
         return CryptoOperationPreview(self.platform, self.account, evidence, kind,

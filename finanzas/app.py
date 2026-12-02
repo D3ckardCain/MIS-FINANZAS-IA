@@ -60,6 +60,9 @@ def make_server(path, port=0):
                     if route == '/api/crypto':
                         with CryptoBook(path) as book:self.reply(200,book.summary())
                         return
+                    if route == '/api/crypto/transfers/suggestions':
+                        with CryptoBook(path) as book:self.reply(200,dict(suggestions=book.transfer_suggestions()))
+                        return
                     if route == '/api/book':
                         with FinancialBook(path) as book: self.reply(200, book.summary())
                         return
@@ -119,6 +122,13 @@ def make_server(path, port=0):
                             fn=book.confirm_transfer if route.endswith('/confirm') else book.transfer_plan
                             self.reply(200,fn(payload.get('outgoing_id'),payload.get('incoming_id'),**args))
                         return
+                    if route in ('/api/crypto/transfers/plan','/api/crypto/transfers/confirm'):
+                        with CryptoBook(path) as book:
+                            args=dict(ownership_confirmed=payload.get('ownership_confirmed'))
+                            if route.endswith('/confirm'):args['plan_hash']=payload.get('plan_hash')
+                            fn=book.confirm_transfer if route.endswith('/confirm') else book.transfer_plan
+                            self.reply(200,fn(payload.get('outgoing_id'),payload.get('incoming_id'),**args))
+                        return
                     if route == '/api/group':
                         inbox.set_group(payload['institution'], payload['category'])
                         self.reply(200, inbox.catalog()); return
@@ -130,6 +140,8 @@ def make_server(path, port=0):
                                 if action=='crypto-plan':self.reply(200,book.preview(identifier,revision=payload['revision'],review=payload.get('review')))
                                 else:self.reply(200,book.confirm(identifier,revision=payload['revision'],review=payload.get('review'),plan_hash=payload.get('plan_hash')))
                             return
+                        if action=='wallet-identify':
+                            self.reply(200,inbox.identify_wallet(identifier,expected_revision=payload['revision'],acknowledged=payload.get('acknowledged')));return
                         if action == 'plan':
                             if type(payload['revision']) is not int:raise ValueError('Se requiere la revisión vigente del documento.')
                             with FinancialBook(path) as book:

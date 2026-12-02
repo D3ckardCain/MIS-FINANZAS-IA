@@ -1,2 +1,4 @@
-# OCR local: biblioteca de imágenes. El motor Tesseract se instala en el sistema.
+# OCR local: biblioteca de imágenes. El motor Tesseract se instala de forma local.
 Pillow==13.0.0
+# Base de zonas IANA para zoneinfo en Windows.
+tzdata==2026.6

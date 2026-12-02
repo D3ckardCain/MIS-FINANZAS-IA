@@ -15,10 +15,29 @@ _COMMON={'account','kind','occurred_at','status','verified'}
 _FIELDS={
     'spot_buy':{'order_id','trade_id','base_asset','quote_asset','quantity','quote_amount','fee_amount','fee_asset'},
     'spot_sell':{'order_id','trade_id','base_asset','quote_asset','quantity','quote_amount','fee_amount','fee_asset'},
+    'deposit':{'transaction_id','event_id','txid','network','asset','principal_amount','amount_basis','fee_treatment','fee_amount','fee_asset'},
+    'withdrawal':{'transaction_id','event_id','txid','network','asset','principal_amount','amount_basis','fee_treatment','fee_amount','fee_asset'},
     'yield':{'transaction_id','asset','amount','fee_amount','fee_asset'},
     'derivative':{'order_id','trade_id','pair','contracts','contracts_unit','settlement_asset','realized_pnl','unrealized_pnl','funding','fee_amount','fee_asset'},
     'bot_summary':{'bot_id','profit_amount','asset'},
 }
+_EVM_NETWORKS=frozenset({
+    'ethereum','ethereum mainnet','eth','erc20','polygon','polygon pos','polygon mainnet','matic',
+    'arbitrum','arbitrum one','arbitrum one (arb)','optimism','optimism mainnet','op mainnet',
+    'base','base mainnet','bsc','bnb smart chain','binance smart chain','bep20',
+    'avalanche c-chain','avax c-chain','avalanche c chain','fantom','fantom opera','ftm',
+    'gnosis','gnosis chain','xdai','celo','linea','scroll','zksync era','zksync era mainnet',
+    'mantle','blast','opbnb','cronos','moonbeam','moonriver','harmony','aurora','metis',
+    'polygon zkevm','kava evm','mode','taiko','sei evm','world chain','ink'
+})
+
+
+def _txid_key(network,txid):
+    """Normaliza solo hashes EVM conocidos para compararlos; conserva la evidencia aparte."""
+    if txid is None:return None
+    if network in _EVM_NETWORKS:
+        return txid[2:].casefold() if txid[:2].casefold()=='0x' else txid.casefold()
+    return txid
 
 
 def _text(value,label,limit=120):
@@ -48,6 +67,7 @@ def _number(value):
 def _canonical(platform,r):
     if not isinstance(r,dict) or r.get('kind') not in _FIELDS:raise ValueError('Selecciona un tipo cripto admitido.')
     kind=r['kind']
+    if platform=='wallet' and kind not in ('deposit','withdrawal'):raise ValueError('Wallet solo admite depósitos/retiros acreditados por el usuario.')
     if set(r)!=_COMMON|_FIELDS[kind]:raise ValueError('Campos cripto incompletos o desconocidos.')
     if r['verified'] is not True:raise ValueError('Verifica los datos con la captura antes de preparar.')
     account=' '.join(_text(r['account'],'Cuenta o subcuenta').casefold().split())
@@ -57,7 +77,7 @@ def _canonical(platform,r):
     except ValueError as exc:raise ValueError('Fecha/hora ISO inválida.') from exc
     if when.tzinfo is None or when.utcoffset() is None:raise ValueError('La fecha requiere un desplazamiento horario explícito; no se supone la zona del usuario.')
     occurred=when.astimezone(timezone.utc).isoformat()
-    expected='snapshot' if kind=='bot_summary' else 'paid' if kind=='yield' else 'executed'
+    expected='snapshot' if kind=='bot_summary' else 'paid' if kind=='yield' else 'completed' if kind in ('deposit','withdrawal') else 'executed'
     if r['status']!=expected:raise ValueError('Estado incompatible: se exige ejecución, pago o fotografía de resumen explícitos.')
     data=dict(platform=platform,account=account,kind=kind,occurred_at=occurred,status=expected)
     effects=[]
@@ -71,6 +91,21 @@ def _canonical(platform,r):
         effect(data['base_asset'],q if buy else q.copy_negate(),'base')
         effect(data['quote_asset'],quote.copy_negate() if buy else quote,'quote')
         identity=('spot',data['order_id'],data['trade_id'])
+    elif kind in ('deposit','withdrawal'):
+        data.update(transaction_id=_text(r['transaction_id'],'ID del evento'),event_id=_text(r['event_id'],'ID específico del evento'),
+            txid=_text(r['txid'],'TXID',200) if r['txid'] is not None else None,
+            network=' '.join(_text(r['network'],'Red',50).casefold().split()),asset=_asset(r['asset']),
+            principal_amount=_amount(r['principal_amount'],positive=True),amount_basis=r['amount_basis'],fee_treatment=r['fee_treatment'])
+        if data['amount_basis'] not in ('net','gross'):raise ValueError('Indica si el principal acreditado/enviado es neto o bruto.')
+        if data['fee_treatment'] not in ('separate','included','unknown'):raise ValueError('Indica si la comisión es un cargo separado, está incluida en el principal o es desconocida.')
+        if data['txid'] is not None:
+            if data['network'] in _EVM_NETWORKS:
+                if not re.fullmatch(r'(?:0x)?[A-Fa-f0-9]{64}',data['txid']):raise ValueError('En redes EVM el TXID debe ser un hash de 32 bytes hexadecimal, con o sin prefijo 0x.')
+            elif not re.fullmatch(r'[A-Fa-f0-9]{16,200}',data['txid']):
+                raise ValueError('TXID debe conservarse como hash hexadecimal; el formato 0x solo se admite en redes EVM.')
+        if platform=='wallet' and data['txid'] is None:raise ValueError('Wallet requiere TXID publicado; transferencias internas no se concilian en este flujo.')
+        amount=Decimal(data['principal_amount']);effect(data['asset'],amount if kind=='deposit' else amount.copy_negate(),'transfer_principal')
+        identity=(kind,data['network'],data['transaction_id'],data['event_id'])
     elif kind=='yield':
         data.update(transaction_id=_text(r['transaction_id'],'ID de pago'),asset=_asset(r['asset']),amount=_amount(r['amount'],positive=True))
         effect(data['asset'],Decimal(data['amount']),'yield');identity=('yield',data['transaction_id'])
@@ -91,7 +126,11 @@ def _canonical(platform,r):
         data['fee_amount']=_amount(r['fee_amount']) if r['fee_amount'] is not None else None
         data['fee_asset']=_asset(r['fee_asset']) if r['fee_asset'] is not None else None
         if (data['fee_amount'] is None)!=(data['fee_asset'] is None):raise ValueError('Comisión y su activo deben acreditarse juntos, o quedar ambos desconocidos.')
+        if kind in ('deposit','withdrawal') and data['fee_treatment']!='separate' and (data['fee_amount'] is None or Decimal(data['fee_amount'])!=0):
+            raise ValueError('Comisión incluida o de tratamiento desconocido: no se calcula el principal neto; deja esta operación pendiente.')
         if data['fee_amount'] is not None and kind!='derivative' and Decimal(data['fee_amount']):effect(data['fee_asset'],Decimal(data['fee_amount']).copy_negate(),'fee')
+        if kind in ('deposit','withdrawal') and data['fee_amount'] is not None and data['fee_asset']!=data['asset']:
+            raise ValueError('La comisión de red debe estar en el mismo activo para conciliar el principal neto; otra unidad requiere otro modelo.')
     identifier=_hash([platform,account,*identity])
     return identifier,data,effects
 
@@ -103,12 +142,13 @@ class CryptoBook:
         self.db.execute('PRAGMA foreign_keys=ON')
         self.db.executescript('''
             CREATE TABLE IF NOT EXISTS crypto_operations(id TEXT PRIMARY KEY,canonical_json TEXT NOT NULL,effects_json TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS crypto_transfers(id TEXT PRIMARY KEY,outgoing_id TEXT NOT NULL UNIQUE REFERENCES crypto_operations(id),incoming_id TEXT NOT NULL UNIQUE REFERENCES crypto_operations(id),plan_json TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS crypto_evidence(document_id TEXT PRIMARY KEY,operation_id TEXT NOT NULL REFERENCES crypto_operations(id),source_revision INTEGER NOT NULL,review_json TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
         ''')
     def close(self):self.db.close()
     def __enter__(self):return self
     def __exit__(self,*args):self.close()
-    def _state(self):return _hash(dict(operations=self.db.execute('SELECT * FROM crypto_operations ORDER BY id').fetchall(),evidence=self.db.execute('SELECT * FROM crypto_evidence ORDER BY document_id').fetchall()))
+    def _state(self):return _hash(dict(transfers=self.db.execute('SELECT * FROM crypto_transfers ORDER BY id').fetchall(),operations=self.db.execute('SELECT * FROM crypto_operations ORDER BY id').fetchall(),evidence=self.db.execute('SELECT * FROM crypto_evidence ORDER BY document_id').fetchall()))
     def _existing(self,identifier):
         row=self.db.execute('SELECT operation_id,source_revision FROM crypto_evidence WHERE document_id=?',(identifier,)).fetchone()
         return dict(status='confirmed',can_confirm=False,document_id=identifier,operation_id=row[0],revision=row[1],duplicate=True,issues=[]) if row else None
@@ -118,9 +158,10 @@ class CryptoBook:
                 'Spot y pagos documentados generan variaciones por activo, no saldo actual, ganancia realizada, conversión MXN ni ISR anual.',
                 'Futuros y resúmenes de bot se conservan como observaciones: sus PnL/funding no se suman al efectivo ni al resultado spot. Comisión ausente permanece desconocida.'])
         result=doc['result'];platform=result.get('institution');view=result['views'].get('investments',{})
-        if platform not in ('bingx','pionex') or result.get('format')!='image' or view.get('status')!='extracted' or view.get('mode')!='ocr':
-            p['issues'].append('Se requiere captura BingX/Pionex con lectura OCR disponible.');return p
+        if platform not in ('bingx','pionex','wallet') or result.get('format')!='image' or view.get('status')!='extracted' or view.get('mode')!='ocr':
+            p['issues'].append('Se requiere captura BingX/Pionex o wallet identificada, con lectura OCR disponible.');return p
         p['platform']=platform;p['candidates']=view.get('data',{}).get('fields',[]);p['ocr_issues']=view.get('issues',[])
+        if platform=='wallet' and result.get('source_confirmation')!='user_wallet_review':p['issues'].append('La captura wallet no fue identificada expresamente por el usuario.');return p
         if review is None:p['issues'].append('Completa y acredita los datos de la operación.');return p
         try:identifier,data,effects=_canonical(platform,review)
         except (ValueError,TypeError,OverflowError) as error:p['issues'].append(str(error));return p
@@ -152,6 +193,82 @@ class CryptoBook:
                 inbox.db.rollback()
     def _save_evidence(self,identifier,operation,revision,review):
         self.db.execute('INSERT INTO crypto_evidence(document_id,operation_id,source_revision,review_json) VALUES(?,?,?,?)',(identifier,operation,revision,json.dumps(review,ensure_ascii=False)))
+    def _save_transfer(self,transfer_id,outgoing_id,incoming_id,plan,outgoing_date,incoming_date):
+        record=dict(plan=plan,outgoing_date=outgoing_date,incoming_date=incoming_date)
+        self.db.execute('INSERT INTO crypto_transfers VALUES(?,?,?,?)',(transfer_id,outgoing_id,incoming_id,json.dumps(record,sort_keys=True)))
+    def _transfer_candidates(self):
+        ops=[(i,d) for i,c in self.db.execute('SELECT id,canonical_json FROM crypto_operations') for d in [json.loads(c)] if d.get('kind') in ('deposit','withdrawal')]
+        outgoing=[(i,d) for i,d in ops if d['kind']=='withdrawal' and self.db.execute('SELECT 1 FROM crypto_transfers WHERE outgoing_id=?',(i,)).fetchone() is None]
+        incoming=[(i,d) for i,d in ops if d['kind']=='deposit' and self.db.execute('SELECT 1 FROM crypto_transfers WHERE incoming_id=?',(i,)).fetchone() is None]
+        candidates=[]
+        for oid,o in outgoing:
+            for iid,i in incoming:
+                if (o['platform'],o['account'])==(i['platform'],i['account']):continue
+                if (o['asset'],o['network'],o['principal_amount'],o['amount_basis'])==(i['asset'],i['network'],i['principal_amount'],i['amount_basis']) and o['txid'] is not None and _txid_key(o['network'],o['txid'])==_txid_key(i['network'],i['txid']):
+                    candidates.append(dict(outgoing_id=oid,incoming_id=iid,asset=o['asset'],network=o['network'],principal=o['principal_amount'],amount_basis=o['amount_basis'],txid=o['txid'],outgoing_account=o['platform']+':'+o['account'],incoming_account=i['platform']+':'+i['account']))
+        return candidates
+    def transfer_suggestions(self):
+        candidates=self._transfer_candidates()
+        outgoing_counts={}
+        incoming_counts={}
+        for candidate in candidates:
+            outgoing_counts[candidate['outgoing_id']]=outgoing_counts.get(candidate['outgoing_id'],0)+1
+            incoming_counts[candidate['incoming_id']]=incoming_counts.get(candidate['incoming_id'],0)+1
+        return [candidate for candidate in candidates if outgoing_counts[candidate['outgoing_id']]==1 and incoming_counts[candidate['incoming_id']]==1]
+    def pending_transfer_details(self):
+        operations=[(i,d) for i,c in self.db.execute('SELECT id,canonical_json FROM crypto_operations') for d in [json.loads(c)] if d.get('kind') in ('deposit','withdrawal')]
+        linked={ident for row in self.db.execute('SELECT outgoing_id,incoming_id FROM crypto_transfers') for ident in row}
+        candidates=self._transfer_candidates();degrees={}
+        for candidate in candidates:
+            for ident in (candidate['outgoing_id'],candidate['incoming_id']):degrees[ident]=degrees.get(ident,0)+1
+        ambiguous={ident for candidate in candidates if degrees[candidate['outgoing_id']]>1 or degrees[candidate['incoming_id']]>1 for ident in (candidate['outgoing_id'],candidate['incoming_id'])}
+        details=[]
+        for identifier,data in operations:
+            if identifier in linked:continue
+            if data['txid'] is None:
+                reason='Sin TXID; los traslados internos siguen pendientes y no se admiten en este flujo.'
+            elif identifier in ambiguous:
+                reason='Varios candidatos comparten TXID/principal; falta evidencia para distinguir las patas. No se enlaza automáticamente.'
+            else:
+                reason='No hay contraparte con TXID, activo, red, principal y base bruto/neto exactos; requiere evidencia adicional.'
+            details.append(dict(operation_id=identifier,platform=data['platform'],account=data['account'],kind=data['kind'],event_id=data.get('event_id'),reason=reason))
+        return details
+    def transfer_plan(self,outgoing_id,incoming_id,*,ownership_confirmed=False):
+        issues=[];rows=[]
+        for ident,kind in ((outgoing_id,'withdrawal'),(incoming_id,'deposit')):
+            row=self.db.execute('SELECT canonical_json,effects_json FROM crypto_operations WHERE id=?',(ident,)).fetchone()
+            if not row:issues.append('Falta una operación confirmada.');continue
+            d=json.loads(row[0]);rows.append((ident,d,json.loads(row[1])))
+            if d['kind']!=kind:issues.append('Dirección de patas incompatible.')
+            if self.db.execute('SELECT 1 FROM crypto_transfers WHERE outgoing_id=? OR incoming_id=?',(ident,ident)).fetchone():issues.append('Una pata ya fue conciliada y no se puede reutilizar.')
+        if len(rows)==2:
+            a,b=rows[0][1],rows[1][1]
+            if (a['platform'],a['account'])==(b['platform'],b['account']):issues.append('El origen y destino deben ser cuentas distintas.')
+            for k in ('asset','network','principal_amount','amount_basis'):
+                if a[k]!=b[k]:issues.append('No coincide '+k+'; no se infiere red, puente, comisión ni conversión.')
+            if a['txid'] is not None and _txid_key(a['network'],a['txid'])!=_txid_key(b['network'],b['txid']):issues.append('No coincide txid; no se infiere red, puente, comisión ni conversión.')
+            if a['txid'] is None:issues.append('TXID ausente: traslado interno fuera del flujo admitido.')
+            matches=self._transfer_candidates()
+            selected=next((candidate for candidate in matches if candidate['outgoing_id']==outgoing_id and candidate['incoming_id']==incoming_id),None)
+            if selected and (sum(candidate['outgoing_id']==outgoing_id for candidate in matches)!=1 or sum(candidate['incoming_id']==incoming_id for candidate in matches)!=1):
+                issues.append('Coincidencia ambigua: hay varias patas compatibles con el mismo TXID/principal; requiere evidencia adicional.')
+        if ownership_confirmed is not True:issues.append('Acredita expresamente que controlas ambas cuentas.')
+        plan=dict(outgoing_id=outgoing_id,incoming_id=incoming_id,ownership_confirmed=ownership_confirmed,issues=issues,can_confirm=not issues,state_hash=self._state())
+        if plan['can_confirm']:plan['plan_hash']=_hash(plan)
+        return plan
+    def confirm_transfer(self,outgoing_id,incoming_id,*,ownership_confirmed,plan_hash):
+        self.db.execute('BEGIN IMMEDIATE')
+        try:
+            prior=self.db.execute('SELECT id FROM crypto_transfers WHERE outgoing_id=? AND incoming_id=?',(outgoing_id,incoming_id)).fetchone()
+            if prior:return dict(status='confirmed',transfer_id=prior[0],duplicate=True)
+            p=self.transfer_plan(outgoing_id,incoming_id,ownership_confirmed=ownership_confirmed)
+            if not p['can_confirm'] or p['plan_hash']!=plan_hash:raise ValueError('El plan de traspaso cripto cambió o tiene pendientes.')
+            outgoing=json.loads(self.db.execute('SELECT canonical_json FROM crypto_operations WHERE id=?',(outgoing_id,)).fetchone()[0])
+            incoming=json.loads(self.db.execute('SELECT canonical_json FROM crypto_operations WHERE id=?',(incoming_id,)).fetchone()[0])
+            transfer_id=_hash(['crypto-transfer',outgoing_id,incoming_id]);self._save_transfer(transfer_id,outgoing_id,incoming_id,p,outgoing['occurred_at'],incoming['occurred_at'])
+            self.db.commit();return dict(status='confirmed',transfer_id=transfer_id)
+        finally:
+            if self.db.in_transaction:self.db.rollback()
     def summary(self):
         self.db.execute('BEGIN')
         try:
@@ -162,9 +279,20 @@ class CryptoBook:
                 operations.append(data|dict(id=identifier,effects=effects,sources=sources))
                 for e in effects:
                     key=(data['platform'],data['account'],e['asset']);groups.setdefault(key,[]).append(Decimal(e['amount']))
+            links=[]
+            for tid,out_id,in_id,plan_json in self.db.execute('SELECT * FROM crypto_transfers'):
+                outgoing=next((o for o in operations if o['id']==out_id),None);incoming=next((o for o in operations if o['id']==in_id),None)
+                if outgoing and incoming:links.append(dict(transfer_id=tid,outgoing=outgoing|dict(transfer_role='outgoing'),incoming=incoming|dict(transfer_role='incoming'),plan=json.loads(plan_json)))
             operations.sort(key=lambda o:(o['occurred_at'],o['id']))
             deltas=[dict(platform=p,account=a,asset=asset,recorded_change=_number(_sum(values))) for (p,a,asset),values in sorted(groups.items())]
-            return dict(operations=operations,asset_changes=deltas,documents=self.db.execute('SELECT COUNT(*) FROM crypto_evidence').fetchone()[0],
+            linked_ids={op['id'] for link in links for op in (link['outgoing'],link['incoming'])}
+            external={}
+            for op in operations:
+                for e in op['effects']:
+                    if op['id'] in linked_ids and e['component']=='transfer_principal':continue
+                    key=(op['platform'],op['account'],e['asset']);external.setdefault(key,[]).append(Decimal(e['amount']))
+            external_deltas=[dict(platform=p,account=a,asset=asset,recorded_change=_number(_sum(values))) for (p,a,asset),values in sorted(external.items())]
+            return dict(operations=operations,asset_changes=deltas,external_asset_changes=external_deltas,transfers=links,pending_transfer_operations=sum(1 for o in operations if o['kind'] in ('deposit','withdrawal') and not any(o['id'] in (l['outgoing']['id'],l['incoming']['id']) for l in links)),pending_transfer_details=self.pending_transfer_details(),transfer_suggestions=self.transfer_suggestions(),documents=self.db.execute('SELECT COUNT(*) FROM crypto_evidence').fetchone()[0],
                 unknown_fee_operations=sum(o['kind']!='bot_summary' and o['fee_amount'] is None for o in operations),
                 note='Variaciones de operaciones registradas, no saldos. Historial y aperturas no acreditados; comisiones desconocidas hacen parcial el neto. Activos/plataformas/cuentas permanecen separados. Futuros y bots son observaciones sin efecto patrimonial automático.')
         finally:self.db.rollback()

@@ -1,21 +1,24 @@
 'use strict';
 Object.assign(labels,{operation:'Datos acreditados',effects:'Variaciones por activo',
-  spot_buy:'Spot · compra',spot_sell:'Spot · venta',yield:'Rendimiento pagado',derivative:'Derivado · observación',bot_summary:'Bot · resumen observado',
+  spot_buy:'Spot · compra',spot_sell:'Spot · venta',deposit:'Depósito',withdrawal:'Retiro',yield:'Rendimiento pagado',derivative:'Derivado · observación',bot_summary:'Bot · resumen observado',
   base_asset:'Activo base',quote_asset:'Activo cotizado',quote_amount:'Importe ejecutado sin comisión',fee_amount:'Comisión',fee_asset:'Activo de comisión',
   occurred_at:'Fecha y hora UTC acreditadas',order_id:'Orden',trade_id:'Ejecución',transaction_id:'Identificador de pago',bot_id:'Identificador del bot',
   contracts_unit:'Unidad de contratos',settlement_asset:'Activo de liquidación',realized_pnl:'PnL realizado observado',unrealized_pnl:'PnL no realizado observado',
   funding:'Funding observado',profit_amount:'Beneficio publicado del bot',asset:'Activo',recorded_change:'Variación registrada · no saldo',
-  executed:'Ejecución acreditada',paid:'Pago acreditado',snapshot:'Resumen observado',component:'Componente',base:'Activo base',quote:'Contrapartida cotizada',fee:'Comisión',
+  executed:'Ejecución acreditada',paid:'Pago acreditado',snapshot:'Resumen observado',completed:'Movimiento completado',component:'Componente',base:'Activo base',quote:'Contrapartida cotizada',fee:'Comisión',
+  event_id:'ID de evento/fila',txid:'TXID',network:'Red',principal_amount:'Principal enviado o recibido',amount_basis:'Base reportada por la plataforma',fee_treatment:'Tratamiento de comisión',
 });
 const cryptoFields={
   spot_buy:['order_id','trade_id','base_asset','quote_asset','quantity','quote_amount','fee_amount','fee_asset'],
   spot_sell:['order_id','trade_id','base_asset','quote_asset','quantity','quote_amount','fee_amount','fee_asset'],
+  deposit:['transaction_id','event_id','txid','network','asset','principal_amount','amount_basis','fee_treatment','fee_amount','fee_asset'],
+  withdrawal:['transaction_id','event_id','txid','network','asset','principal_amount','amount_basis','fee_treatment','fee_amount','fee_asset'],
   yield:['transaction_id','asset','amount','fee_amount','fee_asset'],
   derivative:['order_id','trade_id','pair','contracts','contracts_unit','settlement_asset','realized_pnl','unrealized_pnl','funding','fee_amount','fee_asset'],
   bot_summary:['bot_id','profit_amount','asset'],
 };
-const cryptoOptional=new Set(['fee_amount','fee_asset','settlement_asset','realized_pnl','unrealized_pnl','funding','profit_amount']);
-const cryptoNumbers=new Set(['quantity','quote_amount','amount','fee_amount','contracts','realized_pnl','unrealized_pnl','funding','profit_amount']);
+const cryptoOptional=new Set(['fee_amount','fee_asset','txid','settlement_asset','realized_pnl','unrealized_pnl','funding','profit_amount']);
+const cryptoNumbers=new Set(['quantity','quote_amount','amount','principal_amount','fee_amount','contracts','realized_pnl','unrealized_pnl','funding','profit_amount']);
 async function showCryptoReview(){
   const panel=$('crypto-review');panel.hidden=false;panel.replaceChildren();const doc=current;
   const initial=await api('/api/documents/'+doc.id+'/crypto-plan');
@@ -26,7 +29,11 @@ async function showCryptoReview(){
     const open=el('button','Ver registro cripto');open.onclick=()=>run(openCryptoBook);panel.append(open);return;
   }
   for(const warning of initial.warnings||[])panel.append(el('p',warning,'footnote'));
-  if(!initial.platform){for(const issue of initial.issues)panel.append(el('p',issue,'alert'));return;}
+  if(!initial.platform){
+    for(const issue of initial.issues)panel.append(el('p',issue,'alert'));
+    if(doc.result.format==='image'&&!doc.result.candidates?.length){const own=el('input');own.type='checkbox';own.setAttribute('aria-label','Identifiqué esta imagen como wallet propia');const caption=el('label','Identifiqué esta captura como wallet propia');caption.append(own);const identify=el('button','Identificar wallet propia');identify.onclick=()=>run(async()=>{const updated=await api('/api/documents/'+doc.id+'/wallet-identify',{revision:doc.revision,acknowledged:own.checked});await refresh();await openDocument(updated.id);});panel.append(caption,identify);}
+    return;
+  }
   const candidates=initial.candidates||[];
   const candidate=key=>{const all=candidates.filter(f=>f.name===key);return all.length===1&&!all[0].issues.length?all[0]:null;};
   const hint=key=>candidate(key)?.value??'';
@@ -39,15 +46,16 @@ async function showCryptoReview(){
   status.setAttribute('aria-label','Estado cripto acreditado');
   for(const [title,input] of [['Cuenta / subcuenta',account],['Tipo',kind],['Fecha y hora con desplazamiento horario explícito',when],['Estado acreditado',status]]){const caption=el('label',title);caption.append(input);panel.append(caption);}
   panel.append(el('p','No se presume la zona horaria de la plataforma. Usa el desplazamiento que acreditaste. El importe spot es el ejecutado sin comisión; no se calcula multiplicando precio y cantidad.','footnote'));
-  const fields=el('div'),result=el('div'),check=el('input');check.type='checkbox';check.setAttribute('aria-label','Captura cripto verificada');const caption=el('label',undefined,'opening-review');
+  const fields=el('div'),result=el('div'),basisHint=el('p','Elige la base publicada del principal y si la comisión se carga por separado. Una comisión incluida/deducida del importe o cuyo tratamiento es desconocido queda pendiente; no se calcula el otro extremo.','footnote'),check=el('input');check.type='checkbox';check.setAttribute('aria-label','Captura cripto verificada');const caption=el('label',undefined,'opening-review');
   caption.append(check,el('span','Verifiqué identidad de cuenta, ejecución/pago/resumen, importes, activos y zona horaria contra la captura y mis fuentes.'));
   let controls={},prepared=null;
   const invalidate=()=>{prepared=null;result.replaceChildren();check.checked=false;};
   function draw(){
-    invalidate();fields.replaceChildren();controls={};status.replaceChildren(new Option('Seleccionar estado',''));
-    const stateCode=kind.value==='bot_summary'?'snapshot':kind.value==='yield'?'paid':'executed';status.append(new Option(label(stateCode),stateCode));
+    invalidate();fields.replaceChildren();controls={};basisHint.hidden=!['deposit','withdrawal'].includes(kind.value);status.replaceChildren(new Option('Seleccionar estado',''));
+    const stateCode=kind.value==='bot_summary'?'snapshot':kind.value==='yield'?'paid':['deposit','withdrawal'].includes(kind.value)?'completed':'executed';status.append(new Option(label(stateCode),stateCode));
     for(const key of cryptoFields[kind.value]||[]){
-      const box=el('label',label(key)+(cryptoOptional.has(key)?' · opcional':'')),input=el('input');input.type='text';input.setAttribute('aria-label','Cripto '+key);if(cryptoNumbers.has(key))input.inputMode='decimal';
+      const fieldLabel=key==='transaction_id'&&['deposit','withdrawal'].includes(kind.value)?'ID de operación en plataforma':label(key);
+      const box=el('label',fieldLabel+(cryptoOptional.has(key)?' · opcional':'')),input=['amount_basis','fee_treatment'].includes(key)?document.createElement('select'):document.createElement('input');if(key==='amount_basis'){input.append(new Option('Selecciona base',''),new Option('Neto reportado','net'),new Option('Bruto reportado','gross'));}else if(key==='fee_treatment'){input.append(new Option('Selecciona tratamiento',''),new Option('Comisión separada del principal','separate'),new Option('Incluida/deducida del principal','included'),new Option('Tratamiento desconocido','unknown'));}else{input.type='text';if(cryptoNumbers.has(key))input.inputMode='decimal';}input.setAttribute('aria-label','Cripto '+key);
       let proposed=hint(key);
       if(key==='quote_amount')proposed=hint('total');
       if(['base_asset','quote_asset'].includes(key)){const pair=String(hint('pair')).split('/');proposed=pair.length===2?pair[key==='base_asset'?0:1]:'';}
@@ -56,7 +64,8 @@ async function showCryptoReview(){
       if(key==='contracts_unit')proposed=candidate('contracts')?.unit??'';
       if(key==='asset')proposed=candidate(kind.value==='yield'?'yield':'bot_profit')?.unit??'';
       if(key==='amount'&&kind.value==='yield')proposed=hint('yield');
-      input.value=String(proposed??'');input.oninput=invalidate;controls[key]=input;box.append(input);fields.append(box);
+      if(key==='txid')proposed=hint('txid');if(key==='network')proposed=hint('network');if(key==='principal_amount')proposed=hint('amount');
+      input.value=String(proposed??'');input.oninput=input.onchange=invalidate;controls[key]=input;box.append(input);fields.append(box);
     }
   }
   kind.onchange=draw;account.oninput=when.oninput=status.onchange=invalidate;draw();
@@ -72,17 +81,23 @@ async function showCryptoReview(){
       if(!prepared||!check.checked)throw new Error('Vuelve a verificar y preparar la captura.');
       await api('/api/documents/'+doc.id+'/crypto-confirm',{revision:doc.revision,review:prepared.review,plan_hash:prepared.plan_hash});await showCryptoReview();message('Operación/evidencia cripto registrada sin duplicación.');
     });result.append(confirm);
-  });panel.append(fields,caption,prepare,result);
+  });panel.append(fields,basisHint,caption,prepare,result);
 }
 async function openCryptoBook(){
   financialPassword=null;selected=null;const data=await api('/api/crypto');renderNavigation();
   for(const id of ['overview','detail','book'])$(id).hidden=true;$('crypto').hidden=false;$('all').classList.remove('selected');$('book-nav').classList.remove('selected');$('crypto-nav').classList.add('selected');$('crumb').textContent='Registro cripto';
   const target=$('crypto-content');target.replaceChildren(el('p',data.note,'footnote'));
-  target.append(el('p',`${data.operations.length} operaciones/resúmenes · ${data.documents} capturas · ${data.unknown_fee_operations} comisiones desconocidas`,'subtitle'));
+  target.append(el('p',`${data.operations.length} operaciones/resúmenes · ${data.documents} capturas · ${data.unknown_fee_operations} comisiones desconocidas · ${data.pending_transfer_operations||0} patas de traspaso pendientes`,'subtitle'));
+  if(data.pending_transfer_details?.length){const pending=el('section',undefined,'panel transfer-panel');pending.append(el('h2','Traspasos pendientes de evidencia'));for(const item of data.pending_transfer_details)pending.append(el('p',`${item.platform}:${item.account} · ${item.kind} · ${item.event_id||item.operation_id}: ${item.reason}`,'subtitle'));target.append(pending);}
   if(!data.operations.length){target.append(el('p','Sube una captura BingX/Pionex y prepara su registro revisado.','empty'));return;}
-  for(const platform of ['bingx','pionex']){
+  target.append(el('h2','Variación externa · excluye solo principales enlazados'));
+  renderArray((data.external_asset_changes||data.asset_changes).map(a=>({platform:a.platform,account_name:a.account,asset:a.asset,recorded_change:a.recorded_change})),target);
+  if(data.transfer_suggestions?.length){const box=el('section',undefined,'panel transfer-panel');box.append(el('h2','Posibles traspasos · propiedad pendiente de acreditar'));
+    for(const suggestion of data.transfer_suggestions){const row=el('p',`${suggestion.outgoing_account} → ${suggestion.incoming_account} · ${suggestion.principal} ${suggestion.asset} · ${suggestion.network} · TXID ${suggestion.txid}`);const owned=el('input');owned.type='checkbox';owned.setAttribute('aria-label','Acredito propiedad de ambas cuentas');const labelOwned=el('label','Declaro que controlo ambas cuentas');labelOwned.append(owned);const prep=el('button','Confirmar enlace');prep.onclick=()=>run(async()=>{if(!owned.checked)throw new Error('Acredita la propiedad de ambas cuentas.');const plan=await api('/api/crypto/transfers/plan',{outgoing_id:suggestion.outgoing_id,incoming_id:suggestion.incoming_id,ownership_confirmed:true});if(!plan.can_confirm)throw new Error(plan.issues.join(' '));if(!confirm('Confirmar enlace entre estas dos patas documentales?'))return;await api('/api/crypto/transfers/confirm',{outgoing_id:suggestion.outgoing_id,incoming_id:suggestion.incoming_id,ownership_confirmed:true,plan_hash:plan.plan_hash});await openCryptoBook();});box.append(row,labelOwned,prep);}
+    target.append(box);}
+  for(const platform of ['bingx','pionex','wallet']){
     const ops=data.operations.filter(o=>o.platform===platform);if(!ops.length)continue;
-    target.append(el('h2',name(platform)));
+    target.append(el('h2',platform==='wallet'?'Wallet propia':name(platform)));
     renderArray(data.asset_changes.filter(a=>a.platform===platform).map(a=>({account_name:a.account,asset:a.asset,recorded_change:a.recorded_change})),target);
     for(const kind of Object.keys(cryptoFields)){
       const selected=ops.filter(o=>o.kind===kind);if(!selected.length)continue;
@@ -98,5 +113,6 @@ async function openCryptoBook(){
       prev.onclick=()=>{page--;draw();};next.onclick=()=>{page++;draw();};pager.append(prev,count,next);group.append(rows,pager);draw();target.append(group);
     }
   }
+  for(const link of data.transfers||[]){const section=el('section',undefined,'panel transfer-panel');section.append(el('h2','Traspaso propio confirmado · principal neutralizado'));renderObject({asset:link.outgoing.asset,network:link.outgoing.network,principal:link.outgoing.principal_amount,from:link.outgoing.platform+':'+link.outgoing.account,from_date:link.outgoing.occurred_at,to:link.incoming.platform+':'+link.incoming.account,to_date:link.incoming.occurred_at,txid:link.outgoing.txid},section);target.append(section);}
 }
 $('crypto-nav').onclick=()=>run(openCryptoBook);$('crypto-refresh').onclick=()=>run(openCryptoBook);
