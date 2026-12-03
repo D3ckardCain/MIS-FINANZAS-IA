@@ -121,6 +121,15 @@ def analyze(content, *, institution=None, password=None, engine=None):
         result['issues'] = ['Institución no reconocida o ambigua: selecciona una para verificarla.']
         return result
     result['institution'] = institution
+    if institution == 'fondeadora':
+        sections = fold(text)
+        components = []
+        if re.search(r'\bestado\s+de\s+cuenta\b|\bcuenta\s+operativa\b', sections):
+            components.append('debit')
+        product_lines = '\n'.join(fold(line) for line in text.splitlines())
+        if re.search(r'\bestado\s+de\s+inversi[oó]n\b', sections) or re.search(r'^\s*producto\s+(?:apartado\s+a\s+\d+\s+dias|boveda(?:\s+metal)?)\b', product_lines, re.M):
+            components.append('investments')
+        result['components'] = components
     for lane in ('debit', 'investments'):
         if institution in ('bingx', 'pionex','wallet') and lane == 'debit':
             result['views'][lane] = dict(status='not_applicable', issues=['No aplica cuenta bancaria de débito.'])
@@ -313,12 +322,13 @@ class Inbox:
                 if data.get('period_start') and data.get('period_end'):
                     periods.add((data['period_start'], data['period_end']))
                 periods.update(tuple(x) for x in data.get('periods', []))
+            components = sorted(result.get('components', [])) if result['institution'] == 'fondeadora' else []
             products = sorted({row.get('product_name') for view in result['views'].values()
                 for row in ((view.get('data', {}).get('document_preview') or {}).get('investment_products', []) if isinstance(view.get('data', {}).get('document_preview'), dict) else []) + (view.get('data', {}).get('investment_products', []) if isinstance(view.get('data', {}).get('investment_products', []), list) else [])
                 if row.get('product_name')})
             items.append({k: v for k, v in doc.items() if k != 'result'} | dict(
                 institution=result['institution'], status=result['status'], format=result['format'],
-                periods=sorted(periods), products=products,
+                periods=sorted(periods), products=products, components=components,
                 issues=sum(len(v.get('issues', [])) for v in result['views'].values())+len(result['issues'])))
         return items
 

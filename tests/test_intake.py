@@ -57,6 +57,32 @@ class IntakeTests(unittest.TestCase):
             tables={row[0] for row in inbox.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             self.assertNotIn('revisions',tables)
 
+    def test_fondeadora_components_require_explicit_document_section_evidence(self):
+        def detected(lines):
+            class Engine:
+                def read(self,_):
+                    return ImageEvidence(sha256(b'component-evidence').hexdigest(),(200,200),(200,200),False,'PNG','eng',
+                        tuple(OcrLine(f'line-{index}',line,Decimal('99'),(0,0,150,12)) for index,line in enumerate(lines)),())
+            return analyze(b'synthetic-fondeadora-image',engine=Engine()).get('components',[])
+        investment=['Fondea Technologies S.A. de C.V. S.F.P.','Estado de inversión Fondeadora','Producto Apartado a 30 días']
+        self.assertEqual(detected(investment),['investments'])
+        self.assertEqual(detected(investment+['Estado de cuenta']),['debit','investments'])
+        self.assertEqual(detected(['Fondea Technologies S.A. de C.V. S.F.P.','Estado de cuenta','Producto Bóveda Metal']),['debit','investments'])
+
+    def test_state_lists_applicable_fondeadora_components_without_document_contents(self):
+        with tempfile.TemporaryDirectory() as tmp, Inbox(Path(tmp)/'inbox.db') as inbox:
+            doc=inbox.upload(pdf(),'ficticio.pdf')
+            row=inbox.db.execute('SELECT result FROM intake_files WHERE id=?',(doc['id'],)).fetchone()
+            result=json.loads(row['result'])
+            result['institution']='fondeadora'
+            result['components']=['debit','investments']
+            result['views']={'debit':{'status':'unreadable'},'investments':{'status':'extracted'},
+                'crypto':{'status':'not_applicable'}}
+            inbox.db.execute('UPDATE intake_files SET result=? WHERE id=?',(json.dumps(result),doc['id']))
+            listed=inbox.list()[0]
+            self.assertEqual(listed['components'],['debit','investments'])
+            self.assertNotIn('result',listed)
+
     def test_wrong_institution_and_unknown_content_stay_pending(self):
         self.assertEqual(analyze(pdf(),institution='nu')['status'],'needs_institution')
         result=analyze(synthetic_pdf(['Sin institucion identificable']))

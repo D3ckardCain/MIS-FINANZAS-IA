@@ -2,9 +2,9 @@ name: Pruebas locales
 on:
   push:
     branches: [main]
-    paths: ['finanzas/**', 'tests/**', 'requirements-pdf.txt', 'requirements-image.txt', '.github/workflows/tests.yml']
+    paths: ['finanzas/**', 'tests/**', 'docs/**', 'requirements-pdf.txt', 'requirements-image.txt', '.github/workflows/tests.yml']
   pull_request:
-    paths: ['finanzas/**', 'tests/**', 'requirements-pdf.txt', 'requirements-image.txt', '.github/workflows/tests.yml']
+    paths: ['finanzas/**', 'tests/**', 'docs/**', 'requirements-pdf.txt', 'requirements-image.txt', '.github/workflows/tests.yml']
 permissions:
   contents: read
 concurrency:
@@ -56,6 +56,9 @@ jobs:
           echo 'Chrome smoke: carga múltiple institucional'
           node --check tests/browser_batch_upload_smoke.js
           node tests/browser_batch_upload_smoke.js
+          echo 'Chrome smoke: cobertura por institución/producto'
+          node --check tests/browser_coverage_smoke.js
+          node tests/browser_coverage_smoke.js
       - name: Capturas Nu con datos ficticios
         if: always()
         uses: actions/upload-artifact@v7

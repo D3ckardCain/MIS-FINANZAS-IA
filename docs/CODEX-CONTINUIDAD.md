@@ -2,6 +2,13 @@
 
 Repositorio: https://github.com/D3ckardCain/MIS-FINANZAS-IA
 
+## Actualización — 2026-12-03 — cobertura por institución/producto
+
+- PR #18 permanece abierto. La ejecución de Actions anterior pasó la suite (794/794) pero falló el smoke Chrome: la fixture representaba la cuenta confirmada como “Bóveda Metal” en un endpoint y “Bóveda” en evolución. Se corrigió la identidad sintética y se añadió una aserción que impide listar Bóveda como pendiente.
+- Revisión detectó que confirmar solo Bóveda desde un original con cuenta operativa y Apartados no debe retirar el original de pendientes. /api/state ahora expone solo nombres de componentes Fondeadora aplicables (debit/investments), sin resultado OCR ni contenido del original; la cobertura compara esos componentes con períodos confirmados por carril y conserva los productos pendientes individualmente. La aplicabilidad se determina por encabezados explícitos «Estado de cuenta/Cuenta operativa» y «Estado de inversión», no por el hecho de que ambos lectores se ejecuten. Una línea explícita «Producto Bóveda/Apartado» también identifica el producto aunque el estado operativo no tenga encabezado de inversión; la comparación de productos se hace de modo independiente del carril para conservar faltantes.  Cuando no se detecta una sección, pero el documento está parcialmente confirmado, se conserva como componente sin clasificar.
+- Se añadió una regresión unitaria para el metadato seguro de componentes y Chrome sintético para la combinación Bóveda confirmada + cuenta operativa y Apartado pendientes. Se actualizó docs/PANEL.md.
+- El checkout principal y las copias de recuperación permanecen intactos; actualizaciones de rama publicadas mediante API por restricción de refs Git local. Actions y revisión deben verificarse contra el HEAD final después de documentación.
+
 ## Estado verificado
 
 - `main` local permanece limpio en `fb0c468ebcee46714d82358c4bbc022d7e37a2df`, sincronizado con `origin/main` al inicio del incremento. Las ramas de respaldo `respaldo-main-1e57897` y `codex/recovery-checkout-20261202` se conservan.
@@ -28,3 +35,12 @@ Repositorio: https://github.com/D3ckardCain/MIS-FINANZAS-IA
 ## Entorno y reglas
 
 Python 3.11.9 y Tesseract local 5.5.5/Leptonica 1.87.0 con idiomas `eng`/`spa`, en `.venv`; procedimiento reproducible en `docs/ENTORNO-TESSERACT-WINDOWS.md`. No cambiar Python global ni desactivar verificación TLS. Costo operativo objetivo USD 0; servicio local/offline. No importar el Excel personal ni publicar documentos, saldos, capturas reales o datos financieros. No tocar otros proyectos ni usar `git reset --hard`/`git clean`.
+
+## Continuidad actual — 2026-12-03 — cobertura por institución/producto
+
+- `origin/main` verificado en `45a1596d167d7b4aaaf3196314660c0892597a02`; el commit de integración `2f801187b32ec5b0ca2f82e4df1d77e296040bf1` es antecesor y no es la punta actual.
+- La rama remota `codex/institution-coverage-summary` se creó exactamente desde `45a1596d167d7b4aaaf3196314660c0892597a02`. No se creó rama local: Git bloqueó la escritura de `.git/refs/heads` (`Permission denied`). Los cambios están en `_codex-institution-coverage-summary/`; el checkout principal y las copias `_codex-institutional-batch-upload/` y `_codex-fondeadora-vault-apartados/` se preservan.
+- Incremento: en Libro financiero, agrupar cuentas/productos confirmados por categoría e institución; huecos solo entre períodos de la misma cuenta; abrir evidencia por período. Se separan documentos sin cierre confirmado y productos Fondeadora pendientes desde un original ya usado. Revisión documental no significa importación financiera. Sin importes en esta vista.
+- Verificación local: `python -m unittest discover -v` **794/794** en `.venv` con Tesseract local; `node --check` de `app.js`, `crypto.js` y smoke; Chrome local sintético pasó escritorio y móvil, incluida apertura de evidencia y separación de Apartado pendiente.
+- Diff del PR #18: 11 archivos de esta vista/manual, sin .venv, binarios, bases o evidencia personal. Los finales de línea se normalizaron a LF; Actions y revisión deben aprobar el HEAD vigente del PR. Issue #2 queda abierto y se actualizará con el SHA final y sus resultados.
+- Limitación: el panel representa únicamente períodos importados y confirmados; no prueba que la historia esté completa, no infiere estados faltantes en los límites, y no valúa activos ni calcula rentabilidad. Issue #2 sigue abierto.
