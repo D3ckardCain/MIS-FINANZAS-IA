@@ -907,3 +907,13 @@
 - Entorno: Python 3.11.9, SQLite 3.45.1, Pillow 13.0.0, pypdf 6.10.0, Tesseract 5.5.5, Leptonica 1.87.0 y modelos `eng`/`spa`; guía en `docs/ENTORNO-TESSERACT-WINDOWS.md`.
 - Actions y nueva revisión del SHA final pendientes. Issue #2 permanece abierto; PR #12 sustituido. Checkout `main` y recuperación preservados. No se publicaron datos personales.
 
+
+
+## 2026-12-02 — Comisiones cripto externas en otro activo
+
+- Incremento desde `main` `8a7e6361495be7c7034023ea40175d24c26d0d16`, en rama separada `codex/crypto-external-paid-fees`; checkout `main` y rama de recuperación permanecen intactos.
+- Comisiones en activo distinto pagadas expresamente por plataforma/tercero requieren tratamiento separado y referencia única; se preservan como metadatos/evidencia, sin `fee_account` ni efecto a cargo del usuario. Principal mantiene conciliación propia exacta y neutral; fee no puede cuadrar discrepancias. Payer incierto, referencia ausente o conflicto permanece bloqueado.
+- La revisión de registro y traspaso muestra pagador/referencia y “sin débito en cuenta propia”; el selector incorpora “Tercero”. Pruebas de aceptación/rechazo, conciliación/reapertura/idempotencia/duplicado y Chrome desktop/móvil son ficticias.
+- Validación local: `python -m unittest discover -v` **761/761 en 83.9 s**; `tests.test_crypto_book` **58/58 en 13.3 s**, con OCR HTTP real. Chrome cripto desktop/móvil pasó revisión de pagador externo, cuenta propia oculta, enlace confirmado y neutralidad de principal. `py_compile`, `node --check` (crypto.js y smoke), y `git diff --check` aprobados.
+- Arranque de `main` `8a7e6361495be7c7034023ea40175d24c26d0d16`: `iniciar.bat` aislado HTTP 200; título correcto; `finally` cerró solo procesos de prueba, restauró entorno y eliminó carpeta temporal.
+- Issue #2 permanece abierto. Límites: puentes, conversiones, discrepancias no explicadas y pagador/propiedad sin evidencia explícita; Actions/revisión remotos y SHA final se registrarán cuando concluyan.

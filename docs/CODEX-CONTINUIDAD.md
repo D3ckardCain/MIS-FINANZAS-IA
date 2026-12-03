@@ -80,3 +80,14 @@ Siguiente rama remota: `codex/supertasas-historical-terms`, desde `main` `53534e
 - Suite completa: 751 pruebas aprobadas durante la reconciliación. No se repitió en esta comprobación porque no hubo cambios de código.
 - `iniciar.bat`: `Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8766/` devolvió HTTP 200 y contenido de la app. Datos dirigidos a `%TEMP%\\MIS-FINANZAS-IA-recovery-20261202-110647\\iniciar-sandbox`; la base personal no se usó.
 - El `finally` cerró el `cmd.exe` de prueba y su hijo Python directo; restauró `PATH`, `TESSDATA_PREFIX`, `LOCALAPPDATA` y `BROWSER`.
+
+
+## Continuidad — comisiones externas cripto (2026-12-02)
+
+- `main` local y `origin/main` verificados en `8a7e6361495be7c7034023ea40175d24c26d0d16`, `git status` limpio. Se mantienen `respaldo-main-1e57897` (`1e578974...`) y `codex/recovery-checkout-20261202` (`596a4c6...`).
+- `iniciar.bat` se comprobó sobre ese SHA con `LOCALAPPDATA`/`APPDATA` bajo carpeta GUID temporal, navegador deshabilitado solo en el proceso de prueba y limpieza `finally`: `Invoke-WebRequest -UseBasicParsing` a `127.0.0.1:8766` respondió HTTP 200 y título esperado; se cerraron únicamente procesos propios de prueba y se retiraron los datos aislados.
+- Nuevo incremento desde ese `main`: `codex/crypto-external-paid-fees`. Comisiones en activo distinto declaradas expresamente a cargo de plataforma/tercero ahora preservan importe, activo, referencia y evidencia, no aceptan cuenta propia ni generan efecto de fee en los activos/cuentas del usuario. Siguen requiriendo tratamiento separado; no explican diferencias ni se descuentan del principal. Pagador incierto, evidencia contradictoria o referencia ausente permanecen pendientes.
+- La UI etiqueta los pagadores, requiere referencia y oculta la cuenta de cargo propia al elegir plataforma/tercero; la previsualización de operación y la conciliación informan “sin débito en cuenta propia”.
+- Validación local: suite completa **761/761**; `tests.test_crypto_book` **58/58** (incluye HTTP con OCR real); Chrome cripto desktop/móvil validó revisión, confirmación de pagadores externos y enlace de principal. `py_compile`, `node --check` para ambos JavaScript y `git diff --check` aprobados. Fixtures son sintéticos; no se utilizaron datos personales.
+- Entorno: `.venv` local con Python 3.11.9 y Tesseract 5.5.5/Leptonica 1.87.0, modelos `eng`/`spa`, según `ENTORNO-TESSERACT-WINDOWS.md`.
+- Issue #2 permanece abierto. Pendientes: puentes/conversiones, discrepancias de principal no explicadas o contradictorias, casos con pagador sin evidencia verificable y balance/tenencia completa; la propiedad de cuenta y pagador sigue siendo declaración revisada, no verificación externa.
