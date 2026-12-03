@@ -94,6 +94,7 @@ class FondeadoraPreview:
     shared_account: bool = True
     investment_balance: None = None
     currency_markers: tuple[str, ...] = ()
+    investment_products: tuple[dict, ...] = ()
 
     @property
     def investment_candidates(self):
@@ -263,7 +264,27 @@ class FondeadoraReader:
                   _sum(e.debit for e in entries if e.category == "transfer_unmatched" and e.debit is not None), issues)
         if self.lane == "investments":
             issues.append("Solo evidencia de traspasos; no determina saldo, interés ni contrato de inversión")
+        products_by_evidence = {}
+        for page_no, page in enumerate(pages, 1):
+            for line_no, line in enumerate(page.splitlines(), 1):
+                if re.search(r"\b(apartado\s+a\s+\d+\s+d[ií]as|b[oó]veda(?:\s+metal)?)\b", fold(line)):
+                    key = fold(line.strip())
+                    products_by_evidence.setdefault(key, dict(product_name=line.strip(),
+                        period_start=str(start), period_end=str(end), amount=None,
+                        locator=f"pagina {page_no}, linea {line_no}", status="context_only",
+                        balance=None, interest=None, withholding=None))
+        for row in entries:
+            if row.category == "term_transfer":
+                key = fold(row.description.strip())
+                products_by_evidence.setdefault(key, dict(product_name=row.description,
+                    period_start=str(start), period_end=str(end),
+                    amount=str(row.debit if row.debit is not None else row.credit),
+                    direction="withdrawal" if row.debit is not None and row.debit > 0 else "deposit",
+                    locator=f"pagina {row.page}, linea {row.line}", status="evidence_only",
+                    balance=None, interest=None, withholding=None))
+        products = tuple(products_by_evidence.values())
         return FondeadoraPreview(identifier, start, end, fingerprint, issuer,
             "movement_report" if is_report else "account_statement", summary, tuple(entries), tuple(differences),
             tuple(dict.fromkeys(issues)), tuple(dict.fromkeys(details)), self.lane,
-            "investment_transfer_evidence" if self.lane == "investments" else "operational_cash",currency_markers=tuple(sorted(markers)))
+            "investment_transfer_evidence" if self.lane == "investments" else "operational_cash",
+            currency_markers=tuple(sorted(markers)), investment_products=products)
