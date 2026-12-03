@@ -15,7 +15,8 @@ Repositorio: https://github.com/D3ckardCain/MIS-FINANZAS-IA
 - La revisión manual PDF/imagen exige producto, referencia, período, MXN, apertura/cierre, totales de rendimiento bruto e ISR y filas monetarias con cita literal/localizador verificado contra el original/OCR local, declaración de titularidad y revisión completa. Decimal exacto; capital con origen desconocido; rendimiento e ISR separados solo con evidencia explícita. Faltantes, conflictos, comisiones, penalizaciones, conversiones y transferencias no explicadas permanecen pendientes.
 - Revisión Codex sobre el primer HEAD `725e3cca68dfe6eb058921a6db0155b3db7613dc`: P1 monedas mixtas no bloqueadas; P2 citas/revisión fuera del plan hash/auditoría; P2 débitos negativos impresos no admitidos. Corregidos localmente con pruebas para los tres hallazgos, incluidos signos contradictorios.
 - Validación local tras correcciones: suite completa **776/776** en 203.8 s; Fondeadora/conciliación **44/44**; Chrome de escritorio/móvil, `node --check` y OCR/Tesseract real **aprobados**. Solo fixtures ficticios.
-- PR #15 sigue abierto. Publicar el HEAD corregido, esperar Actions y revisión para su SHA exacto y registrar resultados finales en issue #2. No integrar el PR en este incremento.
+- La siguiente revisión Codex del HEAD `8df3a8c6433f4b67d08fe856d471699190b315b9` añadió identidad estable de cartera, quitar filas equivocadas y límite JSON de 8 KiB insuficiente. Corregido localmente con normalización de etiqueta derivada de la fuente, invalidación del plan y límite 2 MiB solo en plan/confirmación. Suite completa **778/778 en 218.8 s**; Fondeadora/conciliación **46/46**, Chrome real y JS aprobados.
+- PR #15 sigue abierto. Publicar el nuevo HEAD, esperar Actions y revisión para su SHA exacto y registrar resultados finales en issue #2. No integrar el PR en este incremento.
 
 ## Entorno y reglas
 

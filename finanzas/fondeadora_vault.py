@@ -91,10 +91,17 @@ def prepare(book, doc, content, review=None):
         plan["issues"].append("No hay texto PDF/OCR local que pueda contrastarse; conserva el original y deja el producto pendiente.")
         return plan, ()
     text = "\n".join(line for page in source for line in page)
-    product = str(review.get("product_name") or "").strip()
+    product_input = str(review.get("product_name") or "").strip()
     account_reference = str(review.get("account_reference") or "").strip()
-    if not product or fold(product) not in fold(text):
+    product_lines = sorted({line.strip() for page in source for line in page
+                            if product_input and fold(product_input) in fold(line)})
+    if not product_lines:
         plan["issues"].append("El producto debe copiarse de forma explícita desde el documento.")
+    product_labels = []
+    for line in product_lines:
+        match = re.search(r"apartado\s+a\s+\d+\s+d[ií]as|b[oó]veda(?:\s+metal)?", line, re.I)
+        product_labels.append(match.group(0).strip() if match else line)
+    product = min(set(product_labels), key=lambda value: (len(value), fold(value))) if product_labels else product_input
     if not account_reference or fold(account_reference) not in fold(text):
         plan["issues"].append("La referencia de cuenta/producto debe aparecer en el documento; no se inventa identidad.")
     if not review.get("ownership_confirmed") is True:
@@ -197,7 +204,7 @@ def prepare(book, doc, content, review=None):
         start=str(start), end=str(end), initial=str(initial), final=str(final),
         institution="fondeadora", product_name=product)
     plan["evidence_review"] = dict(
-        product_name=product, account_reference=account_reference,
+        product_name=product_input, account_reference=account_reference,
         period_start=str(start), period_end=str(end), currency="MXN",
         ownership_confirmed=True, complete_review=True,
         components={field: {key: review[field][key] for key in ("amount", "quote", "locator")} for field in ("opening", "closing", "interest_total", "withholding_total")},

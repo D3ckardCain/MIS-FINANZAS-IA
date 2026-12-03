@@ -107,6 +107,17 @@ class FondeadoraVaultTests(unittest.TestCase):
         self.assertEqual(saved["evidence_review"]["components"]["closing"],review["closing"])
         self.assertTrue(saved["evidence_review"]["ownership_confirmed"])
 
+    def test_product_label_scope_does_not_create_a_second_account_identity(self):
+        from finanzas.fondeadora_vault import _source_lines
+        review=review_for(self.doc,self.data)
+        broad=next(line for page in _source_lines(self.doc,self.data) for line in page
+                   if "Apartado a 30 dias" in line)
+        plan_short=self.book.preview(self.doc["id"],fondeadora_investment_review=review)
+        plan_broad=self.book.preview(self.doc["id"],fondeadora_investment_review=review|{"product_name":broad})
+        self.assertTrue(plan_short["can_confirm"],plan_short["issues"])
+        self.assertTrue(plan_broad["can_confirm"],plan_broad["issues"])
+        self.assertEqual(plan_short["periods"][0]["account"],plan_broad["periods"][0]["account"])
+
     def test_mixed_product_currency_markers_stay_pending(self):
         data=statement(currency="MXN\nMoneda del producto: USD")
         doc=upload(self.path,data)
@@ -206,7 +217,7 @@ class FondeadoraVaultTests(unittest.TestCase):
         review=review_for(doc,raw)
         plan=self.book.preview(doc["id"],expected_revision=1,fondeadora_investment_review=review)
         self.assertTrue(plan["can_confirm"],plan["issues"])
-        self.assertEqual(plan["periods"][0]["product_name"],"Apartado a 30 dias")
+        self.assertEqual(plan["periods"][0]["product_name"],"Apartado a 30 días")
 
     def test_image_catalog_groups_observed_product_by_period_without_inventing_balance(self):
         from tests.test_images import FixedEngine,evidence
@@ -267,6 +278,49 @@ class FondeadoraVaultHttpTests(unittest.TestCase):
         self.assertEqual(result["status"],"imported")
         book=self.request('/api/book')
         self.assertEqual(book["documents"],1);self.assertEqual(book["movements"],4)
+
+    def test_large_monthly_review_body_over_8kib_can_plan_and_confirm(self):
+        head="""Fondea Technologies S.A. de C.V. S.F.P.
+Estado de inversion Apartado a 30 dias
+Enero 1-Enero 31, 2026 (31 dias)
+CLABE interbancaria 111111111111111111
+Referencia de producto REF-BOVEDA-001
+MXN
+Saldo inicial $100.00
+Rendimiento bruto total $0.31
+ISR retenido total $0.31
+Saldo final $100.00
+"""
+        lines=["Fecha Descripcion Importe"]
+        for day in range(1,32):
+            lines.append(f"{day:02d}/01/2026 Rendimiento bruto $0.01")
+            lines.append(f"{day:02d}/01/2026 ISR retenido $0.01")
+        data=synthetic_pdf([head,"\n".join(lines)])
+        doc=self.request('/api/upload',data,raw=True,headers={"X-Filename":"Fondeadora mensual FICTICIO.pdf"})
+        source=_source_lines(doc,data)
+        def cited(fragment,amount):
+            for page_no,page in enumerate(source,1):
+                for line_no,line in enumerate(page,1):
+                    if fragment in line:
+                        return dict(amount=amount,quote=line.strip(),locator=f"pagina {page_no}, linea {line_no}")
+            raise AssertionError("fixture mensual incompleto: "+fragment)
+        review=dict(intent="investment_statement",product_name="Apartado a 30 dias",
+            account_reference="REF-BOVEDA-001",period_start="2026-01-01",period_end="2026-01-31",
+            ownership_confirmed=True,complete_review=True,
+            opening=cited("Saldo inicial", "100.00"),closing=cited("Saldo final", "100.00"),
+            interest_total=cited("Rendimiento bruto total", "0.31"),
+            withholding_total=cited("ISR retenido total", "0.31"),rows=[])
+        for day in range(1,32):
+            prefix=f"{day:02d}/01/2026 "
+            review["rows"].append(dict(kind="interest",effective_date=f"2026-01-{day:02d}",**cited(prefix+"Rendimiento bruto","0.01")))
+            review["rows"].append(dict(kind="withholding",effective_date=f"2026-01-{day:02d}",**cited(prefix+"ISR retenido","0.01")))
+        payload=dict(revision=1,fondeadora_investment_review=review)
+        self.assertGreater(len(__import__("json").dumps(payload).encode()),8192)
+        plan=self.request('/api/documents/'+doc["id"]+'/plan',payload)
+        self.assertTrue(plan["can_confirm"],plan["issues"])
+        result=self.request('/api/documents/'+doc["id"]+'/confirm',payload|{"plan_hash":plan["plan_hash"]})
+        self.assertEqual(result["status"],"imported")
+        self.assertEqual(self.request('/api/book')["movements"],62)
 
 
 if __name__=="__main__":unittest.main()

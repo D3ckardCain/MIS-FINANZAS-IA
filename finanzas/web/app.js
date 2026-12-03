@@ -334,9 +334,10 @@ function buildFondeadoraVaultForm() {
     const kindWrap=el('label','Concepto publicado'),kind=el('select');kind.dataset.field='kind';kind.setAttribute('aria-label','Concepto publicado');
     for(const [v,t] of [['principal_in','Capital aportado/depositado'],['principal_out','Capital retirado'],['interest','Rendimiento bruto'],['withholding','ISR retenido']]){const option=el('option',t);option.value=v;kind.append(option);}kindWrap.append(kind);box.append(kindWrap);
     field(box,'Fecha efectiva publicada','effective_date','date');field(box,'Importe Decimal','amount');field(box,'Cita literal de la fila','quote','textarea');field(box,'Localizador · página N, línea M','locator');
+    const remove=el('button','Quitar fila','secondary');remove.type='button';remove.classList.add('vault-remove-row');remove.onclick=()=>{box.remove();invalidateVaultReview();};box.append(remove);
     box.dataset.row='true';rows.append(box);
   };
-  root.append(rows);const add=el('button','＋ Añadir fila documentada');add.type='button';add.onclick=addRow;root.append(add);
+  root.append(rows);const add=el('button','＋ Añadir fila documentada');add.type='button';add.id='fondeadora-vault-add-row';add.onclick=()=>{addRow();invalidateVaultReview();};root.append(add);
   const owned=el('label','Declaro que el producto pertenece a una cuenta propia','vault-attestation');const own=el('input');own.type='checkbox';own.dataset.field='ownership_confirmed';owned.prepend(own);root.append(owned);
   const complete=el('label','Revisé el original completo e incluí todas las filas monetarias del producto/período','vault-attestation');const all=el('input');all.type='checkbox';all.dataset.field='complete_review';complete.prepend(all);root.append(complete);
   host.append(root);addRow();
