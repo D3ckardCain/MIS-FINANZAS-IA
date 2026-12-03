@@ -436,9 +436,18 @@ Saldo final $206.00
                       dict(kind="withholding",effective_date="2026-01-30",**evidence("ISR retenido $",tax))])
         vault=make_review("Bóveda Metal","100.00","104.00","5.00","1.00")
         apartado=make_review("Apartado a 30 dias","200.00","206.00","8.00","2.00")
+        reused_vault_lines = vault | {"product_name": "Apartado a 30 dias"}
+        rejected = self.book.preview(doc["id"], expected_revision=1,
+            fondeadora_investment_review=reused_vault_lines)
+        self.assertFalse(rejected["can_confirm"], rejected)
+        self.assertTrue(any("sección del producto" in issue for issue in rejected["issues"]), rejected["issues"])
         first=self.book.preview(doc["id"],expected_revision=1,fondeadora_investment_review=vault)
         self.assertTrue(first["can_confirm"],first["issues"])
         self.book.confirm(doc["id"],revision=1,plan_hash=first["plan_hash"],fondeadora_investment_review=vault)
+        reused_existing = self.book.preview(doc["id"], expected_revision=1,
+            fondeadora_investment_review=apartado | {"product_name": "Bóveda Metal"})
+        self.assertFalse(reused_existing["can_confirm"], reused_existing)
+        self.assertTrue(any("sección del producto" in issue for issue in reused_existing["issues"]), reused_existing["issues"])
         second=self.book.preview(doc["id"],expected_revision=1,fondeadora_investment_review=apartado)
         self.assertTrue(second["can_confirm"],second)
         self.assertNotEqual(first["periods"][0]["account"],second["periods"][0]["account"])

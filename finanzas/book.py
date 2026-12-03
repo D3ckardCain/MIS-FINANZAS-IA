@@ -114,7 +114,8 @@ class FinancialBook:
             content=inbox.original(identifier)
             component_key=self._requested_component_key(doc,content,fondeadora_investment_review)
             if existing and self._component_imported(existing,component_key):
-                return existing | dict(duplicate=True)
+                if not (component_key and component_key.startswith('fondeadora:vault:') and fondeadora_investment_review):
+                    return existing | dict(duplicate=True)
             plan,_=self._plan(doc,content,currency_confirmation=currency_confirmation,password=password,cash_opening_confirmation=cash_opening_confirmation,operation_review=operation_review,fondeadora_investment_review=fondeadora_investment_review)
             return plan
 

@@ -80,6 +80,71 @@ def _product_identity(review, source):
     return product_input, reference, product_lines, product, account
 
 
+def _product_evidence_lines(product_lines, source):
+    """Return source coordinates in the selected product section only."""
+    starts = []
+    for page_no, page in enumerate(source, 1):
+        for line_no, line in enumerate(page, 1):
+            if line.strip() in product_lines:
+                starts.append((page_no, line_no))
+    if not starts:
+        return set()
+    start_page, start_line = min(starts)
+    coordinates = set()
+    active = False
+    for page_no, page in enumerate(source, 1):
+        for line_no, line in enumerate(page, 1):
+            if (page_no, line_no) == (start_page, start_line):
+                active = True
+            elif active and re.match(r"\s*producto\s+", line, re.I):
+                active = False
+            if active:
+                coordinates.add((page_no, line_no))
+    return coordinates
+
+
+def _product_evidence_lines_for_name(product_name, source):
+    target = fold(str(product_name or "")).strip()
+    matching = {line.strip() for page in source for line in page
+                if target and target in fold(line)}
+    return _product_evidence_lines(matching, source)
+
+
+def _review_locators(review):
+    found = set()
+    if not isinstance(review, dict):
+        return found
+    items = [review.get(field) for field in ("opening", "closing", "interest_total", "withholding_total")]
+    items.extend(review.get("rows", []) if isinstance(review.get("rows"), list) else [])
+    for item in items:
+        if isinstance(item, dict):
+            match = _LOCATOR.fullmatch(fold(str(item.get("locator") or "")))
+            if match:
+                found.add("pagina %s, linea %s" % tuple(map(int, match.groups())))
+    return found
+
+
+def _previous_product_locators(book, identifier, source, product_name=None):
+    existing = book._existing(identifier) or {}
+    locators = set()
+    products = list(existing.get("vault_products", []))
+    products.extend(item for item in existing.get("components", [])
+                    if isinstance(item, dict) and str(item.get("key", "")).startswith("fondeadora:vault:"))
+    for product in products:
+        review = product.get("evidence_review") or {}
+        stored_name = product.get("product_name") or review.get("product_name") or product.get("plan", {}).get("evidence_review", {}).get("product_name")
+        if fold(str(stored_name or "")) == fold(str(product_name or "")):
+            continue
+        locators.update(_review_locators(review))
+        locators.update(_review_locators(product.get("plan", {}).get("evidence_review")))
+    return locators
+
+
+def _product_review_locators_from_plan(plan):
+    evidence = plan.get("evidence_review") if isinstance(plan, dict) else None
+    return _review_locators(evidence)
+
+
 def product_key(review, source):
     _, _, _, _, account = _product_identity(review, source)
     period_start = str(review.get("period_start") or "")
@@ -88,7 +153,7 @@ def product_key(review, source):
     return account, "vault:" + identity
 
 
-def _checked_evidence(item, source, label, *, category=None, require_total=False):
+def _checked_evidence(item, source, label, *, category=None, require_total=False, allowed_lines=None):
     if not isinstance(item, dict):
         raise ValueError(f"Falta evidencia para {label}.")
     locator = item.get("locator")
@@ -97,6 +162,8 @@ def _checked_evidence(item, source, label, *, category=None, require_total=False
     if not match or not quote:
         raise ValueError(f"{label}: requiere cita y localizador pagina N, linea M.")
     page, line = map(int, match.groups())
+    if allowed_lines is not None and (page, line) not in allowed_lines:
+        raise ValueError(f"{label}: la evidencia no pertenece a la sección del producto seleccionado; permanece pendiente.")
     if page < 1 or page > len(source) or line < 1 or line > len(source[page - 1]):
         raise ValueError(f"{label}: localizador fuera del documento.")
     printed = source[page - 1][line - 1]
@@ -160,8 +227,15 @@ def prepare(book, doc, content, review=None):
         return plan, ()
     text = "\n".join(line for page in source for line in page)
     product_input, account_reference, product_lines, product, account = _product_identity(review, source)
+    allowed_lines = _product_evidence_lines_for_name(product_input, source)
     if not product_lines:
         plan["issues"].append("El producto debe copiarse de forma explícita desde el documento.")
+    if not allowed_lines:
+        plan["issues"].append("No se pudo delimitar la sección documental del producto seleccionado.")
+    used_locators = _previous_product_locators(book, identifier, source, product)
+    reused_locators = used_locators & _review_locators(review)
+    if reused_locators:
+        plan["issues"].append("La evidencia ya fue consumida por otro producto del mismo original; selecciona las líneas propias de esta sección.")
     if not reference_matches(review, source):
         plan["issues"].append("La referencia completa debe coincidir con la publicada; una abreviación no identifica la cuenta.")
     if not review.get("ownership_confirmed") is True:
@@ -193,7 +267,8 @@ def prepare(book, doc, content, review=None):
                                    ("withholding_total", "retención total", "withholding")):
         try:
             balances[field] = _checked_evidence(review.get(field), source, label, category=category,
-                                                require_total=field in ("interest_total", "withholding_total"))
+                                                require_total=field in ("interest_total", "withholding_total"),
+                                                allowed_lines=allowed_lines)
         except ValueError as error:
             plan["issues"].append(str(error))
     if plan["issues"]:
@@ -213,7 +288,8 @@ def prepare(book, doc, content, review=None):
             plan["issues"].append("Tipo de movimiento de Bóveda no soportado; queda pendiente.")
             continue
         try:
-            amount, locator = _checked_evidence(row, source, kind_name, category=kind_name)
+            amount, locator = _checked_evidence(row, source, kind_name, category=kind_name,
+                                                allowed_lines=allowed_lines)
             when = date.fromisoformat(row["effective_date"])
             match = _LOCATOR.fullmatch(fold(row["locator"]))
             page, line = map(int, match.groups())
