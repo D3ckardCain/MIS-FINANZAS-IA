@@ -364,13 +364,39 @@ $('back').onclick=()=>{current=null;showList();};
 $('search').oninput=renderDocuments;
 for(const id of ['choose','first-upload']) $(id).onclick=()=>$('file').click();
 $('file').onchange=()=>run(async()=>{
-  const file=$('file').files[0];if(!file)return;
-  if(file.size>32*1024*1024)throw new Error('El archivo supera 32 MiB.');
-  message('Procesando '+file.name+'… Conserva esta ventana abierta.');
-  const doc=await api('/api/upload',file,true);
-  await refresh();await openDocument(doc.id);
-  message(doc.duplicate?'Este archivo ya estaba guardado. Se abrió su registro original.':'Documento guardado y procesado. Revisa sus dos vistas.');
-  $('file').value='';
+  const files=[...$('file').files];if(!files.length)return;
+  $('batch-result').hidden=true;$('batch-result').replaceChildren();
+  const results=[];
+  for(let index=0;index<files.length;index++){
+    const file=files[index];
+    if(file.size>32*1024*1024){results.push({file,ok:false,error:'Supera 32 MiB.'});continue;}
+    message(`Guardando ${index+1} de ${files.length}: ${file.name}… Conserva esta ventana abierta.`);
+    try{results.push({file,ok:true,doc:await api('/api/upload',file,true)});}
+    catch(error){results.push({file,ok:false,error:error.message});}
+  }
+  $('file').value='';selected=null;
+  let refreshError=null;
+  try{await refresh();}catch(error){refreshError=error;}
+  showList();
+  if(files.length===1&&results[0].ok&&!refreshError){
+    const {doc}=results[0];await openDocument(doc.id);
+    message(doc.duplicate?'Este archivo ya estaba guardado. Se abrió su registro original.':'Documento guardado y procesado. Revisa sus dos vistas.');return;
+  }
+  const added=results.filter(row=>row.ok&&!row.doc.duplicate).length;
+  const duplicates=results.filter(row=>row.ok&&row.doc.duplicate).length;
+  const failed=results.filter(row=>!row.ok).length;
+  const box=$('batch-result'),heading=el('h2',`Carga terminada: ${added} nuevos, ${duplicates} repetidos, ${failed} pendientes`);
+  const list=el('ul');
+  for(const row of results){
+    const item=el('li');
+    if(row.ok){const open=el('button',row.file.name,'filename');open.onclick=()=>run(()=>openDocument(row.doc.id));item.append(open,el('span',row.doc.duplicate?' · ya estaba guardado':' · guardado'));}
+    else item.append(el('span',row.file.name+' · '+row.error,'alert'));
+    list.append(item);
+  }
+  box.replaceChildren(heading,list);box.hidden=false;
+  message(refreshError
+    ? `Carga terminada, pero no se pudo actualizar la bandeja. Se conserva el resultado por archivo; vuelve a actualizar cuando el servicio responda. ${added} nuevos; ${duplicates} ya guardados; ${failed} pendientes.`
+    : `Carga múltiple completa. ${added} nuevos; ${duplicates} ya guardados; ${failed} pendientes. Los archivos procesados se organizaron por institución y período.`);
 });
 for(const view of ['debit','investments']) $('tab-'+view).onclick=()=>{lane=view;if(current?.result?.institution==='fondeadora'){financialPlan=null;$('financial-plan').hidden=true;$('confirm').hidden=true;$('confirm').disabled=true;}renderView();};
 $('prepare-fondeadora-vault').onclick=()=>run(async()=>{
