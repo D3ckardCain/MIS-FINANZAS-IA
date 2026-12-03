@@ -28,3 +28,12 @@ Repositorio: https://github.com/D3ckardCain/MIS-FINANZAS-IA
 ## Entorno y reglas
 
 Python 3.11.9 y Tesseract local 5.5.5/Leptonica 1.87.0 con idiomas `eng`/`spa`, en `.venv`; procedimiento reproducible en `docs/ENTORNO-TESSERACT-WINDOWS.md`. No cambiar Python global ni desactivar verificación TLS. Costo operativo objetivo USD 0; servicio local/offline. No importar el Excel personal ni publicar documentos, saldos, capturas reales o datos financieros. No tocar otros proyectos ni usar `git reset --hard`/`git clean`.
+
+## Continuidad actual — 2026-12-03 — cobertura por institución/producto
+
+- `origin/main` verificado en `45a1596d167d7b4aaaf3196314660c0892597a02`; el commit de integración `2f801187b32ec5b0ca2f82e4df1d77e296040bf1` es antecesor y no es la punta actual.
+- La rama remota `codex/institution-coverage-summary` se creó exactamente desde `45a1596d167d7b4aaaf3196314660c0892597a02`. No se creó rama local: Git bloqueó la escritura de `.git/refs/heads` (`Permission denied`). Los cambios están en `_codex-institution-coverage-summary/`; el checkout principal y las copias `_codex-institutional-batch-upload/` y `_codex-fondeadora-vault-apartados/` se preservan.
+- Incremento: en Libro financiero, agrupar cuentas/productos confirmados por categoría e institución; huecos solo entre períodos de la misma cuenta; abrir evidencia por período. Se separan documentos sin cierre confirmado y productos Fondeadora pendientes desde un original ya usado. Revisión documental no significa importación financiera. Sin importes en esta vista.
+- Verificación local: `python -m unittest discover -v` **794/794** en `.venv` con Tesseract local; `node --check` de `app.js`, `crypto.js` y smoke; Chrome local sintético pasó escritorio y móvil, incluida apertura de evidencia y separación de Apartado pendiente.
+- Antes de publicar, revisar que solo se incluyan archivos de esta vista/manual, sin .venv, binarios, bases o evidencia personal. Pendiente commit vía API GitHub, abrir PR sin cerrar issue #2, obtener Actions y revisión del SHA final, y actualizar issue con esos enlaces.
+- Limitación: el panel representa únicamente períodos importados y confirmados; no prueba que la historia esté completa, no infiere estados faltantes en los límites, y no valúa activos ni calcula rentabilidad. Issue #2 sigue abierto.

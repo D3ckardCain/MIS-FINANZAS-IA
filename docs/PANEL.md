@@ -48,9 +48,9 @@ La revisión de importación tendrá vista previa, diferencias y estado de conci
 Identidad corregida por el titular: Fintual MXN y Fintual USD pertenecen a Fintual. El perfil Alpaca queda como custodio/formato técnico, fuera del catálogo de instituciones. Cada portafolio conserva unidad, cuenta y movimientos separados.
 
 
-## Evolución implementada
+## Evolución y cobertura institucional
 
-El libro financiero presenta tablas por categoría/institución/cuenta/moneda, filtro de cuenta y períodos documentales cronológicos. Cada fila muestra apertura, aportaciones, retiros, interés, retención, neto y cierre; su detalle abre componentes, diferencias y documento. Los huecos y cambios posteriores del libro son visibles. No suma monedas o valuaciones ni transforma cortes en meses naturales. [Manual de evolución](EVOLUCION.md).
+El libro financiero presenta tablas por categoría/institución/cuenta/moneda, filtro de cuenta y períodos documentales cronológicos. Cada fila muestra apertura, aportaciones, retiros, interés, retención, neto y cierre; su detalle abre componentes, diferencias y documento. La cobertura agrupa períodos confirmados por institución/producto, enlaza el original y separa documentos sin confirmar y productos Fondeadora pendientes del mismo original. Los huecos se marcan solo entre períodos de una misma cuenta. No suma monedas o valuaciones ni transforma cortes en meses naturales. [Manual de evolución](EVOLUCION.md).
 
 
 ## Nu en el libro

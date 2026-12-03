@@ -782,15 +782,110 @@ function renderTransfers(data,target) {
     reference:p.transfer_id.slice(0,12)})),section);
   target.append(section);
 }
-async function openBook() {
+const normalizeCoverageProduct=product=>String(product).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase('es');
+function coverageGroups(entries,catalog) {
+  const groups=new Map();
+  for(const entry of entries){
+    const institution=catalog.institutions.find(item=>item.key===entry.institution);
+    const category=institution?.category||'Por clasificar';
+    if(!groups.has(category))groups.set(category,new Map());
+    const byInstitution=groups.get(category);
+    if(!byInstitution.has(entry.institution))byInstitution.set(entry.institution,[]);
+    byInstitution.get(entry.institution).push(entry);
+  }
+  return groups;
+}
+function renderCoverage(book,evolution,archive,target) {
+  const section=el('section',undefined,'coverage-panel');
+  section.append(el('h2','Cobertura de períodos confirmados'),el('p','Solo incluye cierres ya confirmados en el libro. Los huecos se muestran entre períodos de la misma cuenta; no se infieren faltantes antes del primer estado ni después del último.','footnote'));
+  const documents=new Map(archive.documents.map(doc=>[doc.id,doc]));
+  const histories=new Map(),confirmedIds=new Set(),confirmedVaultProducts=new Map();
+  for(const account of evolution.accounts){
+    const key=[account.account,account.unit].join('|');histories.set(key,account.history||[]);
+    for(const period of account.history||[]){
+      confirmedIds.add(period.document_id);
+      if(account.institution==='fondeadora'&&account.portfolio){
+        if(!confirmedVaultProducts.has(period.document_id))confirmedVaultProducts.set(period.document_id,new Set());
+        confirmedVaultProducts.get(period.document_id).add(normalizeCoverageProduct(account.portfolio));
+      }
+    }
+  }
+  const accountGroups=coverageGroups(book.accounts,archive.catalog);
+  for(const category of archive.catalog.categories){
+    const byInstitution=accountGroups.get(category);if(!byInstitution?.size)continue;
+    const count=[...byInstitution.values()].reduce((total,rows)=>total+rows.length,0);
+    const categoryNode=el('details',undefined,'coverage-category');categoryNode.open=true;
+    categoryNode.append(el('summary',category+' · '+count+' cuentas/productos'));
+    for(const [institution,accounts] of byInstitution){
+      const institutionNode=el('details',undefined,'coverage-institution');institutionNode.open=true;
+      institutionNode.append(el('summary',name(institution)+' · '+accounts.length));
+      for(const account of accounts){
+        const key=[account.account,account.unit].join('|'),history=histories.get(key)||[];
+        const card=el('article',undefined,'coverage-account');
+        card.append(el('h3',accountTitle(account)+' · '+account.unit));
+        card.append(el('p',`${account.periods} período(s) confirmado(s) · ${account.first_period} a ${account.through}`,'coverage-range'));
+        if(account.institution==='fondeadora'&&account.portfolio)card.append(el('p','Producto: '+account.portfolio,'coverage-product'));
+        if(account.gaps?.length){
+          const gaps=el('ul',undefined,'coverage-gaps');
+          for(const gap of account.gaps)gaps.append(el('li',`Sin período confirmado entre ${gap.start} y ${gap.end}`));card.append(gaps);
+        }else card.append(el('p','Sin huecos detectados entre los períodos confirmados. Esto no acredita cobertura fuera de ese intervalo.','muted'));
+        const sourceList=el('ul',undefined,'coverage-periods');
+        for(const period of history){
+          const doc=documents.get(period.document_id),item=el('li');
+          item.append(el('span',`${period.start} a ${period.end} · ${period.reconciled?'conciliado':'requiere revisión'}`));
+          if(doc){const open=el('button','Abrir evidencia · '+doc.filename,'coverage-source');open.onclick=()=>run(()=>openDocument(doc.id));item.append(open);}
+          else item.append(el('span','Documento fuente no disponible en la bandeja.','alert'));
+          sourceList.append(item);
+        }
+        const sources=el('details',undefined,'coverage-sources');sources.append(el('summary','Estados y evidencia · '+history.length));sources.append(sourceList);card.append(sources);institutionNode.append(card);
+      }
+      categoryNode.append(institutionNode);
+    }
+    section.append(categoryNode);
+  }
+  const outstanding=[];
+  for(const doc of archive.documents){
+    if(!confirmedIds.has(doc.id))outstanding.push({doc,reason:'Sin período confirmado en el libro'});
+    else if(doc.institution==='fondeadora'&&doc.products?.length){
+      const done=confirmedVaultProducts.get(doc.id)||new Set();
+      const pending=doc.products.filter(product=>!done.has(normalizeCoverageProduct(product)));
+      if(pending.length)outstanding.push({doc,reason:'Producto(s) sin confirmar: '+pending.join(', ')});
+    }
+  }
+  const pendingPanel=el('details',undefined,'coverage-unconfirmed');
+  pendingPanel.append(el('summary','Documentos o productos sin período confirmado · '+outstanding.length));
+  pendingPanel.append(el('p','La marca de revisión documental no equivale a confirmar movimientos financieros. Estos elementos no aportan cobertura al resumen.','footnote'));
+  if(outstanding.length){
+        const groups=coverageGroups(outstanding.map(row=>({institution:row.doc.institution,...row})),archive.catalog);
+        const categoryNames=new Set(archive.catalog.categories);
+        for(const [category,byInstitution] of groups){if(!categoryNames.has(category))categoryNames.add(category);}
+        for(const category of categoryNames){
+      const byInstitution=groups.get(category);if(!byInstitution?.size)continue;
+      const categoryNode=el('details',undefined,'coverage-pending-category');categoryNode.append(el('summary',category));
+      for(const [institution,rows] of byInstitution){
+        const institutionNode=el('details');institutionNode.append(el('summary',name(institution)+' · '+rows.length));
+        for(const {doc,reason} of rows){
+          const row=el('article',undefined,'coverage-pending-document');row.append(el('strong',doc.filename),el('p',reason,'alert'));
+          row.append(el('p',doc.periods?.length?'Períodos detectados: '+doc.periods.map(period=>period.join(' a ')).join(' · '):'No se detectó período interior. No se intenta completarlo por el nombre del archivo.','muted'));
+          row.append(el('p',doc.review==='reviewed'?'Revisión documental marcada':'Revisión documental pendiente','muted'));
+          const open=el('button','Abrir original');open.onclick=()=>run(()=>openDocument(doc.id));row.append(open);institutionNode.append(row);
+        }
+        categoryNode.append(institutionNode);
+      }
+      pendingPanel.append(categoryNode);
+    }
+  }else pendingPanel.append(el('p','No se encontraron otros documentos sin confirmar.','muted'));
+  section.append(pendingPanel);target.append(section);
+}async function openBook() {
   financialPassword=null;
   $('crypto').hidden=true;$('crypto-nav').classList.remove('selected');$('rate-conditions').hidden=true;$('rate-nav').classList.remove('selected');
-  const [data,evolution,transfers]=await Promise.all([api('/api/book'),api('/api/book/evolution'),api('/api/book/transfers')]);
-  selected=null;renderNavigation();
+  const [data,evolution,transfers,archive]=await Promise.all([api('/api/book'),api('/api/book/evolution'),api('/api/book/transfers'),api('/api/state')]);
+  state=archive;selected=null;renderNavigation();
   $('overview').hidden=true;$('detail').hidden=true;$('book').hidden=false;
   $('crumb').textContent='Libro financiero';$('all').classList.remove('selected');$('book-nav').classList.add('selected');
   const target=$('book-content');target.replaceChildren(el('p',data.note,'footnote'));
   target.append(el('p',`${data.documents} documentos confirmados · ${data.movements} movimientos`,'subtitle'));
+  renderCoverage(data,evolution,archive,target);
   renderTransfers(transfers,target);renderEvolution(evolution,target);
   if(!data.accounts.length)target.append(el('div','Todavía no hay períodos confirmados. Abre un documento y prepara su importación.','empty'));
   else {const summary=el('details',undefined,'data-section');summary.append(el('summary','Resumen acumulado por cuenta'));target.append(summary);renderArray(data.accounts.map(account=>({

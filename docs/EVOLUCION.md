@@ -32,10 +32,16 @@ Los huecos aparecen únicamente entre períodos confirmados de una misma cuenta:
 
 **Cierre conciliado** significa que los movimientos vigentes de ese período explican el cierre publicado y conservan el lote confirmado. No certifica historia completa, origen de fondos, posiciones de cartera o ISR anual definitivo.
 
+## Cobertura por institución y producto
+
+En **Libro financiero**, la vista de cobertura agrupa las cuentas y productos con períodos ya confirmados por categoría e institución. Cada período ofrece acceso al documento original. En una cuenta solo se marcan huecos entre dos períodos confirmados de esa misma cuenta; no se proyecta una cobertura esperada antes del primer estado ni después del último.
+
+Los documentos archivados que aún no tienen períodos confirmados aparecen aparte, con su período interior detectado (si existe) y estado de revisión documental. Para documentos Fondeadora que ya aportaron un producto al libro, se señalan por separado los productos del mismo original que aún no tienen período confirmado. Marcar un documento como revisado no confirma movimientos. Estos elementos pendientes no alteran la cobertura contable.
+
 ## Operación local y validación
 
 Consulta y cálculos funcionan sin Internet mientras el servicio local esté iniciado. No se añadieron dependencias, APIs ni pagos obligatorios. Actualizar GitHub requiere conexión.
 
 `GET /api/book/evolution` devuelve cuentas con su historial y movimientos fuera de cobertura, mediante las mismas restricciones de acceso local existentes. Es una consulta de solo lectura, sin cambiar documentos, revisiones ni movimientos.
 
-Diecisiete pruebas nuevas con documentos ficticios cubren dos vistas, anclas, traspasos, cifras exactas, períodos fuera de orden, huecos, reapertura/reintento, desconocido/cero, cobros sin desglose, Fintual MXN/USD, cancelaciones históricas, correcciones dentro/fuera de período y cuenta, coexistencia de las trece instituciones integradas, transacción de lectura y HTTP. Comprobación sintáctica JavaScript incluida. No se declara verificación visual en navegador: este entorno no dispone del ejecutable Chromium.
+La cobertura visual se valida con estados sintéticos en Chrome de escritorio y móvil. La suite unitaria existente mantiene sus comprobaciones de evolución, conciliación, períodos fuera de orden, huecos y reapertura. No se usan documentos ni saldos personales.
