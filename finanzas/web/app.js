@@ -374,8 +374,11 @@ $('file').onchange=()=>run(async()=>{
     try{results.push({file,ok:true,doc:await api('/api/upload',file,true)});}
     catch(error){results.push({file,ok:false,error:error.message});}
   }
-  $('file').value='';selected=null;await refresh();showList();
-  if(files.length===1&&results[0].ok){
+  $('file').value='';selected=null;
+  let refreshError=null;
+  try{await refresh();}catch(error){refreshError=error;}
+  showList();
+  if(files.length===1&&results[0].ok&&!refreshError){
     const {doc}=results[0];await openDocument(doc.id);
     message(doc.duplicate?'Este archivo ya estaba guardado. Se abrió su registro original.':'Documento guardado y procesado. Revisa sus dos vistas.');return;
   }
@@ -391,7 +394,9 @@ $('file').onchange=()=>run(async()=>{
     list.append(item);
   }
   box.replaceChildren(heading,list);box.hidden=false;
-  message(`Carga múltiple completa. ${added} nuevos; ${duplicates} ya guardados; ${failed} pendientes. Los archivos procesados se organizaron por institución y período.`);
+  message(refreshError
+    ? `Carga terminada, pero no se pudo actualizar la bandeja. Se conserva el resultado por archivo; vuelve a actualizar cuando el servicio responda. ${added} nuevos; ${duplicates} ya guardados; ${failed} pendientes.`
+    : `Carga múltiple completa. ${added} nuevos; ${duplicates} ya guardados; ${failed} pendientes. Los archivos procesados se organizaron por institución y período.`);
 });
 for(const view of ['debit','investments']) $('tab-'+view).onclick=()=>{lane=view;if(current?.result?.institution==='fondeadora'){financialPlan=null;$('financial-plan').hidden=true;$('confirm').hidden=true;$('confirm').disabled=true;}renderView();};
 $('prepare-fondeadora-vault').onclick=()=>run(async()=>{
