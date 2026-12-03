@@ -1,3 +1,10 @@
+## 2026-12-03 — Integración del inventario institucional (PR #19)
+
+- PR #19 se fusionó con protección del HEAD `9c8f68ee6097137d8c7ba37e36491b8d9a16803a`; commit de integración `38324b9674a66f6b97e50c78cf7fa4fd3b0979ed`.
+- Actions run #158 del HEAD exacto terminó en éxito: suite completa, JavaScript, Chrome escritorio/móvil y capturas Nu sintéticas. Revisión Codex del mismo SHA completada sin hallazgos ni hilos abiertos.
+- PR #16 se cerró como sustituido. Issue #2 sigue abierto; el inventario no implementa flujos financieros. Siguiente candidato: identidad económica y enlaces manuales de transferencia BanCoppel, tras sincronizar el checkout.
+- Checkout local/refs `main` y `origin/main`: `040f5ffefa0980293f9a6a4387d70eecbde2284c`, limpio y sin cambios rastreados. GitHub `main`: `38324b9674a66f6b97e50c78cf7fa4fd3b0979ed`. No se cambiaron permisos; copias y ramas de recuperación se conservan.
+
 # Registro de avances
 
 ## 2026-12-03 — Inventario de cobertura institucional reconciliado
