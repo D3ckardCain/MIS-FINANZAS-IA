@@ -20,6 +20,7 @@ _ISR_MARKER = re.compile(r"\b(?:isr|impuesto sobre la renta|income tax)\b")
 _OTHER_TAX = re.compile(r"\b(?:iva|impuesto al valor agregado|vat|impuesto sobre nomina|impuesto predial)\b")
 _WITHHOLDING_REFUND = re.compile(r"\b(?:devolucion(?:es)?|devuelt[oa]s?|reintegro(?:s)?|reintegrad[oa]s?|reembolso(?:s)?|bonificacion(?:es)?|bonificad[oa]s?|cancelacion(?:es)?|cancelad[oa]s?|reversion(?:es)?|reverso(?:s)?|refund(?:ed|s)?|reversal(?:s)?|cancel(?:led|ed|s)?|returned)\b")
 _UNREALIZED = re.compile(r"\b(?:estimad[oa]s?|proyectad[oa]s?|previst[oa]s?|esperad[oa]s?|al vencimiento|por cobrar|no cobrados?|pendiente de cobro)\b")
+_INTEREST_REVERSAL = re.compile(r"\b(?:revers(?:o|a|ion|iones)|cancelacion(?:es)?|cancelad[oa]s?|anulacion(?:es)?|anulad[oa]s?|devolucion(?:es)?|reintegro(?:s)?|refund(?:ed|s)?|reversal(?:s)?|chargeback)\b")
 _DEBIT_KINDS = {"principal_out", "withholding"}
 _KINDS = {
     "principal_in": (Kind.CONTRIBUTION, Origin.UNKNOWN, ("aportacion", "deposito", "abono", "capital aportado")),
@@ -198,6 +199,8 @@ def _checked_evidence(item, source, label, *, category=None, require_total=False
         raise ValueError("saldo final: la cita no identifica ese concepto explícitamente.")
     if category == "interest":
         folded_printed = fold(printed)
+        if _INTEREST_REVERSAL.search(folded_printed) or _INTEREST_REVERSAL.search(folded_quote):
+            raise ValueError(f"{label}: reverso o cancelación de rendimiento no soportado como cobro; permanece pendiente.")
         net_pattern = r"\b(?:net[oa]s?|despues de (?:impuestos|retenciones)|libre de (?:impuestos|isr))\b"
         if re.search(net_pattern, folded_printed) or re.search(net_pattern, folded_quote):
             raise ValueError(f"{label}: evidencia neta o contradictoria no acredita rendimiento bruto.")

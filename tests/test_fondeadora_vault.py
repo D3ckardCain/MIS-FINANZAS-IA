@@ -437,6 +437,39 @@ Saldo final $104.00
                 self.assertEqual(Decimal("100")+Decimal("5")-Decimal("1"),Decimal("104"))
                 self.assertEqual(self.book.summary()["movements"],0)
 
+    def test_gross_interest_reversal_cannot_be_recorded_as_a_positive_collection(self):
+        data=synthetic_pdf(["""Fondea Technologies S.A. de C.V. S.F.P.
+Estado de inversión Apartado a 30 dias
+Enero 1-Enero 31, 2026 (31 días)
+CLABE interbancaria 111111111111111111
+Referencia de producto REF-BOVEDA-001
+MXN
+Saldo inicial $100.00
+Reverso de rendimiento bruto total $5.00
+ISR retenido total $0.00
+Saldo final $105.00
+""", """Fecha Descripción Importe
+05/01/2026 Capital aportado $10.00
+31/01/2026 Reverso de rendimiento bruto $5.00
+"""])
+        doc=upload(self.path,data);source=_source_lines(doc,data)
+        def evidence(fragment,amount):
+            for p,page in enumerate(source,1):
+                for n,line in enumerate(page,1):
+                    if fragment.casefold() in line.casefold():
+                        return dict(amount=amount,quote=line.strip(),locator=f"pagina {p}, linea {n}")
+            raise AssertionError("falta evidencia del reverso: "+fragment)
+        review=dict(intent="investment_statement",product_name="Apartado a 30 dias",account_reference="REF-BOVEDA-001",
+            period_start="2026-01-01",period_end="2026-01-31",ownership_confirmed=True,complete_review=True,
+            opening=evidence("Saldo inicial","100.00"),closing=evidence("Saldo final","105.00"),
+            interest_total=evidence("Reverso de rendimiento bruto total","5.00"),
+            withholding_total=evidence("ISR retenido total","0.00"),
+            rows=[dict(kind="interest",effective_date="2026-01-31",**evidence("31/01/2026 Reverso de rendimiento bruto","5.00"))])
+        plan=self.book.preview(doc["id"],expected_revision=1,fondeadora_investment_review=review)
+        self.assertFalse(plan["can_confirm"],plan)
+        self.assertTrue(any("reverso" in issue for issue in plan["issues"]),plan["issues"])
+        self.assertEqual(self.book.summary()["movements"],0)
+
     def test_isr_refund_or_cancellation_cannot_be_retention_even_with_abbreviated_quote(self):
         variants=(
             ("Devolución de ISR total", "31/01/2026 Devolución de ISR $1.00", "de ISR total", "de ISR"),
