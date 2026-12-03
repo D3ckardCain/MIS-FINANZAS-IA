@@ -1,3 +1,10 @@
+## 2026-12-03 — Aceptación de traspasos manuales DiDi
+
+- Base verificada: `main` local y `origin/main` `867533a5cc7959da86119884c7c11fde3cc4d47c`, sincronizados. Copias de recuperación preservadas. Crear rama local falló con `git switch -c codex/didi-transfer-acceptance` → `fatal: cannot lock ref 'refs/heads/codex/didi-transfer-acceptance': Unable to create 'C:/Users/sando/source/repos/MIS-FINANZAS-IA/.git/refs/heads/codex/didi-transfer-acceptance.lock': Permission denied`; no se cambiaron permisos. Rama remota creada por API desde la base verificada; trabajo en copia aislada de archivos rastreados.
+- El conciliador genérico ya cubría movimientos DiDi por descripción/reference y evidencia, pero no tenía prueba de aceptación institucional ni lo reflejaba el mapeo. Se añade caso sintético retiro DiDi → abono Openbank con selección y propiedad explícitas, mismo importe/moneda, hash/evidencia persistidos, principal neutral, rollback cubierto en la suite genérica, reapertura e idempotencia.
+- Smoke de Chrome real para DiDi pasa en escritorio/móvil. En el smoke compartido siguen disponibles ambas variantes, DiDi y BanCoppel. La suite afectada `tests.test_book_didi`: 14/14. Validación integral pendiente antes de PR.
+- No hay cambios de producción: no se automatizan asociaciones. Pendientes: layouts de referencias no reconocidos, pagos DiDi con ISR no desglosado, tasas/escalones sin vigencia contractual demostrable y toda discrepancia/comisión/conversión. Issue #2 sigue abierto.
+
 ## 2026-12-03 — Identidad económica y traspasos BanCoppel
 
 - Base exacta: GitHub/local `main` `ba755dca88aa64dcfdc08ff427f63484c7fc3cd6`, árbol rastreado limpio. `git switch -c codex/bancoppel-economic-identity` falló creando `.git/refs/heads/codex/bancoppel-economic-identity.lock` con `Permission denied`; no se cambiaron permisos. La rama se creó por API desde ese SHA y el código se trabajó en copia aislada generada solo de archivos rastreados; no se copiaron `.venv`, bases ni datos privados.

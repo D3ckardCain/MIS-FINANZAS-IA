@@ -25,7 +25,7 @@ Se admiten los dos formatos de resumen ya reconocidos por el lector. Las imágen
 
 Por ejemplo, si un estado ficticio publica depósitos de 51 e interés de 1, y sus filas muestran transferencia de 50 e interés de 1, se registra aportación de 50 e interés de 1. No se registra aportación de 51 más otro ingreso de 1.
 
-El origen de las transferencias no se presume externo ni propio. Se registra el movimiento de la cuenta sin enlazarlo por coincidencia de fecha/importe; la conciliación entre instituciones queda pendiente.
+El origen de las transferencias no se presume externo ni propio. Se registra el movimiento de la cuenta sin enlazarlo por coincidencia de fecha/importe. Cuando otra institución ya tenga su pata importada, el usuario puede elegir manualmente el retiro DiDi y el abono correspondiente en **Traspasos entre tus cuentas**, consultar ambos originales y declarar que ambas cuentas y el principal son propios. Solo se prepara el plan con importe y moneda exactos y evidencias compatibles; la confirmación atómica neutraliza el principal global sin borrar fechas, folios ni movimientos. Fechas/folios distintos no prueban ni invalidan por sí solos una relación. Una coincidencia no seleccionada no se enlaza; diferencias, comisiones o conversión permanecen pendientes.
 
 ## Controles y límites
 
@@ -34,6 +34,7 @@ El origen de las transferencias no se presume externo ni propio. Se registra el 
 - La normalización comprueba cierre, depósitos incluyendo interés, retiros, rendimientos e ISR.
 - Folios repetidos o ausentes, conceptos desconocidos, moneda no reconocida, diferencias o retención no nula sin desglose admitido bloquean la confirmación. No se estima ni descuenta un impuesto para hacer cuadrar el estado.
 - Los folios se acotan a cuenta y período. Operaciones de igual fecha/importe y distinto folio se conservan; estados distintos superpuestos se bloquean.
+- La prueba de aceptación cubre un retiro DiDi y un abono Openbank seleccionados explícitamente, evidencia de ambas cuentas, propiedad revisada, neutralidad global, reapertura e idempotencia. No demuestra que cualquier formato de referencia o transferencia pueda conciliarse.
 - Se admiten meses fuera de orden con continuidad comprobada entre períodos consecutivos. Aperturas no se acumulan y huecos no se rellenan.
 - No se aplica una tasa única a todos los escalones ni se inventa vigencia a partir de una fecha de cálculo. Tampoco se presume reinversión o ISR anual definitivo.
 - La confirmación usa la transacción, revisión y huella del libro existentes; fallos revierten todo el lote y reintentos no duplican.
