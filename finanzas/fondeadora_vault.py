@@ -17,6 +17,7 @@ _AMOUNT = re.compile(r"[-−]?\s*\$\s*\d[\d, ]*\.\s*\d\s*\d")
 _DATE = re.compile(r"(?<!\d)(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/. -]\d{1,2}[/. -]\d{2,4})(?!\d)")
 _WITHHOLDING_WORD = re.compile(r"\b(?:retencion(?:es)?|retenid[oa]s?|withheld|withholding)\b")
 _WITHHOLDING_REFUND = re.compile(r"\b(?:devolucion(?:es)?|devuelt[oa]s?|reintegro(?:s)?|reintegrad[oa]s?|reembolso(?:s)?|bonificacion(?:es)?|bonificad[oa]s?|cancelacion(?:es)?|cancelad[oa]s?|reversion(?:es)?|reverso(?:s)?|refund(?:ed|s)?|reversal(?:s)?|cancel(?:led|ed|s)?|returned)\b")
+_UNREALIZED = re.compile(r"\b(?:estimad[oa]s?|proyectad[oa]s?|previst[oa]s?|esperad[oa]s?|al vencimiento|por cobrar|no cobrados?|pendiente de cobro)\b")
 _DEBIT_KINDS = {"principal_out", "withholding"}
 _KINDS = {
     "principal_in": (Kind.CONTRIBUTION, Origin.UNKNOWN, ("aportacion", "deposito", "abono", "capital aportado")),
@@ -70,7 +71,7 @@ def _product_identity(review, source):
                             if product_input and fold(product_input) in fold(line)})
     labels = []
     for line in product_lines:
-        match = re.search(r"apartado\s+a\s+\d+\s+d[ií]as|b[oó]veda(?:\s+metal)?", line, re.I)
+        match = re.search(r"apartado\s+a\s+\d+\s+d[ií]as(?:\s+[A-Z0-9][A-Z0-9 _.-]*)?|b[oó]veda(?:\s+metal)?", line, re.I)
         labels.append(match.group(0).strip() if match else line)
     product = min(set(labels), key=lambda value: (len(value), fold(value))) if labels else product_input
     # La identidad siempre proviene del valor completo publicado, nunca del fragmento transcrito.
@@ -169,6 +170,8 @@ def _checked_evidence(item, source, label, *, category=None, require_total=False
     printed = source[page - 1][line - 1]
     if fold(quote) not in fold(printed):
         raise ValueError(f"{label}: la cita no coincide con el original en {locator}.")
+    if _UNREALIZED.search(fold(printed)):
+        raise ValueError(f"{label}: importe estimado, proyectado o aún no cobrado; permanece pendiente y no crea movimientos efectivos.")
     amount_text = item.get("amount")
     if not isinstance(amount_text, str) or not amount_text.strip():
         raise ValueError(f"{label}: importe Decimal explícito requerido.")
@@ -193,7 +196,7 @@ def _checked_evidence(item, source, label, *, category=None, require_total=False
         net_pattern = r"\b(?:net[oa]s?|despues de (?:impuestos|retenciones)|libre de (?:impuestos|isr))\b"
         if re.search(net_pattern, folded_printed) or re.search(net_pattern, folded_quote):
             raise ValueError(f"{label}: evidencia neta o contradictoria no acredita rendimiento bruto.")
-        gross_pattern = r"\b(?:interes|rendimiento|ganancia)\s+(?:brut[oa]s?|gross)\b|\b(?:brut[oa]s?|gross)\s+(?:interes|rendimiento|ganancia)\b"
+        gross_pattern = r"\b(?:intereses?|rendimientos?|ganancias?)\s+(?:brut[oa]s?|gross)\b|\b(?:brut[oa]s?|gross)\s+(?:intereses?|rendimientos?|ganancias?)\b"
         if not re.search(gross_pattern, folded_quote):
             raise ValueError(f"{label}: falta identificar expresamente el rendimiento bruto; evidencia ambigua pendiente.")
     if category == "withholding":
