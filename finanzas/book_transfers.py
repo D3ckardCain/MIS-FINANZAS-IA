@@ -18,7 +18,11 @@ def eligible(m,record):
     text=fold(record.get('description',''))
     if record.get('category') in _DENIED or record.get('component')=='principal':return False
     if re.search(r'\b(compra|venta|prestamo|amortizacion|dividendo|interes)\b',text):return False
-    return record.get('category') in _ALLOWED or bool(re.search(r'\b(spei|transferencia|traspaso)\b',text))
+    category=record.get('category')
+    if category in ('principal_in','principal_out'):
+        expected=Kind.CONTRIBUTION.value if category=='principal_in' else Kind.WITHDRAWAL.value
+        return record.get('institution')=='fondeadora' and m.kind.value==expected
+    return category in _ALLOWED or bool(re.search(r'\b(spei|transferencia|traspaso)\b',text))
 
 
 def _same_source(m,expected):

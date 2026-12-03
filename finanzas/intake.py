@@ -179,6 +179,13 @@ def analyze(content, *, institution=None, password=None, engine=None):
                 issues.extend(getattr(preview, attr, ()))
             if mode == 'documentary':
                 issues.insert(0, 'Lectura documental; conciliación específica pendiente: '+fallback_issue)
+            if institution == 'fondeadora' and lane == 'investments':
+                raw_lines = [line.text for line in evidence.lines] if evidence is not None else [line for page in pages for line in page.splitlines()]
+                products = []
+                for line in raw_lines:
+                    if re.search(r"\b(apartado\s+a\s+\d+\s+d[ií]as|b[oó]veda(?:\s+metal)?)\b", line, re.I):
+                        products.append(dict(product_name=line.strip(), status='context_only', amount=None, balance=None, interest=None, withholding=None))
+                data['investment_products'] = products
             # Plata contiene ambas vistas; guardar solo la seleccionada y el agregado.
             if institution == 'plata' and mode == 'specialized':
                 data = {k: v for k, v in data.items() if k not in ('debit', 'investments')}
@@ -306,9 +313,13 @@ class Inbox:
                 if data.get('period_start') and data.get('period_end'):
                     periods.add((data['period_start'], data['period_end']))
                 periods.update(tuple(x) for x in data.get('periods', []))
+            products = sorted({row.get('product_name') for view in result['views'].values()
+                for row in ((view.get('data', {}).get('document_preview') or {}).get('investment_products', []) if isinstance(view.get('data', {}).get('document_preview'), dict) else []) + (view.get('data', {}).get('investment_products', []) if isinstance(view.get('data', {}).get('investment_products', []), list) else [])
+                if row.get('product_name')})
             items.append({k: v for k, v in doc.items() if k != 'result'} | dict(
                 institution=result['institution'], status=result['status'], format=result['format'],
-                periods=sorted(periods), issues=sum(len(v.get('issues', [])) for v in result['views'].values())+len(result['issues'])))
+                periods=sorted(periods), products=products,
+                issues=sum(len(v.get('issues', [])) for v in result['views'].values())+len(result['issues'])))
         return items
 
     def original(self, identifier):

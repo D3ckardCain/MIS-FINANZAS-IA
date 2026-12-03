@@ -127,7 +127,9 @@ class LocalHttpTests(unittest.TestCase):
         if token:extra['X-Local-Token']=getattr(self,'token','')
         data=body if raw else json.dumps(body).encode() if body is not None else None
         req=Request(self.url+path,data=data,headers=extra)
-        with urlopen(req,timeout=10) as response:return json.loads(response.read())
+        # Large OCR review payloads run inside the full local suite and can take
+        # longer than the small endpoint smoke tests; allow the local server time.
+        with urlopen(req,timeout=30) as response:return json.loads(response.read())
 
     def test_upload_reopen_download_duplicate_and_review_end_to_end(self):
         doc=self.request('/api/upload',pdf(),raw=True,headers={'X-Filename':'ficticio.pdf'})

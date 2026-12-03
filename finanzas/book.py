@@ -59,17 +59,74 @@ class FinancialBook:
                 plan.update(institution='fintual',reader_profile='alpaca',custodian='alpaca',portfolio_unit='USD')
             return plan | dict(status='imported', can_confirm=False)
 
-    def preview(self, identifier, *, currency_confirmation=None, expected_revision=None, password=None, cash_opening_confirmation=None, operation_review=None):
+    def confirmed_plan(self, identifier):
+        """Return the immutable confirmed batch for audit without preparing a new review."""
+        plan = self._existing(identifier)
+        if not plan:
+            return None
+        return plan | dict(audit_only=True, can_confirm=False, status='imported')
+
+    @staticmethod
+    def _vault_product_imported(existing, key):
+        if not existing or not key:
+            return False
+        products=existing.get('vault_products') or []
+        if not products and existing.get('product_key'):
+            products=[dict(product_key=existing['product_key'])]
+        return any(product.get('product_key')==key for product in products)
+
+    @staticmethod
+    def _component_imported(existing, key):
+        if not existing:
+            return False
+        if key is None:
+            return True
+        components=existing.get('components') or []
+        keys={item if isinstance(item,str) else item.get('key') for item in components}
+        if key in keys:
+            return True
+        if key.startswith('fondeadora:vault:'):
+            return FinancialBook._vault_product_imported(existing,key.removeprefix('fondeadora:'))
+        if key=='fondeadora:operational':
+            if any(period.get('lane')=='debit' for period in existing.get('periods',[])):
+                return True
+            return any(move.get('lane')=='debit' for move in existing.get('movements',[]))
+        # Preserve document-level idempotency for institutions without component imports.
+        return existing.get('institution')!='fondeadora'
+
+    @staticmethod
+    def _vault_product_key(doc, content, review):
+        if not isinstance(review,dict) or review.get('intent')!='investment_statement':
+            return None
+        from .fondeadora_vault import _source_lines, product_key, reference_matches
+        source=_source_lines(doc,content)
+        if not reference_matches(review,source):
+            return None
+        return product_key(review,source)[1]
+
+    def _requested_component_key(self, doc, content, review):
+        if doc['result']['institution']!='fondeadora':
+            return None
+        if review is not None or doc['result'].get('format')=='image':
+            key=self._vault_product_key(doc,content,review)
+            return 'fondeadora:'+key if key else 'fondeadora:vault:pending'
+        return 'fondeadora:operational'
+
+    def preview(self, identifier, *, currency_confirmation=None, expected_revision=None, password=None, cash_opening_confirmation=None, operation_review=None, fondeadora_investment_review=None):
         with Inbox(self.inbox_path) as inbox:
             doc=inbox.get(identifier)
             if expected_revision is not None and (type(expected_revision) is not int or expected_revision!=doc['revision']):
                 raise ValueError('Revisión desactualizada: vuelve a abrir el documento.')
             existing=self._existing(identifier)
-            if existing: return existing
-            plan,_=self._plan(doc,inbox.original(identifier),currency_confirmation=currency_confirmation,password=password,cash_opening_confirmation=cash_opening_confirmation,operation_review=operation_review)
+            content=inbox.original(identifier)
+            component_key=self._requested_component_key(doc,content,fondeadora_investment_review)
+            if existing and self._component_imported(existing,component_key):
+                if not (component_key and component_key.startswith('fondeadora:vault:') and fondeadora_investment_review):
+                    return existing | dict(duplicate=True)
+            plan,_=self._plan(doc,content,currency_confirmation=currency_confirmation,password=password,cash_opening_confirmation=cash_opening_confirmation,operation_review=operation_review,fondeadora_investment_review=fondeadora_investment_review)
             return plan
 
-    def _plan(self, doc, content, *, currency_confirmation=None, password=None, cash_opening_confirmation=None, operation_review=None):
+    def _plan(self, doc, content, *, currency_confirmation=None, password=None, cash_opening_confirmation=None, operation_review=None, fondeadora_investment_review=None):
         if doc['result']['institution']=='nu' and doc['result']['format']=='pdf':
             from .book_nu import prepare
             return prepare(self,doc,content,password=password,currency_confirmation=currency_confirmation,operation_review=operation_review)
@@ -102,7 +159,10 @@ class FinancialBook:
             return prepare(self,doc,content)
         if doc['result']['institution']=='fondeadora' and doc['result']['format']=='pdf':
             from .book_fondeadora import prepare
-            return prepare(self,doc,content,currency_confirmation=currency_confirmation)
+            return prepare(self,doc,content,currency_confirmation=currency_confirmation,investment_review=fondeadora_investment_review)
+        if doc['result']['institution']=='fondeadora' and doc['result']['format']=='image':
+            from .book_fondeadora import prepare
+            return prepare(self,doc,content,investment_review=fondeadora_investment_review or {'intent':'investment_statement'})
         if doc['result']['institution']=='didi' and doc['result']['format']=='pdf':
             from .book_didi import prepare
             return prepare(self,doc,content)
@@ -286,7 +346,7 @@ class FinancialBook:
             if date.fromisoformat(period['end'])+timedelta(days=1)==date.fromisoformat(start) and Decimal(initial)!=Decimal(period['final']):
                 plan['issues'].append('Saldo final no coincide con apertura siguiente en '+label+'.')
 
-    def confirm(self, identifier, *, revision, plan_hash, currency_confirmation=None, password=None, cash_opening_confirmation=None, operation_review=None):
+    def confirm(self, identifier, *, revision, plan_hash, currency_confirmation=None, password=None, cash_opening_confirmation=None, operation_review=None, fondeadora_investment_review=None):
         # Bloquea cambios de la bandeja mientras se comprueba y confirma el plan.
         # Solo la base financiera se modifica: un único commit abarca todo el lote.
         with Inbox(self.inbox_path) as inbox:
@@ -295,11 +355,15 @@ class FinancialBook:
                 doc=inbox.get(identifier)
                 with self.store._transaction():
                     existing=self._existing(identifier)
-                    if existing: return existing | dict(duplicate=True)
                     if type(revision) is not int or revision!=doc['revision']:
                         raise ValueError('Revisión desactualizada: vuelve a preparar la importación.')
                     content=inbox.original(identifier)
-                    plan,movements=self._plan(doc,content,currency_confirmation=currency_confirmation,password=password,cash_opening_confirmation=cash_opening_confirmation,operation_review=operation_review)
+                    component_key=self._requested_component_key(doc,content,fondeadora_investment_review)
+                    vault_review=component_key is not None and component_key.startswith('fondeadora:vault:')
+                    product_key=self._vault_product_key(doc,content,fondeadora_investment_review) if vault_review else None
+                    if existing and self._component_imported(existing,component_key):
+                        return existing | dict(duplicate=True)
+                    plan,movements=self._plan(doc,content,currency_confirmation=currency_confirmation,password=password,cash_opening_confirmation=cash_opening_confirmation,operation_review=operation_review,fondeadora_investment_review=fondeadora_investment_review)
                     if not plan['can_confirm']: raise ValueError('El plan contiene problemas pendientes; no se importó nada.')
                     if plan_hash!=plan['plan_hash']:
                         raise ValueError('El plan o el libro cambió: vuelve a preparar la importación.')
@@ -311,8 +375,36 @@ class FinancialBook:
                     for p in plan['periods']:
                         self.db.execute('INSERT INTO book_periods VALUES(?,?,?,?,?,?,?,?)',tuple(p[k] for k in
                             ('document_id','lane','account','unit','start','end','initial','final')))
-                    self.db.execute('INSERT INTO book_batches(document_id,source_revision,plan_hash,plan_json) VALUES(?,?,?,?)',
-                                    (identifier,revision,plan_hash,json.dumps(plan,ensure_ascii=False)))
+                    component_plan=json.loads(json.dumps(plan,ensure_ascii=False))
+                    component_record=dict(key=component_key,plan_hash=plan_hash,plan=component_plan,
+                        periods=plan.get('periods',[]),evidence_review=plan.get('evidence_review'))
+                    if existing:
+                        stored=self.db.execute('SELECT plan_json FROM book_batches WHERE document_id=?',(identifier,)).fetchone()
+                        combined=json.loads(stored[0])
+                        for key in ('periods','movements','transfers','investment_transfer_evidence'):
+                            if plan.get(key):combined.setdefault(key,[]).extend(plan[key])
+                        combined.setdefault('components',[]).append(component_record)
+                        if vault_review:
+                            product=dict(product_key=product_key,plan_hash=plan_hash,
+                                product_name=plan['periods'][0].get('product_name'),
+                                evidence_review=plan.get('evidence_review'),periods=plan['periods'],plan=component_plan)
+                            combined.setdefault('vault_products',[]).append(product)
+                        combined['plan_hash']=_hash(combined)
+                        self.db.execute('UPDATE book_batches SET source_revision=?,plan_hash=?,plan_json=? WHERE document_id=?',
+                            (revision,combined['plan_hash'],json.dumps(combined,ensure_ascii=False),identifier))
+                    elif vault_review:
+                        product=dict(product_key=product_key,plan_hash=plan_hash,
+                            product_name=plan['periods'][0].get('product_name'),
+                            evidence_review=plan.get('evidence_review'),periods=plan['periods'],plan=component_plan)
+                        plan['vault_products']=[product]
+                        plan['components']=[component_record]
+                        self.db.execute('INSERT INTO book_batches(document_id,source_revision,plan_hash,plan_json) VALUES(?,?,?,?)',
+                            (identifier,revision,plan_hash,json.dumps(plan,ensure_ascii=False)))
+                    else:
+                        if doc['result']['institution']=='fondeadora':
+                            plan['components']=[component_record]
+                        self.db.execute('INSERT INTO book_batches(document_id,source_revision,plan_hash,plan_json) VALUES(?,?,?,?)',
+                                        (identifier,revision,plan_hash,json.dumps(plan,ensure_ascii=False)))
                 return plan | dict(status='imported',can_confirm=False,duplicate=False)
             finally:
                 inbox.db.rollback()  # No modifica originales ni resultados de extracción.
@@ -350,9 +442,10 @@ class FinancialBook:
             interest_complete=not any(b.get('interest_status')=='unknown' for b in batches)
             source_profile=account.split(':',1)[0]
             institution='fintual' if source_profile=='alpaca' else source_profile
-            accounts.append(dict(account=account,institution=institution,lane=lane,unit=unit,shared_account=institution in ('mifel','didi'),
+            display_lane='investments' if lane.startswith('investments:vault:') else lane
+            accounts.append(dict(account=account,institution=institution,lane=display_lane,unit=unit,shared_account=institution in ('mifel','didi'),
                 custodian='alpaca' if source_profile=='alpaca' else None,
-                portfolio=next((p.get('product_name') for b in batches for p in b.get('periods',[]) if p.get('account')==account and p.get('product_name')),None) if institution=='nu' else 'Acciones USD' if source_profile=='alpaca' else 'Fondos MXN' if institution=='fintual' else None,
+                portfolio=next((p.get('product_name') for b in batches for p in b.get('periods',[]) if p.get('account')==account and p.get('product_name')),None) if institution in ('nu','fondeadora') else 'Acciones USD' if source_profile=='alpaca' else 'Fondos MXN' if institution=='fintual' else None,
                 role=('cajitas_aggregate' if lane=='investments' else 'cajita' if lane.startswith('investments:') else 'collateral' if lane=='guarantee' else None) if institution=='nu' else 'transit' if institution=='bancoppel' else 'fund_cash' if institution in ('fintual','alpaca','cetesdirecto') else None,
                 first_period=periods[0][0],through=periods[-1][1],closing=periods[-1][3],
                 periods=len(periods),gaps=gaps,

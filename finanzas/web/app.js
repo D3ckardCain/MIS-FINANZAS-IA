@@ -1,6 +1,6 @@
 'use strict';
 const $ = id => document.getElementById(id);
-let state, current, financialPlan, financialPassword = null, selected = null, lane = 'debit', busy = false, heyReinvestmentSelectionVersion = 0, financialPlanSelectionVersion = 0;
+let state, current, financialPlan, financialPassword = null, selected = null, lane = 'debit', busy = false, heyReinvestmentSelectionVersion = 0, financialPlanSelectionVersion = 0, fondeadoraInvestmentReview = null, fondeadoraReviewSnapshot = null, fondeadoraReviewVersion = 0;
 const labels = {
   nu_summary_observation:'Resumen global Nu observado',nu_changes_observation:'Cambios documentales por Cajita',nu_freeze_observations:'Congelamientos y liberaciones observados',
   cajitas_aggregate:'Cajitas · agregado',cajita:'Cajita',collateral:'Crédito con garantía',guarantee:'Garantía',
@@ -190,7 +190,7 @@ function showList() {
 function renderDocuments() {
   const query = $('search').value.toLocaleLowerCase('es');
   const all = state.documents.filter(d=>!selected || d.institution===selected);
-  const docs = all.filter(d=>(d.filename+' '+name(d.institution)).toLocaleLowerCase('es').includes(query));
+  const docs = all.filter(d=>(d.filename+' '+name(d.institution)+' '+(d.products||[]).join(' ')).toLocaleLowerCase('es').includes(query));
   $('stat-docs').textContent = all.length;
   $('stat-pending').textContent = all.filter(d=>d.review!=='reviewed').length;
   $('stat-institutions').textContent = new Set(all.map(d=>d.institution).filter(Boolean)).size;
@@ -199,7 +199,7 @@ function renderDocuments() {
   for (const doc of docs) {
     const tr = el('tr'), file = el('td'), button = el('button', doc.filename, 'filename');
     button.onclick = ()=>run(()=>openDocument(doc.id));
-    file.append(button, el('span', name(doc.institution), 'subtext'));
+    file.append(button, el('span', name(doc.institution)+((doc.products||[]).length?' · '+doc.products.join(' · '):''), 'subtext'));
     const review=el('td'); review.append(el('span', doc.review==='reviewed'?'Revisado':'Por revisar','badge '+doc.review));
     const action = el('td'), open = el('button','Abrir'); open.onclick=button.onclick; action.append(open);
     tr.append(file,el('td',periods(doc)),review,el('td',String(doc.issues)),action); $('documents').append(tr);
@@ -255,6 +255,9 @@ function renderView() {
   for(const view of ['debit','investments']) $('tab-'+view).setAttribute('aria-selected',String(lane===view));
   $('view').replaceChildren();$('alerts').replaceChildren();
   const result=current.result, view=result.views[lane];
+  const fondeadoraVault=result.institution==='fondeadora' && lane==='investments';
+  $('fondeadora-vault-control').hidden=!fondeadoraVault;
+  $('prepare').hidden=fondeadoraVault;
   const issues=[...result.issues,...(view?.issues||[])];
   if(issues.length) {
     const alert=el('div',undefined,'alert');alert.append(el('strong','Revisión necesaria'));const ul=el('ul');
@@ -277,7 +280,8 @@ async function openDocument(id) {
   if(['bingx','pionex'].includes(result.institution))lane='investments';
   $('crypto').hidden=true;$('crypto-nav').classList.remove('selected');
   $('overview').hidden=true;$('book').hidden=true;$('detail').hidden=false;$('notice').textContent='';
-  financialPlan=null;financialPassword=null;$('financial-plan').hidden=true;$('confirm').hidden=true;
+  financialPlan=null;financialPassword=null;fondeadoraInvestmentReview=null;fondeadoraReviewSnapshot=null;fondeadoraReviewVersion++;
+  $('financial-plan').hidden=true;$('confirm').hidden=true;$('confirm').disabled=true;
   $('crumb').textContent=name(result.institution);$('detail-institution').textContent=name(result.institution)+(result.portfolio_unit?' · '+result.portfolio_unit:'');
   $('detail-name').textContent=current.filename;
   const item=state.documents.find(d=>d.id===id);$('detail-period').textContent=item?'Período interior: '+periods(item):'';
@@ -297,10 +301,63 @@ async function openDocument(id) {
   $('review-state').textContent=current.review==='reviewed'?'Documento marcado como revisado':'Revisión documental pendiente';
   $('review').textContent=current.review==='reviewed'?'Devolver a pendientes':'Marcar como revisado';
   renderView();
+  buildFondeadoraVaultForm();
   const isCrypto=(['bingx','pionex','wallet'].includes(result.institution)||(!result.institution&&result.format==='image'&&!result.candidates?.length))&&result.format==='image';
   $('financial-import').hidden=isCrypto;$('crypto-review').hidden=!isCrypto;
   if(isCrypto)await showCryptoReview();
-  if(['openbank','mifel','bancoppel','didi','fondeadora','plata','supertasas','hey','kapital','doopla','fintual','yotepresto','cetesdirecto','nu'].includes(result.institution) && result.format==='pdf')await requestFinancialPlan(id,current.revision);
+  if(result.institution==='fondeadora' && (result.format==='pdf'||result.format==='image')) {
+    const audit=await api('/api/documents/'+id+'/confirmed');
+    if(audit.audit_only)showPlan(audit);
+    else if(lane==='investments')await requestFinancialPlan(id,current.revision,{revision:current.revision,fondeadora_investment_review:{intent:'investment_statement'}});
+    else if(result.format==='pdf')await requestFinancialPlan(id,current.revision);
+  } else if(['openbank','mifel','bancoppel','didi','plata','supertasas','hey','kapital','doopla','fintual','yotepresto','cetesdirecto','nu'].includes(result.institution) && result.format==='pdf')await requestFinancialPlan(id,current.revision);
+}
+function buildFondeadoraVaultForm() {
+  const host=$('fondeadora-vault-form');host.replaceChildren();
+  if(current?.result?.institution!=='fondeadora')return;
+  const field=(parent,title,key,type='text')=>{
+    const wrap=el('label',title),input=el(type==='textarea'?'textarea':'input');
+    if(type!=='textarea')input.type=type;
+    input.dataset.field=key;input.setAttribute('aria-label',title);wrap.append(input);parent.append(wrap);return input;
+  };
+  const root=el('div',undefined,'vault-form');
+  field(root,'Nombre exacto del producto publicado','product_name');
+  field(root,'Referencia de cuenta/producto publicada','account_reference');
+  const period=el('fieldset'),legend=el('legend','Período publicado');period.append(legend);
+  field(period,'Desde','period_start','date');field(period,'Hasta','period_end','date');root.append(period);
+  const nested=current.result.views?.investments?.data?.document_preview||current.result.views?.investments?.data||{};
+  for(const [key,title] of [['opening','Saldo inicial'],['closing','Saldo final'],['interest_total','Rendimiento bruto total'],['withholding_total','ISR retenido total']]){
+    const group=el('fieldset'),caption=el('legend',title+' · importe y evidencia');group.append(caption);
+    field(group,'Importe Decimal',''+key+'.amount');field(group,'Cita literal del original',''+key+'.quote','textarea');field(group,'Localizador · página N, línea M',''+key+'.locator');root.append(group);
+  }
+  const rows=el('div',undefined,'vault-rows');rows.id='fondeadora-vault-rows';
+  const addRow=()=>{
+    const box=el('fieldset',undefined,'vault-row'),caption=el('legend','Movimiento del producto');box.append(caption);
+    const kindWrap=el('label','Concepto publicado'),kind=el('select');kind.dataset.field='kind';kind.setAttribute('aria-label','Concepto publicado');
+    for(const [v,t] of [['principal_in','Capital aportado/depositado'],['principal_out','Capital retirado'],['interest','Rendimiento bruto'],['withholding','ISR retenido']]){const option=el('option',t);option.value=v;kind.append(option);}kindWrap.append(kind);box.append(kindWrap);
+    field(box,'Fecha efectiva publicada','effective_date','date');field(box,'Importe Decimal','amount');field(box,'Cita literal de la fila','quote','textarea');field(box,'Localizador · página N, línea M','locator');
+    const remove=el('button','Quitar fila','secondary');remove.type='button';remove.classList.add('vault-remove-row');remove.onclick=()=>{box.remove();invalidateVaultReview();};box.append(remove);
+    box.dataset.row='true';rows.append(box);
+  };
+  root.append(rows);const add=el('button','＋ Añadir fila documentada');add.type='button';add.id='fondeadora-vault-add-row';add.onclick=()=>{addRow();invalidateVaultReview();};root.append(add);
+  const owned=el('label','Declaro que el producto pertenece a una cuenta propia','vault-attestation');const own=el('input');own.type='checkbox';own.dataset.field='ownership_confirmed';owned.prepend(own);root.append(owned);
+  const complete=el('label','Revisé el original completo e incluí todas las filas monetarias del producto/período','vault-attestation');const all=el('input');all.type='checkbox';all.dataset.field='complete_review';complete.prepend(all);root.append(complete);
+  host.append(root);addRow();
+  if(nested.period_start)host.querySelector('[data-field="period_start"]').value=String(nested.period_start);
+  if(nested.period_end)host.querySelector('[data-field="period_end"]').value=String(nested.period_end);
+  host.oninput=()=>invalidateVaultReview();host.onchange=()=>invalidateVaultReview();
+}
+function invalidateVaultReview() {
+  fondeadoraReviewVersion++;fondeadoraInvestmentReview=null;fondeadoraReviewSnapshot=null;
+  if(financialPlan?.product==='Bóveda/Apartados')financialPlan=null;
+  $('confirm').hidden=true;$('confirm').disabled=true;
+  if(!$('financial-plan').hidden)message('Cambió la revisión de Bóveda/Apartados. Prepara otra vez el plan antes de confirmar.');
+}
+function readFondeadoraVaultReview() {
+  const host=$('fondeadora-vault-form'),get=k=>host.querySelector(`[data-field="${k}"]`);
+  const evidence=key=>({amount:get(key+'.amount')?.value.trim()||'',quote:get(key+'.quote')?.value.trim()||'',locator:get(key+'.locator')?.value.trim()||''});
+  const rows=[...host.querySelectorAll('[data-row="true"]')].map(row=>Object.fromEntries(['kind','effective_date','amount','quote','locator'].map(k=>[k,row.querySelector(`[data-field="${k}"]`).value.trim()])));
+  return {intent:'investment_statement',product_name:get('product_name')?.value.trim()||'',account_reference:get('account_reference')?.value.trim()||'',period_start:get('period_start')?.value||'',period_end:get('period_end')?.value||'',ownership_confirmed:!!get('ownership_confirmed')?.checked,complete_review:!!get('complete_review')?.checked,opening:evidence('opening'),closing:evidence('closing'),interest_total:evidence('interest_total'),withholding_total:evidence('withholding_total'),rows};
 }
 $('all').onclick=()=>{selected=null;current=null;showList();};
 $('back').onclick=()=>{current=null;showList();};
@@ -315,7 +372,14 @@ $('file').onchange=()=>run(async()=>{
   message(doc.duplicate?'Este archivo ya estaba guardado. Se abrió su registro original.':'Documento guardado y procesado. Revisa sus dos vistas.');
   $('file').value='';
 });
-for(const view of ['debit','investments']) $('tab-'+view).onclick=()=>{lane=view;renderView();};
+for(const view of ['debit','investments']) $('tab-'+view).onclick=()=>{lane=view;if(current?.result?.institution==='fondeadora'){financialPlan=null;$('financial-plan').hidden=true;$('confirm').hidden=true;$('confirm').disabled=true;}renderView();};
+$('prepare-fondeadora-vault').onclick=()=>run(async()=>{
+  if(current?.result?.institution!=='fondeadora'||lane!=='investments')throw new Error('Abre la vista de inversiones de un documento Fondeadora.');
+  const documentId=current.id,revision=current.revision,version=fondeadoraReviewVersion,review=readFondeadoraVaultReview();
+  const response=await api('/api/documents/'+documentId+'/plan',{revision,fondeadora_investment_review:review});
+  if(current?.id!==documentId||current?.revision!==revision||version!==fondeadoraReviewVersion){message('El documento o la revisión cambió durante la respuesta; se descartó el plan.');return;}
+  fondeadoraInvestmentReview=review;fondeadoraReviewSnapshot=JSON.stringify(review);showPlan(response);
+});
 $('reprocess').onclick=()=>run(async()=>{
   const password=$('password').value;$('password').value='';
   const doc=await api('/api/documents/'+current.id+'/reprocess',{revision:current.revision,institution:$('institution').value,password});
@@ -335,6 +399,12 @@ function showPlan(plan) {
   panel.append(el('h2',plan.status==='imported'?'Importación confirmada':plan.can_confirm?'Plan listo para confirmar':'Plan pendiente de resolver'));
   for(const issue of plan.issues)panel.append(el('p',issue,'alert'));
   for(const warning of plan.warnings)panel.append(el('p',warning,'footnote'));
+  if(plan.audit_only) {
+    panel.append(el('p','Vista de solo lectura del lote confirmado. La auditoría conserva los planes, evidencias y hashes de cada componente.','footnote'));
+    const audit=el('details',undefined,'data-section');audit.open=true;audit.append(el('summary','Consultar planes confirmados, evidencias y hashes'));
+    renderObject({plan_hash:plan.plan_hash,source_revision:plan.source_revision,components:plan.components||[],vault_products:plan.vault_products||[]},audit);
+    panel.append(audit);
+  }
   if(plan.password_required) {
     financialPassword=null;
     const group=el('div'), caption=el('label','Contraseña para releer el PDF protegido');
@@ -524,7 +594,7 @@ function showPlan(plan) {
       showPlan(response);
     });group.append(apply);panel.append(group);
   }
-  const product=row=>row.role==='cajita'?'Cajita · '+row.product_name:row.role==='cajitas_aggregate'?'Cajitas · agregado':row.role==='collateral'?'Crédito con garantía':row.role==='fund_cash'?'Efectivo del portafolio':row.role==='transit'?'Cuenta de paso':row.shared_account?'Cuenta remunerada · ambas vistas':laneLabel(row.lane);
+  const product=row=>row.institution==='fondeadora'&&row.product_name?'Bóveda/Apartados · '+row.product_name:row.role==='cajita'?'Cajita · '+row.product_name:row.role==='cajitas_aggregate'?'Cajitas · agregado':row.role==='collateral'?'Crédito con garantía':row.role==='fund_cash'?'Efectivo del portafolio':row.role==='transit'?'Cuenta de paso':row.shared_account?'Cuenta remunerada · ambas vistas':laneLabel(row.lane);
   renderObject({periods:plan.periods.map(p=>({product:product(p),...p})),
     movements:plan.movements.map(m=>({product:product(m),...m,origin:m.origin===null?'No aplica':m.origin})),
     ...(plan.term_snapshots?{term_snapshots:plan.term_snapshots}:{}),
@@ -579,8 +649,9 @@ $('prepare').onclick=()=>run(async()=>{
 });
 $('confirm').onclick=()=>run(async()=>{
   if(!financialPlan?.can_confirm)return;
+  if(financialPlan.product==='Bóveda/Apartados'&&(!fondeadoraReviewSnapshot||fondeadoraReviewSnapshot!==JSON.stringify(readFondeadoraVaultReview())))throw new Error('La revisión del producto cambió; prepara de nuevo el plan antes de confirmar.');
   const plan=await api('/api/documents/'+current.id+'/confirm',{revision:financialPlan.revision,plan_hash:financialPlan.plan_hash,
-    currency_confirmation:financialPlan.currency_confirmation||null,cash_opening_confirmation:financialPlan.cash_opening_confirmation||null,operation_review:financialPlan.operation_review||null,password:financialPassword});
+    currency_confirmation:financialPlan.currency_confirmation||null,cash_opening_confirmation:financialPlan.cash_opening_confirmation||null,operation_review:financialPlan.operation_review||null,fondeadora_investment_review:financialPlan.product==='Bóveda/Apartados'?fondeadoraInvestmentReview:null,password:financialPassword});
   showPlan(plan);message(plan.duplicate?'El documento ya estaba importado; no se duplicó.':'Importación confirmada. Los movimientos están guardados en el libro financiero.');
 });
 function accountTitle(account) {

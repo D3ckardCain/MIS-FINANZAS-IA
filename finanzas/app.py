@@ -13,6 +13,7 @@ from .crypto_book import CryptoBook
 from .rate_conditions import published_conditions
 
 WEB = Path(__file__).with_name('web')
+MAX_REVIEW_JSON = 2 * 1024 * 1024
 
 
 def make_server(path, port=0):
@@ -84,6 +85,9 @@ def make_server(path, port=0):
                         if len(parts) == 5 and parts[4] == 'plan':
                             with FinancialBook(path) as book: self.reply(200, book.preview(identifier))
                             return
+                        if len(parts) == 5 and parts[4] == 'confirmed':
+                            with FinancialBook(path) as book: self.reply(200, book.confirmed_plan(identifier) or {})
+                            return
                         if len(parts) == 5 and parts[4] == 'image':
                             data=inbox.original(identifier)
                             if inbox.get(identifier)['result'].get('format')!='image':raise ValueError('El documento no es una imagen.')
@@ -109,9 +113,11 @@ def make_server(path, port=0):
             route = urlsplit(self.path).path
             try:
                 length = int(self.headers.get('Content-Length', '0'))
-                maximum = MAX_UPLOAD if route == '/api/upload' else 8192
+                investment_plan = route.startswith('/api/documents/') and route.rsplit('/', 1)[-1] in ('plan', 'confirm')
+                maximum = MAX_UPLOAD if route == '/api/upload' else MAX_REVIEW_JSON if investment_plan else 8192
                 if not 0 < length <= maximum:
-                    self.reply(413, {'error': 'Archivo vacío o tamaño no admitido (máximo 32 MiB)'}); return
+                    limit = '32 MiB' if route == '/api/upload' else '2 MiB' if investment_plan else '8 KiB'
+                    self.reply(413, {'error': f'Tamaño de solicitud no admitido (máximo {limit})'}); return
                 content = self.rfile.read(length)
                 if len(content) != length: raise ValueError('Carga incompleta: reintenta')
                 with Inbox(path) as inbox:
@@ -156,12 +162,12 @@ def make_server(path, port=0):
                             if type(payload['revision']) is not int:raise ValueError('Se requiere la revisión vigente del documento.')
                             with FinancialBook(path) as book:
                                 self.reply(200,book.preview(identifier,expected_revision=payload['revision'],
-                                    currency_confirmation=payload.get('currency_confirmation'),password=payload.get('password'),cash_opening_confirmation=payload.get('cash_opening_confirmation'),operation_review=payload.get('operation_review')))
+                                    currency_confirmation=payload.get('currency_confirmation'),password=payload.get('password'),cash_opening_confirmation=payload.get('cash_opening_confirmation'),operation_review=payload.get('operation_review'),fondeadora_investment_review=payload.get('fondeadora_investment_review')))
                             return
                         if action == 'confirm':
                             with FinancialBook(path) as book:
                                 self.reply(200, book.confirm(identifier,revision=payload['revision'],plan_hash=payload['plan_hash'],
-                                    currency_confirmation=payload.get('currency_confirmation'),password=payload.get('password'),cash_opening_confirmation=payload.get('cash_opening_confirmation'),operation_review=payload.get('operation_review')))
+                                    currency_confirmation=payload.get('currency_confirmation'),password=payload.get('password'),cash_opening_confirmation=payload.get('cash_opening_confirmation'),operation_review=payload.get('operation_review'),fondeadora_investment_review=payload.get('fondeadora_investment_review')))
                             return
                         if action == 'reprocess':
                             result = inbox.reprocess(identifier, expected_revision=payload['revision'],
