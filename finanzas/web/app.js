@@ -803,11 +803,15 @@ function renderCoverage(book,evolution,archive,target) {
   const section=el('section',undefined,'coverage-panel');
   section.append(el('h2','Cobertura de períodos confirmados'),el('p','Solo incluye cierres ya confirmados en el libro. Los huecos se muestran entre períodos de la misma cuenta; no se infieren faltantes antes del primer estado ni después del último.','footnote'));
   const documents=new Map(archive.documents.map(doc=>[doc.id,doc]));
-  const histories=new Map(),confirmedIds=new Set(),confirmedVaultProducts=new Map();
+  const histories=new Map(),confirmedIds=new Set(),confirmedVaultProducts=new Map(),confirmedVaultComponents=new Map();
   for(const account of evolution.accounts){
     const key=[account.account,account.unit].join('|');histories.set(key,account.history||[]);
     for(const period of account.history||[]){
       confirmedIds.add(period.document_id);
+      if(account.institution==='fondeadora'){
+        if(!confirmedVaultComponents.has(period.document_id))confirmedVaultComponents.set(period.document_id,new Set());
+        confirmedVaultComponents.get(period.document_id).add(account.lane);
+      }
       if(account.institution==='fondeadora'&&account.portfolio){
         if(!confirmedVaultProducts.has(period.document_id))confirmedVaultProducts.set(period.document_id,new Set());
         confirmedVaultProducts.get(period.document_id).add(normalizeCoverageProduct(account.portfolio));
@@ -850,10 +854,18 @@ function renderCoverage(book,evolution,archive,target) {
   const outstanding=[];
   for(const doc of archive.documents){
     if(!confirmedIds.has(doc.id))outstanding.push({doc,reason:'Sin período confirmado en el libro'});
-    else if(doc.institution==='fondeadora'&&doc.products?.length){
+    else if(doc.institution==='fondeadora'){
       const done=confirmedVaultProducts.get(doc.id)||new Set();
-      const pending=doc.products.filter(product=>!done.has(normalizeCoverageProduct(product)));
-      if(pending.length)outstanding.push({doc,reason:'Producto(s) sin confirmar: '+pending.join(', ')});
+      const lanes=confirmedVaultComponents.get(doc.id)||new Set();
+      const pending=[];
+      if((doc.components||[]).includes('debit')&&!lanes.has('debit'))pending.push('Cuenta operativa sin confirmar');
+      if((doc.components||[]).includes('investments')){
+        const products=doc.products||[];
+        const unconfirmed=products.filter(product=>!done.has(normalizeCoverageProduct(product)));
+        if(unconfirmed.length)pending.push('Producto(s) sin confirmar: '+unconfirmed.join(', '));
+        else if(!products.length&&!lanes.has('investments'))pending.push('Productos de inversión sin confirmar');
+      }
+      if(pending.length)outstanding.push({doc,reason:pending.join(' · ')});
     }
   }
   const pendingPanel=el('details',undefined,'coverage-unconfirmed');
