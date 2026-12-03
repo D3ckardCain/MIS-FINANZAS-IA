@@ -2,9 +2,9 @@ name: Pruebas locales
 on:
   push:
     branches: [main]
-    paths: ['finanzas/**', 'tests/**', 'requirements-pdf.txt', 'requirements-image.txt', '.github/workflows/tests.yml']
+    paths: ['finanzas/**', 'tests/**', 'docs/**', 'requirements-pdf.txt', 'requirements-image.txt', '.github/workflows/tests.yml']
   pull_request:
-    paths: ['finanzas/**', 'tests/**', 'requirements-pdf.txt', 'requirements-image.txt', '.github/workflows/tests.yml']
+    paths: ['finanzas/**', 'tests/**', 'docs/**', 'requirements-pdf.txt', 'requirements-image.txt', '.github/workflows/tests.yml']
 permissions:
   contents: read
 concurrency:
