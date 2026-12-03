@@ -1,5 +1,14 @@
 # Registro de avances
 
+## 2026-12-03 — Inventario de cobertura institucional reconciliado
+
+- Contrastados los perfiles de `finanzas/readers.py`, el despacho de `FinancialBook._plan`, adaptadores de confirmación y suites sintéticas. `docs/MAPEO-PENDIENTE.md` ahora cita el código/prueba por perfil, corrige Hey (revisión de reinversión ya implementada) y Nu (enlaces de Cuenta/Cajita ya implementados), e incorpora YoTePresto, antes omitido.
+- Alpaca se registra como perfil técnico de Fintual USD. BingX/Pionex permanecen en su ledger separado; no se propone subir capturas reales ni validar datos personales.
+- Continuidad sustituida por estado actual en main: PR #18 integrado; issue #2 abierto; PR #16 viejo queda marcado para sustitución porque su base es `2f801187` y tiene conflictos contra main.
+- Rama remota `codex/institutional-coverage-inventory` parte de `040f5ffefa0980293f9a6a4387d70eecbde2284c`. Crear rama local falló con `git switch -c codex/institutional-coverage-inventory` → `Permission denied` al crear `.git/refs/heads/codex/institutional-coverage-inventory.lock`; no se cambiaron permisos.
+- Cambio documental, sin suite local repetida. Actions se ejecutará al abrir el PR; límites y siguiente candidato documentados. No se leen/importan documentos personales.
+
+
 ## 2026-12-03 — Regresiones de cobertura de productos y componentes Fondeadora
 
 - Se corrigió el fixture Chrome que comparaba Bóveda Metal con Bóveda y ahora se prueba que la Bóveda ya confirmada no aparezca como pendiente.
