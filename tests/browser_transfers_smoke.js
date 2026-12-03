@@ -3,6 +3,9 @@
 const {spawn,spawnSync}=require('node:child_process');
 const fs=require('node:fs');const os=require('node:os');const path=require('node:path');
 const assert=require('node:assert/strict');
+const mode=process.argv[2]==='didi'?'didi':'bancoppel';
+const institutionLabel=mode==='didi'?'DiDi':'BanCoppel';
+const outgoingReference=mode==='didi'?'CBS000003':'BC-20251220-0001';
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(Error('Tiempo de espera agotado')),ms).unref())]);
 (async()=>{
@@ -13,7 +16,7 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
   assert.ok(chrome,'Chrome no está instalado en este ejecutor');
   const profile=fs.mkdtempSync(path.join(os.tmpdir(),'transfers-browser-'));let app,browser,ws,closeBrowser;
   try {
-    app=spawn(process.env.FINANZAS_TEST_PYTHON||'python3',['-m','tests.browser_transfers_fixture'],{stdio:['ignore','pipe','pipe']});
+    app=spawn(process.env.FINANZAS_TEST_PYTHON||'python3',['-m','tests.browser_transfers_fixture',mode],{stdio:['ignore','pipe','pipe']});
     const url=await timeout(new Promise((resolve,reject)=>{let text='';app.stdout.on('data',chunk=>{text+=chunk;const m=text.match(/TEST_URL=(http:\/\/127\.0\.0\.1:\d+)/);if(m)resolve(m[1]);});app.on('error',reject);app.on('exit',()=>reject(Error('Servidor de prueba detenido')));}));
     browser=spawn(chrome,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{detached:true,stdio:['ignore','ignore','pipe']});
     const endpoint=await timeout(new Promise((resolve,reject)=>{let text='';browser.stderr.on('data',chunk=>{text+=chunk;const m=text.match(/DevTools listening on (ws:\/\/[^\s]+)/);if(m)resolve(m[1]);});browser.on('error',reject);browser.on('exit',()=>reject(Error('Chrome de prueba detenido')));}));
@@ -29,8 +32,8 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     const until=async expression=>{for(let i=0;i<100;i++){if(await evaluate(expression))return;await delay(100);}throw Error('No se cumplió condición: '+expression);};
     await cmd('Page.navigate',{url});await until('document.querySelector("#documents .filename")!==null');
     await evaluate('document.querySelector("#book-nav").click()');await until('document.querySelector(".transfer-panel select")!==null');
-    await evaluate(`(()=>{const source=document.querySelector('[aria-label="Reducción en cuenta origen"]');source.value=source.options[1].value;source.dispatchEvent(new Event('change'));const target=document.querySelector('[aria-label="Aportación en cuenta destino"]');target.value=target.options[1].value;target.dispatchEvent(new Event('change'));})()`);
-    assert.ok(await evaluate("document.querySelector('.transfer-panel').textContent.includes('BC-20251220-0001')"),'La evidencia de origen debe mostrar la referencia SPEI publicada');
+    await evaluate(`(()=>{const source=document.querySelector('[aria-label="Reducción en cuenta origen"]');const option=[...source.options].find(o=>o.textContent.includes(${JSON.stringify(institutionLabel)}));if(!option)throw Error('No aparece origen '+${JSON.stringify(institutionLabel)});source.value=option.value;source.dispatchEvent(new Event('change'));const target=document.querySelector('[aria-label="Aportación en cuenta destino"]');target.value=target.options[1].value;target.dispatchEvent(new Event('change'));})()`);
+    assert.ok(await evaluate(`document.querySelector('.transfer-panel').textContent.includes(${JSON.stringify(outgoingReference)})`),'La evidencia de origen debe mostrar la referencia publicada');
     assert.equal(await evaluate(`document.querySelector('[aria-label="Ambas cuentas propias verificadas"]').checked`),false);
     assert.equal(await evaluate("fetch('/api/book/transfers').then(r=>r.json()).then(d=>d.links.length)"),0);
     await evaluate(`(()=>{document.querySelector('[aria-label="Ambas cuentas propias verificadas"]').checked=true;[...document.querySelectorAll('.transfer-panel button')].find(b=>b.textContent==='Preparar vínculo propio').click();})()`);
@@ -39,7 +42,7 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     await evaluate("[...document.querySelectorAll('.transfer-panel button')].find(b=>b.textContent==='Confirmar traspaso propio').click()");
     await until("fetch('/api/book/transfers').then(r=>r.json()).then(d=>d.links.length===1)");
     await until("document.querySelector('.transfer-panel').textContent.includes('Referencia publicada en origen')");
-    assert.ok(await evaluate("document.querySelector('.transfer-panel').textContent.includes('BC-20251220-0001')"));
+    assert.ok(await evaluate(`document.querySelector('.transfer-panel').textContent.includes(${JSON.stringify(outgoingReference)})`));
     assert.ok(await evaluate("[...document.querySelectorAll('.transfer-panel button')].some(b=>b.textContent==='Abrir evidencia del origen')"));
     await until('document.querySelectorAll(".evolution table").length===3');
     const data=await evaluate("fetch('/api/book/transfers').then(r=>r.json())");assert.equal(data.matches.length,0);assert.equal(data.links[0].status,'linked');
@@ -51,6 +54,6 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await delay(250);
     assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'),'Desbordamiento del panel de traspasos en móvil');
     fs.writeFileSync('artifacts/traspasos-mobile.png',Buffer.from((await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
-    assert.deepEqual(errors,[]);console.log('Traspasos navegador: selección, acreditación, plan, confirmación, evolución y móvil aprobados.');
+    assert.deepEqual(errors,[]);console.log(`Traspasos navegador ${institutionLabel}: selección manual, evidencia, confirmación, evolución y móvil aprobados.`);
   } finally {if(browser){const closed=browser.exitCode!==null?Promise.resolve():new Promise(r=>browser.once('exit',r));if(closeBrowser)await Promise.race([closeBrowser().catch(()=>{}),delay(1000)]);try{process.kill(process.platform==='win32'?browser.pid:-browser.pid,'SIGTERM');}catch(error){if(error.code!=='ESRCH')throw error;}await Promise.race([closed,delay(2000)]);}if(ws)ws.close();if(app)app.kill();try{fs.rmSync(profile,{recursive:true,force:true,maxRetries:3,retryDelay:200});}catch(error){if(!['ENOTEMPTY','EBUSY'].includes(error.code))throw error;console.log('Perfil ficticio temporal pendiente de la limpieza del ejecutor.');}}
 })().catch(error=>{console.error(error.message);process.exitCode=1;});

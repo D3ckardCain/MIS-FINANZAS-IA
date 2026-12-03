@@ -15,6 +15,7 @@ from tests.test_openbank import synthetic_pdf
 from tests.test_book import content as openbank_content
 from tests.test_book_mifel import content as mifel_content
 from tests.test_book_bancoppel import content as bancoppel_content
+from tests.test_book_transfers import destination as transfer_destination
 
 
 def content(*,new=True,next_period=False,zero_interest=False,omit_interest=False,extra=''):
@@ -141,6 +142,46 @@ class DidiBookTests(unittest.TestCase):
         self.assertEqual(summary['documents'],4);self.assertEqual(len(summary['accounts']),5)
         self.assertEqual({a['institution'] for a in summary['accounts']},{'openbank','mifel','bancoppel','didi'})
         self.assertEqual(sum(a['shared_account'] for a in summary['accounts']),2)
+
+    def test_didi_transfer_requires_review_and_links_to_other_institution_neutrally(self):
+        self.confirm()
+        with Inbox(self.path) as inbox:
+            doc=inbox.upload(transfer_destination(),'ficticio-openbank.pdf')
+        plan=self.book.preview(doc['id']);self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.book.confirm(doc['id'],revision=plan['revision'],plan_hash=plan['plan_hash'])
+
+        data=self.book.transfer_overview()
+        self.assertEqual(len(data['matches']),1)
+        pair=data['matches'][0]
+        outgoing=next(row for row in data['outgoing'] if row['id']==pair['outgoing_id'])
+        incoming=next(row for row in data['incoming'] if row['id']==pair['incoming_id'])
+        self.assertEqual(outgoing['institution'],'didi')
+        self.assertEqual(outgoing['reference'],'CBS000003')
+        self.assertEqual(incoming['institution'],'openbank')
+        self.assertFalse(self.book.transfer_plan(outgoing['id'],incoming['id'],ownership_confirmed=False)['can_confirm'])
+
+        plan=self.book.transfer_plan(outgoing['id'],incoming['id'],ownership_confirmed=True)
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.assertEqual(plan['outgoing_source']['reference'],'CBS000003')
+        self.assertEqual(plan['outgoing_source']['evidence'],plan['outgoing']['evidence'])
+        self.assertEqual(plan['incoming_source']['evidence'],plan['incoming']['evidence'])
+        before=self.book.store.load_ledger().external_contributions('MXN')
+        result=self.book.confirm_transfer(outgoing['id'],incoming['id'],ownership_confirmed=True,
+            plan_hash=plan['plan_hash'])
+        self.assertEqual(result['status'],'linked')
+        after=self.book.store.load_ledger().external_contributions('MXN')
+        self.assertEqual(after,before)
+        self.assertEqual(sum(self.book.store._current()[identifier][1].signed_amount
+            for identifier in (outgoing['id'],incoming['id'])),0)
+
+        with FinancialBook(self.path) as reopened:
+            link=reopened.transfer_overview()['links'][0]
+            self.assertEqual(link['status'],'linked')
+            self.assertEqual(link['outgoing_source']['reference'],'CBS000003')
+            self.assertEqual(link['incoming_source']['evidence']['document_id'],doc['id'])
+            again=reopened.confirm_transfer(outgoing['id'],incoming['id'],ownership_confirmed=True,
+                plan_hash='retry')
+            self.assertTrue(again['duplicate'])
 
 
 class DidiFinancialHttpTests(unittest.TestCase):
