@@ -188,7 +188,8 @@ Saldo final estimado al vencimiento $104.00
 
     def test_plural_gross_interest_terms_are_accepted_with_exact_source_evidence(self):
         variants=(("Rendimientos brutos totales", "Rendimientos brutos"),
-                  ("Intereses brutos totales", "Intereses brutos"))
+                  ("Intereses brutos totales", "Intereses brutos"),
+                  ("Interés bruto total", "Interés bruto"))
         for total_label,row_label in variants:
             with self.subTest(total_label=total_label):
                 head=f"""Fondea Technologies S.A. de C.V. S.F.P.
@@ -416,6 +417,7 @@ Saldo final $104.00
             ("ISR retenido total", "31/01/2026 Cancelación de ISR retenido $1.00", "ISR retenido total $1.00", "ISR retenido"),
             ("ISR devuelto total", "31/01/2026 ISR devuelto $1.00", "ISR devuelto total $1.00", "ISR"),
             ("ISR retenido total", "31/01/2026 ISR retenido $1.00", "ISR total", "ISR"),
+            ("Retención total de IVA", "31/01/2026 Retención de IVA $1.00", "Retención total de IVA $1.00", "Retención de IVA"),
         )
         for total_line,row_line,total_quote,row_quote in variants:
             with self.subTest(row=row_line):
@@ -449,7 +451,7 @@ Saldo final $104.00
                 plan=self.book.preview(doc["id"],fondeadora_investment_review=review)
                 self.assertFalse(plan["can_confirm"],plan)
                 self.assertTrue(any(any(term in issue for term in
-                    ("devolución", "retención", "abreviada", "no coincide con el original"))
+                    ("devolución", "retención", "abreviada", "no coincide con el original", "ISR"))
                     for issue in plan["issues"]),plan["issues"])
                 self.assertEqual(self.book.summary()["movements"],0)
                 self.assertEqual(Decimal("100")+Decimal("5")-Decimal("1"),Decimal("104"))

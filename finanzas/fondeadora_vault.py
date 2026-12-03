@@ -16,6 +16,8 @@ _LOCATOR = re.compile(r"pagina\s+(\d+),\s*linea\s+(\d+)", re.I)
 _AMOUNT = re.compile(r"[-−]?\s*\$\s*\d[\d, ]*\.\s*\d\s*\d")
 _DATE = re.compile(r"(?<!\d)(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/. -]\d{1,2}[/. -]\d{2,4})(?!\d)")
 _WITHHOLDING_WORD = re.compile(r"\b(?:retencion(?:es)?|retenid[oa]s?|withheld|withholding)\b")
+_ISR_MARKER = re.compile(r"\b(?:isr|impuesto sobre la renta|income tax)\b")
+_OTHER_TAX = re.compile(r"\b(?:iva|impuesto al valor agregado|vat|impuesto sobre nomina|impuesto predial)\b")
 _WITHHOLDING_REFUND = re.compile(r"\b(?:devolucion(?:es)?|devuelt[oa]s?|reintegro(?:s)?|reintegrad[oa]s?|reembolso(?:s)?|bonificacion(?:es)?|bonificad[oa]s?|cancelacion(?:es)?|cancelad[oa]s?|reversion(?:es)?|reverso(?:s)?|refund(?:ed|s)?|reversal(?:s)?|cancel(?:led|ed|s)?|returned)\b")
 _UNREALIZED = re.compile(r"\b(?:estimad[oa]s?|proyectad[oa]s?|previst[oa]s?|esperad[oa]s?|al vencimiento|por cobrar|no cobrados?|pendiente de cobro)\b")
 _DEBIT_KINDS = {"principal_out", "withholding"}
@@ -196,13 +198,16 @@ def _checked_evidence(item, source, label, *, category=None, require_total=False
         net_pattern = r"\b(?:net[oa]s?|despues de (?:impuestos|retenciones)|libre de (?:impuestos|isr))\b"
         if re.search(net_pattern, folded_printed) or re.search(net_pattern, folded_quote):
             raise ValueError(f"{label}: evidencia neta o contradictoria no acredita rendimiento bruto.")
-        gross_pattern = r"\b(?:intereses?|rendimientos?|ganancias?)\s+(?:brut[oa]s?|gross)\b|\b(?:brut[oa]s?|gross)\s+(?:intereses?|rendimientos?|ganancias?)\b"
+        gross_terms = r"(?:interes(?:es)?|interest(?:s)?|rendimientos?|ganancias?)"
+        gross_pattern = rf"\b{gross_terms}\s+(?:brut[oa]s?|gross)\b|\b(?:brut[oa]s?|gross)\s+{gross_terms}\b"
         if not re.search(gross_pattern, folded_quote):
             raise ValueError(f"{label}: falta identificar expresamente el rendimiento bruto; evidencia ambigua pendiente.")
     if category == "withholding":
         folded_printed = fold(printed)
         if (_WITHHOLDING_REFUND.search(folded_printed) or _WITHHOLDING_REFUND.search(folded_quote)):
             raise ValueError(f"{label}: devolución o cancelación de ISR no acredita una retención pagada.")
+        if _OTHER_TAX.search(folded_printed) or not _ISR_MARKER.search(folded_printed) or not _ISR_MARKER.search(folded_quote):
+            raise ValueError(f"{label}: la evidencia no identifica una retención de ISR; otros impuestos quedan pendientes.")
         if not _WITHHOLDING_WORD.search(folded_printed) or not _WITHHOLDING_WORD.search(folded_quote):
             raise ValueError(f"{label}: se requiere evidencia explícita de ISR retenido; una cita abreviada es ambigua.")
     if require_total:
