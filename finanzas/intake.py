@@ -313,12 +313,14 @@ class Inbox:
                 if data.get('period_start') and data.get('period_end'):
                     periods.add((data['period_start'], data['period_end']))
                 periods.update(tuple(x) for x in data.get('periods', []))
+            components = sorted(lane for lane, view in result['views'].items()
+                if result['institution'] == 'fondeadora' and view.get('status') != 'not_applicable')
             products = sorted({row.get('product_name') for view in result['views'].values()
                 for row in ((view.get('data', {}).get('document_preview') or {}).get('investment_products', []) if isinstance(view.get('data', {}).get('document_preview'), dict) else []) + (view.get('data', {}).get('investment_products', []) if isinstance(view.get('data', {}).get('investment_products', []), list) else [])
                 if row.get('product_name')})
             items.append({k: v for k, v in doc.items() if k != 'result'} | dict(
                 institution=result['institution'], status=result['status'], format=result['format'],
-                periods=sorted(periods), products=products,
+                periods=sorted(periods), products=products, components=components,
                 issues=sum(len(v.get('issues', [])) for v in result['views'].values())+len(result['issues'])))
         return items
 
