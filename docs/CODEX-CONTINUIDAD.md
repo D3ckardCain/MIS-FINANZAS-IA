@@ -1,30 +1,29 @@
-# Continuidad MIS FINANZAS-IA — 2026-12-02
+# Continuidad MIS FINANZAS-IA — 2026-12-03
 
 Repositorio: https://github.com/D3ckardCain/MIS-FINANZAS-IA
 
 ## Estado verificado
 
-- `main` local permanece limpio en `fb0c468ebcee46714d82358c4bbc022d7e37a2df`, sincronizado con `origin/main` al inicio del incremento. Las ramas de respaldo `respaldo-main-1e57897` y `codex/recovery-checkout-20261202` se conservan.
-- `iniciar.bat` con `LOCALAPPDATA` y `APPDATA` aislados respondió HTTP 200 en `127.0.0.1:8766` y presentó el título MIS FINANZAS-IA. El proceso PowerShell de prueba terminó y restauró su entorno; la limpieza del proceso por CIM estuvo restringida, y se confirmó después que el puerto no tenía listener y que el sandbox fue eliminado.
-- Issue #2 sigue abierto. PR #4 está integrado; los incrementos de fees cripto en activo distinto y otros casos quedan registrados en el historial de GitHub/docs.
+- Checkout principal y origin/main están alineados en `2f801187b32ec5b0ca2f82e4df1d77e296040bf1`.
+- PR #15 se integró desde HEAD `70887d497657c662982806a8129a9fb0c6c7b9f7` como commit `2f801187b32ec5b0ca2f82e4df1d77e296040bf1`. Actions run 47160436745 pasó; el recibo Codex de ese SHA no encontró problemas importantes. Se contrastaron los hilos: 0 abiertos y 16 hallazgos de la ronda respondidos/resueltos. El resumen automático quedó obsoleto y no se usó como fuente del estado.
+- `iniciar.bat` desde la carpeta principal respondió HTTP 200 y título correcto con `LOCALAPPDATA`/`APPDATA` temporales; `finally` restauró variables y limpió datos. No quedó listener en 8766. No se repitió la suite por esta verificación documental.
+- `main` conserva las ramas `respaldo-main-1e57897` y `codex/recovery-checkout-20261202`. El único elemento local no rastreado es la copia `._codex-fondeadora-vault-apartados/`, que se conserva. No se pudo añadir a `.git/info/exclude`: Windows denegó `Add-Content ...` con “Access to the path ... .git\\info\\exclude is denied”. `.gitignore` compartido y permisos permanecen intactos.
 
-## Incremento en curso: Fondeadora Bóveda/Apartados
+## Estado funcional
 
-- Base exacta: `fb0c468ebcee46714d82358c4bbc022d7e37a2df`. Rama remota: `codex/fondeadora-vault-apartados`. Git local impidió crear la ref por `Permission denied` en `.git/refs/heads`; no se modificaron permisos. El trabajo se desarrolla en una copia aislada del proyecto dentro de esta carpeta y no modifica el checkout `main`.
-- El repositorio solo contiene fixtures sintéticos de Fondeadora operativa/reporte; no se encontraron muestras completas de Bóveda ni se consultaron documentos personales. La ayuda oficial consultada no ofrece plantilla descargable de estado de inversión.
-- La revisión manual PDF/imagen exige producto, referencia, período, MXN, apertura/cierre, totales de rendimiento bruto e ISR y filas monetarias con cita literal/localizador verificado contra el original/OCR local, declaración de titularidad y revisión completa. Decimal exacto; capital con origen desconocido; rendimiento e ISR separados solo con evidencia explícita. Faltantes, conflictos, comisiones, penalizaciones, conversiones y transferencias no explicadas permanecen pendientes.
-- Revisión Codex sobre el primer HEAD `725e3cca68dfe6eb058921a6db0155b3db7613dc`: P1 monedas mixtas no bloqueadas; P2 citas/revisión fuera del plan hash/auditoría; P2 débitos negativos impresos no admitidos. Corregidos localmente con pruebas para los tres hallazgos, incluidos signos contradictorios.
-- Validación local tras correcciones: suite completa **776/776** en 203.8 s; Fondeadora/conciliación **44/44**; Chrome de escritorio/móvil, `node --check` y OCR/Tesseract real **aprobados**. Solo fixtures ficticios.
-- La siguiente revisión Codex del HEAD `8df3a8c6433f4b67d08fe856d471699190b315b9` añadió identidad estable de cartera, quitar filas equivocadas y límite JSON de 8 KiB insuficiente. Corregido localmente con normalización de etiqueta derivada de la fuente, invalidación del plan y límite 2 MiB solo en plan/confirmación. Suite completa **778/778 en 218.8 s**; Fondeadora/conciliación **46/46**, Chrome real y JS aprobados.
-- PR #15 sigue abierto. Publicar el nuevo HEAD, esperar Actions y revisión para su SHA exacto y registrar resultados finales en issue #2. No integrar el PR en este incremento.
+- Issue #2 continúa abierto.
+- La revisión de depósitos/retiros cripto preserva evento e ID de fila aparte del TXID, activo/red, fecha con desplazamiento, principal/base, importe enviado/recibido, comisión y evidencia. TXID propone conciliación y no es identidad única del evento.
+- Parejas y tramos requieren selección explícita, propiedad declarada, compatibilidad estricta, hash/versión, atomicidad, idempotencia y bloqueo de patas reutilizadas. Traspasos sin TXID requieren referencia compartida y selección manual.
+- Comisiones que alteran el principal solo concilian cuando la diferencia exacta está explicada por evidencia de comisión admitida. Fees en otro activo necesitan activo, pagador, cuenta de cargo y referencia únicos; tercero/plataforma no debitan al usuario.
+- PR #15 integró revisión manual Fondeadora Bóveda/Apartados con evidencia por producto/sección, planes y hashes auditables, idempotencia por componente y reapertura de solo lectura.
+- No se importaron documentos ni datos personales. Pruebas/capturas son sintéticas; la operación sigue local y objetivo de costo operativo USD 0.
 
-### Hallazgos nuevos de PR #15 — 2026-12-03
+## Límites que permanecen
 
-- Se exige que la cita de rendimiento bruto e ISR identifique un total/agregado publicado; una fila individual ya no acredita el total. La regresión sintética omite un rendimiento de 5 y un retiro de 5: aunque ambos se compensan y el cierre queda en 104, el plan sigue pendiente. También se prueba cita individual de ISR.
-- Idempotencia Fondeadora ahora separa producto/período: cada confirmación se agrega al lote auditable del original, con sus citas, plan hash y período. Se puede confirmar Bóveda y luego Apartado desde un solo PDF; reintentos de cada producto no duplican y no consumen el pendiente. Un fallo del segundo lote revierte solo ese intento.
-- Validación local tras cambios: Fondeadora **20/20**; suite completa **781/781 en 106.1 s** con Tesseract 5.5.5 local; Chrome real desktop/móvil confirmó Bóveda + Apartado desde el mismo original; `node --check` y JS aprobados. Solo datos sintéticos.
-- Pendiente publicar el SHA corregido, obtener Actions y revisión en ese SHA y actualizar/responder hilos e issue #2. PR #15 sin fusionar; issue #2 abierto.
+Puentes, conversiones, cambios de red/activo, discrepancias o pagadores sin evidencia, formatos no soportados y balances completos no se infieren. Tampoco hay consulta blockchain, costo fiscal cripto ni cálculo fiscal anual. En Fondeadora, precisión >2 decimales, cancelaciones/devoluciones no soportadas y evidencia contradictoria quedan pendientes.
 
-## Entorno y reglas
+Entorno local de referencia: Python 3.11.9; Tesseract 5.5.5, Leptonica 1.87.0, modelos `eng` y `spa` dentro de `.venv`. Procedimiento en `docs/ENTORNO-TESSERACT-WINDOWS.md`.
 
-Python 3.11.9 y Tesseract local 5.5.5/Leptonica 1.87.0 con idiomas `eng`/`spa`, en `.venv`; procedimiento reproducible en `docs/ENTORNO-TESSERACT-WINDOWS.md`. No cambiar Python global ni desactivar verificación TLS. Costo operativo objetivo USD 0; servicio local/offline. No importar el Excel personal ni publicar documentos, saldos, capturas reales o datos financieros. No tocar otros proyectos ni usar `git reset --hard`/`git clean`.
+## Siguiente paso
+
+Antes de abrir una función nueva, reconciliar `docs/MAPEO-PENDIENTE.md` con los adaptadores y pruebas actuales; hay entradas históricas que pueden seguir marcando pendientes ya implementados. Elegir después un incremento institucional PDF/imagen pequeño desde ese inventario. Mantener issue #2 abierto para sus límites cripto pendientes, sin ampliar aquí a puentes, conversiones, trading o fiscalidad anual.
