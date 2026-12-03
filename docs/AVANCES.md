@@ -7,7 +7,7 @@
 - Archivos sin períodos confirmados y productos Fondeadora aún no importados desde un original se listan aparte; revisar un original no confirma su información financiera.
 - Chrome headless real: escritorio y viewport móvil, período interno, documentos sin período, evidencia abrible y Apartado pendiente tras confirmar Bóveda desde un mismo original. `node --check` para aplicación y prueba: aprobado.
 - `python -m unittest discover -v` con `.venv` local, extras PDF/imagen y Tesseract: **794/794**.
-- Pendiente publicar cambios por API GitHub, recibir revisión y Actions del HEAD final, y reflejar SHA y resultados finales aquí y en issue #2. Límites: cobertura documental confirmada, no completitud histórica ni valuación patrimonial.
+- PR #18 publicado desde `codex/institution-coverage-summary`; HEAD `e8828f0c95f6e7903e455d899aaee6c959a9aaf3` corrige finales de línea para evitar ruido de formato. Pendientes Actions y revisión sobre ese SHA exacto y registrar resultados finales en issue #2. Límites: cobertura documental confirmada, no completitud histórica ni valuación patrimonial.
 
 ## 2026-11-03 — Primera base funcional
 
