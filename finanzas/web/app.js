@@ -66,6 +66,7 @@ const labels = {
   date:'Fecha', description:'Descripción', amount:'Importe', deposit:'Abono', withdrawal:'Cargo',
   balance:'Saldo', category:'Tipo de movimiento', currency:'Moneda', exchange_rate:'Tipo de cambio',
   reference:'Referencia', period_start:'Inicio del período', period_end:'Fin del período',
+  origin_reference:'Referencia publicada en origen',destination_reference:'Referencia publicada en destino',
   page:'Página', line:'Línea', outside_period:'Fuera del período', contracts:'Contratos',
   positions:'Posiciones', portfolio:'Cartera', loans:'Préstamos', fields:'Campos extraídos',
   transfer_candidates:'Transferencias candidatas', aggregate:'Resumen global del documento',
@@ -777,9 +778,21 @@ function renderTransfers(data,target) {
       });result.append(confirm);
     });section.append(evidence,caption,prepare,result);
   }else section.append(el('p','No hay parejas pendientes de igual importe y moneda entre cuentas elegibles. No se enlaza por aproximación.','muted'));
-  if(data.links.length)renderArray(data.links.map(p=>({status:p.status,amount:p.outgoing.amount,unit:p.outgoing.unit,
-    description:'Reducción '+p.outgoing.effective_date+' → aportación '+p.incoming.effective_date,
-    reference:p.transfer_id.slice(0,12)})),section);
+  if(data.links.length){
+    renderArray(data.links.map(p=>({status:p.status,amount:p.outgoing.amount,unit:p.outgoing.unit,
+      description:'Reducción '+p.outgoing.effective_date+' → aportación '+p.incoming.effective_date,
+      origin_reference:p.outgoing_source?.reference||'No publicada',
+      destination_reference:p.incoming_source?.reference||'No publicada'})),section);
+    for(const link of data.links){
+      const evidence=el('details'),summary=el('summary','Evidencia del vínculo '+link.transfer_id.slice(0,12));evidence.append(summary);
+      for(const [side,caption,source] of [['origen','Origen',link.outgoing_source],['destino','Destino',link.incoming_source]]){
+        if(!source?.evidence?.document_id)continue;
+        evidence.append(el('p',`${caption}: ${source.description||'Movimiento'} · ${source.reference||'Referencia no publicada'} · ${source.evidence.locator}`,'footnote'));
+        const open=el('button','Abrir evidencia del '+side);open.onclick=()=>run(()=>openDocument(source.evidence.document_id));evidence.append(open);
+      }
+      section.append(evidence);
+    }
+  }
   target.append(section);
 }
 const normalizeCoverageProduct=product=>{

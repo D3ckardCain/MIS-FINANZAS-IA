@@ -23,6 +23,7 @@ El método específico BanCoppelDebitReader().read_pdf también está disponible
 ## Controles
 
 - Huella del documento y huella interna de la cuenta, sin utilizar el nombre del archivo como fecha.
+- Identidad económica con número de cuenta y CLABE completa (18 dígitos) corroborados. El ID de cuenta histórico permanece estable para no separar importaciones ya guardadas; una huella de CLABE distinta o inconsistente deja el período pendiente. Los identificadores no se muestran ni guardan en claro en el libro.
 - Período documental único; fechas MM/DD del detalle resueltas dentro del período, incluido cambio de año.
 - Detalle en orden inverso de origen, devuelto cronológicamente con página y línea.
 - Entrada/salida derivada del cambio entre saldos y el importe impreso. Si no concilia, el sentido queda unresolved y el control lo señala.
@@ -61,4 +62,4 @@ Las pruebas públicas usan extractos ficticios. Cubren cambio de año, saldo alt
 
 ## Confirmación en la aplicación
 
-El débito PDF conciliado se conecta al ledger como cuenta de paso. Se exige identidad única y moneda nacional explícita; cargos operativos e ISR permanecen separados y los orígenes de capital pendientes. Ver [manual de importación BanCoppel](IMPORTACION-BANCOPPEL.md). La vista de inversiones y la evidencia OCR no generan un producto financiero adicional.
+El débito PDF conciliado se conecta al ledger como cuenta de paso. Se exige identidad única y moneda nacional explícita; cargos operativos e ISR permanecen separados y los orígenes de capital pendientes. Las referencias SPEI/Folio explícitas se conservan para revisión junto a la evidencia de ambos lados; nunca deciden un vínculo automáticamente. Ver [manual de importación BanCoppel](IMPORTACION-BANCOPPEL.md). La vista de inversiones y la evidencia OCR no generan un producto financiero adicional.

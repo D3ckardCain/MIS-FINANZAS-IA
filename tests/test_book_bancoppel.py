@@ -2,6 +2,7 @@
 from decimal import Decimal
 from pathlib import Path
 import re
+import json
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -109,6 +110,38 @@ class BanCoppelBookTests(unittest.TestCase):
         self.assertEqual(summary['accounts'][0]['periods'],2)
         self.assertEqual(summary['accounts'][0]['closing'],'149.40')
         self.assertEqual(summary['accounts'][0]['gaps'],[])
+
+    def test_clabe_conflict_for_existing_account_number_stays_pending(self):
+        original='111111111111111111'
+        conflicting=synthetic_pdf([statement().replace(original,'222222222222222222')])
+        self.confirm()
+        plan=self.book.preview(self.upload(conflicting)['id'])
+        self.assertFalse(plan['can_confirm'])
+        self.assertTrue(any('CLABE' in issue for issue in plan['issues']))
+        self.assertEqual(self.book.summary()['documents'],1)
+
+    def test_old_confirmed_plan_without_clabe_hash_is_checked_against_preserved_original(self):
+        self.confirm()
+        (payload,)=self.book.db.execute('SELECT plan_json FROM book_batches WHERE document_id=?',(self.doc['id'],)).fetchone()
+        legacy=json.loads(payload);legacy.pop('economic_identity_fingerprint',None)
+        self.book.db.execute('UPDATE book_batches SET plan_json=? WHERE document_id=?',(json.dumps(legacy),self.doc['id']))
+        plan=self.book.preview(self.upload(synthetic_pdf([statement().replace(
+            '111111111111111111','222222222222222222')]))['id'])
+        self.assertFalse(plan['can_confirm'])
+        self.assertTrue(any('CLABE' in issue for issue in plan['issues']))
+        self.assertEqual(self.book.summary()['documents'],1)
+
+    def test_old_identity_key_is_preserved_when_clabe_matches(self):
+        first=self.upload(content());self.confirm(first)
+        (payload,)=self.book.db.execute('SELECT plan_json FROM book_batches WHERE document_id=?',(first['id'],)).fetchone()
+        legacy=json.loads(payload);legacy.pop('economic_identity_fingerprint',None)
+        self.book.db.execute('UPDATE book_batches SET plan_json=? WHERE document_id=?',(json.dumps(legacy),first['id']))
+        second=self.upload(content(next_period=True));plan=self.book.preview(second['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.assertEqual(plan['periods'][0]['account'],legacy['periods'][0]['account'])
+        self.book.confirm(second['id'],revision=plan['revision'],plan_hash=plan['plan_hash'])
+        self.assertEqual(len(self.book.summary()['accounts']),1)
+        self.assertEqual(self.book.summary()['accounts'][0]['periods'],2)
 
     def test_missing_conflicting_identity_or_discrepancies_block(self):
         sources=[statement().replace('Número de Cuenta:','Identificador ausente:'),

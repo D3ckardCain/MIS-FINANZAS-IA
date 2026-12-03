@@ -30,6 +30,7 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     await cmd('Page.navigate',{url});await until('document.querySelector("#documents .filename")!==null');
     await evaluate('document.querySelector("#book-nav").click()');await until('document.querySelector(".transfer-panel select")!==null');
     await evaluate(`(()=>{const source=document.querySelector('[aria-label="Reducción en cuenta origen"]');source.value=source.options[1].value;source.dispatchEvent(new Event('change'));const target=document.querySelector('[aria-label="Aportación en cuenta destino"]');target.value=target.options[1].value;target.dispatchEvent(new Event('change'));})()`);
+    assert.ok(await evaluate("document.querySelector('.transfer-panel').textContent.includes('BC-20251220-0001')"),'La evidencia de origen debe mostrar la referencia SPEI publicada');
     assert.equal(await evaluate(`document.querySelector('[aria-label="Ambas cuentas propias verificadas"]').checked`),false);
     assert.equal(await evaluate("fetch('/api/book/transfers').then(r=>r.json()).then(d=>d.links.length)"),0);
     await evaluate(`(()=>{document.querySelector('[aria-label="Ambas cuentas propias verificadas"]').checked=true;[...document.querySelectorAll('.transfer-panel button')].find(b=>b.textContent==='Preparar vínculo propio').click();})()`);
@@ -37,6 +38,9 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     assert.equal(await evaluate("fetch('/api/book/transfers').then(r=>r.json()).then(d=>d.links.length)"),0);
     await evaluate("[...document.querySelectorAll('.transfer-panel button')].find(b=>b.textContent==='Confirmar traspaso propio').click()");
     await until("fetch('/api/book/transfers').then(r=>r.json()).then(d=>d.links.length===1)");
+    await until("document.querySelector('.transfer-panel').textContent.includes('Referencia publicada en origen')");
+    assert.ok(await evaluate("document.querySelector('.transfer-panel').textContent.includes('BC-20251220-0001')"));
+    assert.ok(await evaluate("[...document.querySelectorAll('.transfer-panel button')].some(b=>b.textContent==='Abrir evidencia del origen')"));
     await until('document.querySelectorAll(".evolution table").length===3');
     const data=await evaluate("fetch('/api/book/transfers').then(r=>r.json())");assert.equal(data.matches.length,0);assert.equal(data.links[0].status,'linked');
     const accounts=await evaluate("fetch('/api/book/evolution').then(r=>r.json()).then(d=>d.accounts)");

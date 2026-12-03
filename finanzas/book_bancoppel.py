@@ -1,7 +1,9 @@
 """Normalización de cuenta de paso BanCoppel, separada de productos de inversión."""
+import json
+
 from .bancoppel import BanCoppelDebitReader
 from .book import _hash
-from .intake import plain
+from .intake import Inbox, plain
 from .ledger import Evidence, Kind, Movement, Origin, _sum
 from .storage import movement_id
 
@@ -20,9 +22,38 @@ def prepare(book, doc, content):
         plan['issues'].extend(dict.fromkeys(preview.issues+preview.detail_issues));return plan,()
     if not preview.account_fingerprint:
         plan['issues'].append('Falta identidad de cuenta BanCoppel publicada.');return plan,()
+    if not preview.economic_identity_fingerprint:
+        plan['issues'].append('Falta identidad económica BanCoppel respaldada por CLABE completa.');return plan,()
     if preview.unit!='MXN':
         plan['issues'].append('Falta moneda nacional explícita o hay moneda contradictoria: no se supone MXN.');return plan,()
     account='bancoppel:'+preview.account_fingerprint
+    plan['economic_identity_fingerprint']=preview.economic_identity_fingerprint
+    for (prior_document_id,payload) in book.db.execute('SELECT document_id,plan_json FROM book_batches WHERE document_id<>?',(identifier,)):
+        # Old plans did not persist the full-CLABE identity. Re-read only prior
+        # BanCoppel sources for this same legacy ledger account before extending it.
+        try:
+            prior=json.loads(payload)
+        except (TypeError, ValueError):
+            continue
+        if prior.get('institution')!='bancoppel' or not any(p.get('account')==account for p in prior.get('periods',[])):
+            continue
+        stored=prior.get('economic_identity_fingerprint')
+        if stored is None:
+            with Inbox(book.inbox_path) as inbox:
+                try:
+                    original=inbox.original(prior_document_id)
+                except ValueError:
+                    original=None
+            if original is None:
+                plan['issues'].append('No puede verificarse la identidad económica del período BanCoppel previo; se mantiene pendiente.')
+                continue
+            try:
+                stored=BanCoppelDebitReader().read_pdf(original).economic_identity_fingerprint
+            except ValueError:
+                stored=None
+        if stored!=preview.economic_identity_fingerprint:
+            plan['issues'].append('La CLABE de este período contradice la identidad económica confirmada para la cuenta.')
+            break
     summary=preview.summary
     period=dict(document_id=identifier,lane='debit',account=account,unit='MXN',
         start=str(preview.period_start),end=str(preview.period_end),initial=str(summary.initial),final=str(summary.final),role='transit')
@@ -45,7 +76,7 @@ def prepare(book, doc, content):
             row.effective_date,kind,row.amount,Evidence(identifier,locator),origin)
         movements.append(movement)
         plan['movements'].append(plain(movement)|dict(lane='debit',role='transit',
-            category=row.category,description=row.description))
+            category=row.category,description=row.description,reference=row.reference))
     # Cero explícito en el bloque de intereses: evidencia, sin cargo monetario extra.
     retained=Movement(movement_id('bancoppel',account,'document:'+identifier+':isr-summary'),account,'MXN',
         preview.period_end,Kind.WITHHOLDING,summary.withholding,Evidence(identifier,f'pagina {summary.page}: retención del resumen'))

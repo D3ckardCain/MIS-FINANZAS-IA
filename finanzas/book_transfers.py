@@ -61,7 +61,13 @@ def _plan(book,outgoing_id,incoming_id,ownership_confirmed):
     current=book.store._current();a=current.get(outgoing_id);b=current.get(incoming_id)
     if not a or not b:raise ValueError('Movimiento no encontrado; actualiza el libro.')
     records=_records(book);out=a[1];inc=b[1]
-    p.update(outgoing=plain(out)|dict(version=a[0]),incoming=plain(inc)|dict(version=b[0]),transfer_id=_hash(['cross-account-own',outgoing_id,incoming_id]))
+    out_record=records.get(outgoing_id,{})
+    in_record=records.get(incoming_id,{})
+    source_fields=('institution','lane','category','description','reference')
+    p.update(outgoing=plain(out)|dict(version=a[0]),incoming=plain(inc)|dict(version=b[0]),
+        outgoing_source={key:out_record.get(key) for key in source_fields}|dict(evidence=plain(out.evidence)),
+        incoming_source={key:in_record.get(key) for key in source_fields}|dict(evidence=plain(inc.evidence)),
+        transfer_id=_hash(['cross-account-own',outgoing_id,incoming_id]))
     if out.kind!=Kind.WITHDRAWAL or inc.kind!=Kind.CONTRIBUTION or out.account==inc.account or out.unit!=inc.unit or out.amount!=inc.amount:
         p['issues'].append('Traspaso incompatible: debe reducir una cuenta y aportar a otra con igual importe y moneda.')
     linked=book.db.execute('SELECT plan_json FROM book_transfer_links WHERE transfer_id=?',(p['transfer_id'],)).fetchone()

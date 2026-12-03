@@ -1,3 +1,11 @@
+## 2026-12-03 — Identidad económica y traspasos BanCoppel
+
+- Base exacta: GitHub/local `main` `ba755dca88aa64dcfdc08ff427f63484c7fc3cd6`, árbol rastreado limpio. `git switch -c codex/bancoppel-economic-identity` falló creando `.git/refs/heads/codex/bancoppel-economic-identity.lock` con `Permission denied`; no se cambiaron permisos. La rama se creó por API desde ese SHA y el código se trabajó en copia aislada generada solo de archivos rastreados; no se copiaron `.venv`, bases ni datos privados.
+- El lector exige número de cuenta y CLABE completa de 18 dígitos. Para preservar la identidad histórica, el ID del ledger sigue usando el número de cuenta; una huella separada de CLABE se persiste en el plan. Lotes anteriores sin esa huella se comparan con su original local preservado antes de extender períodos. Identidades incompletas o contradictorias quedan pendientes.
+- Referencias `Referencia:`/`Folio:` explícitas y únicas de filas SPEI se conservan. El plan de traspaso liga descripción, referencia y evidencia de ambas patas; modificar una referencia invalida el hash previo. La UI muestra referencias de origen/destino y permite reabrir cada evidencia. La selección sigue manual; coincidencia de fecha, importe o referencia nunca confirma sola.
+- Pruebas afectadas: **46/46**. Suite completa: **804/804 en 81.127 s**, extras PDF/imagen y Tesseract local. `node --check` para aplicación/smoke y Chrome headless real desktop/móvil: flujo BanCoppel↔Openbank, revisión de evidencia, confirmación, evolución y ausencia de overflow aprobados; capturas sintéticas inspeccionadas.
+- Límites: layouts no conocidos, CLABE/cuenta incompletas o contradictorias y referencias ambiguas no se aceptan; conversión, comisiones incluidas y tramos no se infieren. El enlace requiere pareja completa de mismo importe/unidad, propiedad declarada y evidencia explícita de ambos lados. PR/Actions/revisión remotos pendientes; issue #2 permanece abierto.
+
 ## 2026-12-03 — Integración del inventario institucional (PR #19)
 
 - PR #19 se fusionó con protección del HEAD `9c8f68ee6097137d8c7ba37e36491b8d9a16803a`; commit de integración `38324b9674a66f6b97e50c78cf7fa4fd3b0979ed`.
