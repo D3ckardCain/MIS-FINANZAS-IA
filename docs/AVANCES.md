@@ -930,3 +930,11 @@
 
 - Codex revisó el HEAD `8df3a8c6433f4b67d08fe856d471699190b315b9` y encontró: identidad duplicable por etiqueta transcrita, filas añadidas imposibles de quitar y límite HTTP 8 KiB insuficiente para meses completos. Corregido localmente: identidad por referencia + etiqueta acreditada normalizada; quitar fila invalida revisión/plan; plan/confirmación permiten hasta 2 MiB de JSON con demás límites conservados.
 - Regresiones locales: producto abreviado/extendido mantiene la identidad; navegador añade y quita una fila sin dejar plan confirmable; HTTP prepara y confirma 62 filas con solicitud >8 KiB. Fondeadora/conciliación **46/46**; Chrome desktop/móvil y JavaScript aprobados. Suite completa **778/778 en 218.8 s**. Publicar el nuevo HEAD y volver a esperar Actions/revisión para el SHA exacto.
+
+### Segundo ciclo de hallazgos — 2026-12-03
+
+- Hallazgo de totales: una línea de movimiento individual no puede citarse como total bruto ni ISR. Regresión ficticia con apertura 100, rendimiento publicado 10, omisión de rendimiento 5 y retiro omitido 5 deja cierre aparente 104; la cita individual ahora mantiene el plan pendiente pese a la igualdad accidental. Cita individual de ISR también rechazada.
+- Hallazgo de varios productos: la clave documental única descartaba el Apartado después de confirmar Bóveda desde el mismo original. Se habilitó confirmación secuencial por producto/período, manteniendo un lote auditable por documento con evidencia y plan hashes de cada producto, períodos independientes, reintentos idempotentes y rollback limitado al intento nuevo. Las pruebas verifican Bóveda + Apartado, una fuente única, ocho movimientos, un documento, dos reintentos duplicados y rollback que preserva la primera importación.
+- Manual actualizado con los pasos para volver al mismo original, los términos que acreditan agregados y los límites. Se añadieron dos hallazgos de decisión D044.
+- Validación local: `python -m unittest tests.test_fondeadora_vault -q` **20/20**; suite completa `python -m unittest discover -q` **781/781 en 106.1 s**, Tesseract local real; `node --check` y Chrome real desktop/móvil aprobaron completar Bóveda y Apartado desde un mismo PDF sintético. Sin documentos personales.
+- Publicación del SHA y Actions/revisión automatizada del nuevo HEAD pendientes. Issue #2 permanece abierto; PR #15 no se fusiona.

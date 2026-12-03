@@ -37,7 +37,30 @@ def _source_lines(doc, content):
     return [tuple(str(row.get("text", "")) for row in lines)] if lines else []
 
 
-def _checked_evidence(item, source, label, *, category=None):
+def _product_identity(review, source):
+    product_input = str(review.get("product_name") or "").strip()
+    reference = str(review.get("account_reference") or "").strip()
+    product_lines = sorted({line.strip() for page in source for line in page
+                            if product_input and fold(product_input) in fold(line)})
+    labels = []
+    for line in product_lines:
+        match = re.search(r"apartado\s+a\s+\d+\s+d[ií]as|b[oó]veda(?:\s+metal)?", line, re.I)
+        labels.append(match.group(0).strip() if match else line)
+    product = min(set(labels), key=lambda value: (len(value), fold(value))) if labels else product_input
+    account_hash = sha256(("fondeadora-vault:" + fold(reference) + ":" + fold(product)).encode()).hexdigest()
+    account = "fondeadora:" + account_hash
+    return product_input, reference, product_lines, product, account
+
+
+def product_key(review, source):
+    _, _, _, _, account = _product_identity(review, source)
+    period_start = str(review.get("period_start") or "")
+    period_end = str(review.get("period_end") or "")
+    identity = sha256(f"{account}:{period_start}:{period_end}".encode()).hexdigest()
+    return account, "vault:" + identity
+
+
+def _checked_evidence(item, source, label, *, category=None, require_total=False):
     if not isinstance(item, dict):
         raise ValueError(f"Falta evidencia para {label}.")
     locator = item.get("locator")
@@ -70,6 +93,9 @@ def _checked_evidence(item, source, label, *, category=None):
         raise ValueError("saldo inicial: la cita no identifica ese concepto explícitamente.")
     if label == "saldo final" and not any(word in folded_quote for word in ("saldo final", "saldo al cierre", "capital final")):
         raise ValueError("saldo final: la cita no identifica ese concepto explícitamente.")
+    if require_total:
+        if not re.search(r"\b(?:total(?:es)?|acumulad[oa]|del periodo|del mes)\b", folded_quote):
+            raise ValueError(f"{label}: cita un movimiento individual, no un total publicado.")
     if category:
         category_hits = [name for name, (_, _, words) in _KINDS.items()
                          if any(word in folded_quote for word in words)]
@@ -91,17 +117,9 @@ def prepare(book, doc, content, review=None):
         plan["issues"].append("No hay texto PDF/OCR local que pueda contrastarse; conserva el original y deja el producto pendiente.")
         return plan, ()
     text = "\n".join(line for page in source for line in page)
-    product_input = str(review.get("product_name") or "").strip()
-    account_reference = str(review.get("account_reference") or "").strip()
-    product_lines = sorted({line.strip() for page in source for line in page
-                            if product_input and fold(product_input) in fold(line)})
+    product_input, account_reference, product_lines, product, account = _product_identity(review, source)
     if not product_lines:
         plan["issues"].append("El producto debe copiarse de forma explícita desde el documento.")
-    product_labels = []
-    for line in product_lines:
-        match = re.search(r"apartado\s+a\s+\d+\s+d[ií]as|b[oó]veda(?:\s+metal)?", line, re.I)
-        product_labels.append(match.group(0).strip() if match else line)
-    product = min(set(product_labels), key=lambda value: (len(value), fold(value))) if product_labels else product_input
     if not account_reference or fold(account_reference) not in fold(text):
         plan["issues"].append("La referencia de cuenta/producto debe aparecer en el documento; no se inventa identidad.")
     if not review.get("ownership_confirmed") is True:
@@ -132,7 +150,8 @@ def prepare(book, doc, content, review=None):
                                    ("interest_total", "rendimiento bruto total", "interest"),
                                    ("withholding_total", "retención total", "withholding")):
         try:
-            balances[field] = _checked_evidence(review.get(field), source, label, category=category)
+            balances[field] = _checked_evidence(review.get(field), source, label, category=category,
+                                                require_total=field in ("interest_total", "withholding_total"))
         except ValueError as error:
             plan["issues"].append(str(error))
     if plan["issues"]:
@@ -144,8 +163,7 @@ def prepare(book, doc, content, review=None):
         return plan, ()
     movements, records, seen = [], [], set()
     totals = {kind: [] for kind in _KINDS}
-    account_hash = sha256(("fondeadora-vault:" + fold(account_reference) + ":" + fold(product)).encode()).hexdigest()
-    account = "fondeadora:" + account_hash
+    account, plan["product_key"] = product_key(review, source)
     for row in rows:
         kind_name = row.get("kind") if isinstance(row, dict) else None
         if kind_name not in _KINDS:
@@ -200,7 +218,7 @@ def prepare(book, doc, content, review=None):
             Kind.WITHHOLDING, Decimal("0"), Evidence(identifier, locator)))
         records.append(plain(movements[-1]) | dict(lane="investments", product_name=product,
             category="withholding", description="ISR cero explícito en documento"))
-    period = dict(document_id=identifier, lane="investments", account=account, unit="MXN",
+    period = dict(document_id=identifier, lane="investments:" + plan["product_key"].split(":", 1)[1], account=account, unit="MXN",
         start=str(start), end=str(end), initial=str(initial), final=str(final),
         institution="fondeadora", product_name=product)
     plan["evidence_review"] = dict(

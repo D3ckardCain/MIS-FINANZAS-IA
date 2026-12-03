@@ -18,6 +18,13 @@ Repositorio: https://github.com/D3ckardCain/MIS-FINANZAS-IA
 - La siguiente revisión Codex del HEAD `8df3a8c6433f4b67d08fe856d471699190b315b9` añadió identidad estable de cartera, quitar filas equivocadas y límite JSON de 8 KiB insuficiente. Corregido localmente con normalización de etiqueta derivada de la fuente, invalidación del plan y límite 2 MiB solo en plan/confirmación. Suite completa **778/778 en 218.8 s**; Fondeadora/conciliación **46/46**, Chrome real y JS aprobados.
 - PR #15 sigue abierto. Publicar el nuevo HEAD, esperar Actions y revisión para su SHA exacto y registrar resultados finales en issue #2. No integrar el PR en este incremento.
 
+### Hallazgos nuevos de PR #15 — 2026-12-03
+
+- Se exige que la cita de rendimiento bruto e ISR identifique un total/agregado publicado; una fila individual ya no acredita el total. La regresión sintética omite un rendimiento de 5 y un retiro de 5: aunque ambos se compensan y el cierre queda en 104, el plan sigue pendiente. También se prueba cita individual de ISR.
+- Idempotencia Fondeadora ahora separa producto/período: cada confirmación se agrega al lote auditable del original, con sus citas, plan hash y período. Se puede confirmar Bóveda y luego Apartado desde un solo PDF; reintentos de cada producto no duplican y no consumen el pendiente. Un fallo del segundo lote revierte solo ese intento.
+- Validación local tras cambios: Fondeadora **20/20**; suite completa **781/781 en 106.1 s** con Tesseract 5.5.5 local; Chrome real desktop/móvil confirmó Bóveda + Apartado desde el mismo original; `node --check` y JS aprobados. Solo datos sintéticos.
+- Pendiente publicar el SHA corregido, obtener Actions y revisión en ese SHA y actualizar/responder hilos e issue #2. PR #15 sin fusionar; issue #2 abierto.
+
 ## Entorno y reglas
 
 Python 3.11.9 y Tesseract local 5.5.5/Leptonica 1.87.0 con idiomas `eng`/`spa`, en `.venv`; procedimiento reproducible en `docs/ENTORNO-TESSERACT-WINDOWS.md`. No cambiar Python global ni desactivar verificación TLS. Costo operativo objetivo USD 0; servicio local/offline. No importar el Excel personal ni publicar documentos, saldos, capturas reales o datos financieros. No tocar otros proyectos ni usar `git reset --hard`/`git clean`.

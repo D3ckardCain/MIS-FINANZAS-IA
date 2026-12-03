@@ -13,7 +13,7 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
   const profile=fs.mkdtempSync(path.join(os.tmpdir(),'fondeadora-vault-'));let app,browser,ws,closeBrowser;
   try {
     app=spawn(process.env.FINANZAS_TEST_PYTHON||'python3',['-m','tests.browser_fondeadora_fixture'],{stdio:['ignore','pipe','pipe']});
-    const setup=await timeout(new Promise((resolve,reject)=>{let out='';app.stdout.on('data',chunk=>{out+=chunk;const url=out.match(/FONDEADORA_TEST_URL=(http:\/\/127\.0\.0\.1:\d+)/),review=out.match(/FONDEADORA_REVIEW=(\{.*\})/);if(url&&review)resolve({url:url[1],review:JSON.parse(review[1])});});app.on('error',reject);app.on('exit',()=>reject(Error('Servidor de prueba detenido')));}));
+    const setup=await timeout(new Promise((resolve,reject)=>{let out='';app.stdout.on('data',chunk=>{out+=chunk;const url=out.match(/FONDEADORA_TEST_URL=(http:\/\/127\.0\.0\.1:\d+)/),review=out.match(/FONDEADORA_REVIEW=(\{[^\r\n]*\})/),second=out.match(/FONDEADORA_SECOND_REVIEW=(\{[^\r\n]*\})/);if(url&&review&&second)resolve({url:url[1],review:JSON.parse(review[1]),secondReview:JSON.parse(second[1])});});app.on('error',reject);app.on('exit',()=>reject(Error('Servidor de prueba detenido')));}));
     browser=spawn(chrome,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{detached:true,stdio:['ignore','ignore','pipe']});
     const endpoint=await timeout(new Promise((resolve,reject)=>{let out='';browser.stderr.on('data',chunk=>{out+=chunk;const m=out.match(/DevTools listening on (ws:\/\/[^\s]+)/);if(m)resolve(m[1]);});browser.on('error',reject);browser.on('exit',()=>reject(Error('Chrome de prueba detenido')));}));
     ws=new WebSocket(endpoint);await timeout(new Promise((resolve,reject)=>{ws.addEventListener('open',resolve,{once:true});ws.addEventListener('error',reject,{once:true});}));
@@ -25,7 +25,7 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     const cmd=(method,params={})=>send(method,params,sessionId);
     await cmd('Runtime.enable');await cmd('Page.enable');
     const evaluate=async expression=>{const r=await cmd('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
-    const until=async expression=>{for(let i=0;i<180;i++){if(await evaluate(expression))return;await delay(100);}throw Error('No se cumplió: '+expression+'; '+JSON.stringify(await evaluate('financialPlan?.issues||document.querySelector("#notice").textContent')));};
+    const until=async expression=>{for(let i=0;i<180;i++){if(await evaluate(expression))return;await delay(100);}throw Error('No se cumplió: '+expression+'; '+JSON.stringify(await evaluate('JSON.stringify({issues:financialPlan?.issues,review:typeof readFondeadoraVaultReview==="function"?readFondeadoraVaultReview():null,notice:document.querySelector("#notice").textContent})')));};
     await cmd('Page.navigate',{url:setup.url});await until('document.querySelector("#documents .filename")!==null');
     await evaluate('openDocument(state.documents[0].id)');await until('current?.result?.institution==="fondeadora"');
     await evaluate('document.querySelector("#tab-investments").click()');
@@ -35,7 +35,7 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     await evaluate(fill(review));
     await evaluate('document.querySelector("#prepare-fondeadora-vault").click()');
     await until('financialPlan?.can_confirm===true && document.querySelector("#confirm").hidden===false');
-    const plan=await evaluate('financialPlan');assert.equal(plan.periods[0].product_name,'Apartado a 30 dias');
+    const plan=await evaluate('financialPlan');assert.equal(plan.periods[0].product_name,'Bóveda Metal');
     assert.deepEqual(plan.movements.map(m=>m.kind).sort(),['aportacion','interes_cobrado','isr_retenido','retiro'].sort());
     assert.equal(plan.warnings.some(x=>x.includes('origen pendiente')),true);
     assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'),'La revisión desktop desborda el ancho');
@@ -45,7 +45,7 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     await evaluate('document.querySelector("#fondeadora-vault-rows .vault-row:last-of-type .vault-remove-row").click()');
     assert.equal(await evaluate('document.querySelectorAll("#fondeadora-vault-rows [data-row=true]").length'),4);
     assert.equal(await evaluate('document.querySelector("#confirm").hidden'),true,'Añadir/quitar una fila debe invalidar el plan');
-    await evaluate(`(()=>{const e=document.querySelector('[data-field="product_name"]');e.value='Bóveda Metal';e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+    await evaluate(`(()=>{const e=document.querySelector('[data-field="product_name"]');e.value='Apartado a 30 dias';e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
     assert.equal(await evaluate('document.querySelector("#confirm").hidden'),true,'Editar datos debe invalidar el plan preparado');
     await evaluate(fill(review));await evaluate('document.querySelector("#prepare-fondeadora-vault").click()');
     await until('financialPlan?.can_confirm===true && document.querySelector("#confirm").hidden===false');
@@ -53,8 +53,13 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'),'La revisión móvil desborda el ancho');
     fs.writeFileSync('artifacts/fondeadora-vault-mobile.png',Buffer.from((await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
     await evaluate('document.querySelector("#confirm").click()');await until('financialPlan?.status==="imported"');
-    const book=await evaluate("fetch('/api/book').then(r=>r.json())");assert.equal(book.documents,1);assert.equal(book.movements,4);
-    assert.deepEqual(errors,[]);console.log('Fondeadora Chrome: citas de evidencia, principal desconocido, rendimiento/ISR separados, confirmación, rollback de plan editado y móvil aprobados.');
+    await evaluate(fill(setup.secondReview));await evaluate('document.querySelector("#prepare-fondeadora-vault").click()');
+    await until('financialPlan?.can_confirm===true && document.querySelector("#confirm").hidden===false');
+    const secondPlan=await evaluate('financialPlan');assert.equal(secondPlan.periods[0].product_name,'Apartado a 30 dias');
+    await evaluate('document.querySelector("#confirm").click()');await until('financialPlan?.status==="imported"');
+    const book=await evaluate("fetch('/api/book').then(r=>r.json())");assert.equal(book.documents,1);assert.equal(book.movements,8);
+    assert.deepEqual(new Set(book.accounts.map(account=>account.portfolio)),new Set(['Bóveda Metal','Apartado a 30 dias']));
+    assert.deepEqual(errors,[]);console.log('Fondeadora Chrome: totales/evidencia, principal desconocido, edición invalidante y confirmación de Bóveda + Apartado desde un original en escritorio/móvil aprobados.');
   } finally {
     if(browser){const closed=browser.exitCode!==null?Promise.resolve():new Promise(resolve=>browser.once('exit',resolve));if(closeBrowser)await Promise.race([closeBrowser().catch(()=>{}),delay(1000)]);try{process.kill(process.platform==='win32'?browser.pid:-browser.pid,'SIGTERM');}catch(error){if(error.code!=='ESRCH')throw error;}await Promise.race([closed,delay(2000)]);}
     if(ws)ws.close();if(app)app.kill();try{fs.rmSync(profile,{recursive:true,force:true,maxRetries:3,retryDelay:200});}catch(error){if(!['ENOTEMPTY','EBUSY'].includes(error.code))throw error;console.log('Perfil sintético temporal pendiente de limpieza.');}
