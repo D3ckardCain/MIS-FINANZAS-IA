@@ -57,14 +57,25 @@ class IntakeTests(unittest.TestCase):
             tables={row[0] for row in inbox.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             self.assertNotIn('revisions',tables)
 
+    def test_fondeadora_components_require_explicit_document_section_evidence(self):
+        def detected(lines):
+            class Engine:
+                def read(self,_):
+                    return ImageEvidence(sha256(b'component-evidence').hexdigest(),(200,200),(200,200),False,'PNG','eng',
+                        tuple(OcrLine(line, 'Fondea' if 'Fondea' in line else line, (0,0,150,12)) for line in lines),())
+            return analyze(b'synthetic-fondeadora-image',engine=Engine()).get('components',[])
+        investment=['Fondea Technologies S.A. de C.V. S.F.P.','Estado de inversión Fondeadora','Producto Apartado a 30 días']
+        self.assertEqual(detected(investment),['investments'])
+        self.assertEqual(detected(investment+['Estado de cuenta']),['debit','investments'])
+
     def test_state_lists_applicable_fondeadora_components_without_document_contents(self):
         with tempfile.TemporaryDirectory() as tmp, Inbox(Path(tmp)/'inbox.db') as inbox:
             doc=inbox.upload(pdf(),'ficticio.pdf')
             row=inbox.db.execute('SELECT result FROM intake_files WHERE id=?',(doc['id'],)).fetchone()
             result=json.loads(row['result'])
             result['institution']='fondeadora'
-            result['views']={'debit':{'status':'extracted','mode':'specialized','data':{}},
-                'investments':{'status':'extracted','mode':'specialized','data':{}},
+            result['components']=['debit','investments']
+            result['views']={'debit':{'status':'unreadable'},'investments':{'status':'extracted'},
                 'crypto':{'status':'not_applicable'}}
             inbox.db.execute('UPDATE intake_files SET result=? WHERE id=?',(json.dumps(result),doc['id']))
             listed=inbox.list()[0]
