@@ -62,7 +62,7 @@ class IntakeTests(unittest.TestCase):
             class Engine:
                 def read(self,_):
                     return ImageEvidence(sha256(b'component-evidence').hexdigest(),(200,200),(200,200),False,'PNG','eng',
-                        tuple(OcrLine(line, 'Fondea' if 'Fondea' in line else line, (0,0,150,12)) for line in lines),())
+                        tuple(OcrLine(f'line-{index}',line,Decimal('99'),(0,0,150,12)) for index,line in enumerate(lines)),())
             return analyze(b'synthetic-fondeadora-image',engine=Engine()).get('components',[])
         investment=['Fondea Technologies S.A. de C.V. S.F.P.','Estado de inversión Fondeadora','Producto Apartado a 30 días']
         self.assertEqual(detected(investment),['investments'])
