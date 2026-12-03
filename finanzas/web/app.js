@@ -782,7 +782,11 @@ function renderTransfers(data,target) {
     reference:p.transfer_id.slice(0,12)})),section);
   target.append(section);
 }
-const normalizeCoverageProduct=product=>{\n  const text=String(product).normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/\\s+/g,' ').trim().toLocaleLowerCase('es');\n  const identity=text.match(/(?:^|\\b)(apartado\\s+a\\s+\\d+\\s+dias(?:\\s+[a-z0-9][a-z0-9 _.-]*)?|boveda(?:\\s+metal)?)(?:\\b|$)/);\n  return identity?identity[1].trim():text;\n};
+const normalizeCoverageProduct=product=>{
+  const text=String(product).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase('es');
+  const identity=text.match(/(?:^|\b)(apartado\s+a\s+\d+\s+dias(?:\s+[a-z0-9][a-z0-9 _.-]*)?|boveda(?:\s+metal)?)(?:\b|$)/);
+  return identity?identity[1].trim():text;
+};
 function coverageGroups(entries,catalog) {
   const groups=new Map();
   for(const entry of entries){
