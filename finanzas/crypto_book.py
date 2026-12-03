@@ -113,8 +113,8 @@ def _canonical(platform,r):
         if data['amount_basis'] not in ('net','gross'):raise ValueError('Indica si el principal acreditado/enviado es neto o bruto.')
         if data['amount_sent'] is not None and data['amount_received'] is None or data['amount_received'] is not None and data['amount_sent'] is None:
             raise ValueError('Importes enviado y recibido deben acreditarse ambos, o permanecer ambos desconocidos.')
-        if data['fee_payer'] not in (None,'sender','recipient','platform','unknown'):
-            raise ValueError('Identifica quién soporta la comisión: remitente, destinatario, plataforma o desconocido.')
+        if data['fee_payer'] not in (None,'sender','recipient','platform','third_party','unknown'):
+            raise ValueError('Identifica quién soporta la comisión: remitente, destinatario, plataforma, tercero o desconocido.')
         expected_principal=data['amount_sent'] if kind=='withdrawal' else data['amount_received']
         if expected_principal is not None and Decimal(data['principal_amount'])!=Decimal(expected_principal):raise ValueError('Principal reportado no coincide con importe enviado/recibido acreditado.')
         if data['fee_treatment'] not in ('separate','included','unknown'):raise ValueError('Indica si la comisión es un cargo separado, está incluida en el principal o es desconocida.')
@@ -153,19 +153,26 @@ def _canonical(platform,r):
             if not explained or data['fee_treatment']!='included' or data['fee_payer']!='sender':raise ValueError('El tratamiento desconocido o incluido no se infiere; la comisión debe explicar exactamente los importes enviados/recibidos con activo y pagador acreditados; deja pendiente.')
         positive_fee=data['fee_amount'] is not None and Decimal(data['fee_amount'])>0
         cross_asset_transfer_fee=kind in ('deposit','withdrawal') and positive_fee and data['fee_asset']!=data['asset']
-        if positive_fee and kind in ('deposit','withdrawal') and data['fee_payer'] not in ('sender','recipient','platform'):
+        if positive_fee and kind in ('deposit','withdrawal') and data['fee_payer'] not in ('sender','recipient','platform','third_party'):
             raise ValueError('Comisión positiva requiere identificar quién la soporta.')
+        if positive_fee and kind in ('deposit','withdrawal') and data['fee_payer']=='third_party' and not cross_asset_transfer_fee:
+            raise ValueError('Una comisión de tercero solo se conserva para activo distinto con referencia explícita; deja pendiente.')
         if kind in ('deposit','withdrawal') and (data.get('fee_account') is not None or data.get('fee_reference') is not None) and not cross_asset_transfer_fee:
             raise ValueError('La cuenta y referencia de cargo solo aplican a una comisión separada en otro activo; tratamiento incluido o desconocido queda pendiente.')
+        external_cross_asset_fee=False
         if cross_asset_transfer_fee:
             expected_payers=('sender',) if kind=='withdrawal' else ('recipient',)
             if data['fee_treatment']!='separate':raise ValueError('Una comisión en otro activo no puede explicar ni descontarse del principal transferido.')
             if data['amount_sent'] is not None and data['amount_received'] is not None and Decimal(data['amount_sent'])!=Decimal(data['amount_received']):raise ValueError('Una comisión en otro activo no explica diferencias entre importes enviados/recibidos; deja pendiente el principal.')
-            if data['fee_payer']=='platform':raise ValueError('La comisión en otro activo declarada a cargo de la plataforma no se carga a una cuenta propia; queda pendiente.')
-            if data['fee_payer'] not in expected_payers:raise ValueError('El pagador declarado no corresponde a la pata; deja la comisión pendiente.')
-            if not data['fee_account'] or not data['fee_reference']:raise ValueError('Una comisión en otro activo requiere cuenta de cargo y referencia del cargo explícitas.')
+            external_cross_asset_fee=data['fee_payer'] in ('platform','third_party')
+            if external_cross_asset_fee:
+                if data['fee_account'] is not None:raise ValueError('Una comisión pagada por plataforma o tercero no admite cuenta de cargo propia.')
+                if not data['fee_reference']:raise ValueError('Una comisión pagada por plataforma o tercero requiere referencia explícita para conservar su evidencia.')
+            else:
+                if data['fee_payer'] not in expected_payers:raise ValueError('El pagador declarado no corresponde a la pata; deja la comisión pendiente.')
+                if not data['fee_account'] or not data['fee_reference']:raise ValueError('Una comisión en otro activo requiere cuenta propia de cargo y referencia explícitas.')
         if positive_fee and kind!='derivative' and not (kind in ('deposit','withdrawal') and data['fee_treatment']=='included'):
-            fee_on_account=(kind not in ('deposit','withdrawal') or (kind=='withdrawal' and data['fee_payer']=='sender') or (kind=='deposit' and data['fee_payer']=='recipient') or cross_asset_transfer_fee)
+            fee_on_account=(kind not in ('deposit','withdrawal') or (kind=='withdrawal' and data['fee_payer']=='sender') or (kind=='deposit' and data['fee_payer']=='recipient') or (cross_asset_transfer_fee and not external_cross_asset_fee))
             if fee_on_account:effect(data['fee_asset'],Decimal(data['fee_amount']).copy_negate(),'fee',data.get('fee_account'))
     identifier=_hash([platform,account,*identity])
     return identifier,data,effects
