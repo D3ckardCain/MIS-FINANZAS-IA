@@ -59,6 +59,13 @@ class FinancialBook:
                 plan.update(institution='fintual',reader_profile='alpaca',custodian='alpaca',portfolio_unit='USD')
             return plan | dict(status='imported', can_confirm=False)
 
+    def confirmed_plan(self, identifier):
+        """Return the immutable confirmed batch for audit without preparing a new review."""
+        plan = self._existing(identifier)
+        if not plan:
+            return None
+        return plan | dict(audit_only=True, can_confirm=False, status='imported')
+
     @staticmethod
     def _vault_product_imported(existing, key):
         if not existing or not key:

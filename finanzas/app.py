@@ -85,6 +85,9 @@ def make_server(path, port=0):
                         if len(parts) == 5 and parts[4] == 'plan':
                             with FinancialBook(path) as book: self.reply(200, book.preview(identifier))
                             return
+                        if len(parts) == 5 and parts[4] == 'confirmed':
+                            with FinancialBook(path) as book: self.reply(200, book.confirmed_plan(identifier) or {})
+                            return
                         if len(parts) == 5 and parts[4] == 'image':
                             data=inbox.original(identifier)
                             if inbox.get(identifier)['result'].get('format')!='image':raise ValueError('El documento no es una imagen.')

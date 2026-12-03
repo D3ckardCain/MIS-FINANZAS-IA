@@ -53,6 +53,10 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'),'La revisión móvil desborda el ancho');
     fs.writeFileSync('artifacts/fondeadora-vault-mobile.png',Buffer.from((await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
     await evaluate('document.querySelector("#confirm").click()');await until('financialPlan?.status==="imported"');
+    await evaluate('openDocument(current.id)');await until('financialPlan?.audit_only===true');
+    const audit=await evaluate('financialPlan');assert.equal(audit.can_confirm,false);
+    assert.ok(audit.vault_products.some(p=>Object.keys(p.evidence_review?.components||{}).length&&p.plan?.plan_hash===p.plan_hash),'La reapertura debe exponer plan, evidencia y hash persistidos');
+    assert.equal(await evaluate('document.querySelector("#confirm").hidden'),true,'La auditoría confirmada es de solo lectura');
     await evaluate(fill(setup.secondReview));await evaluate('document.querySelector("#prepare-fondeadora-vault").click()');
     await until('financialPlan?.can_confirm===true && document.querySelector("#confirm").hidden===false');
     const secondPlan=await evaluate('financialPlan');assert.equal(secondPlan.periods[0].product_name,'Apartado a 30 dias');

@@ -306,7 +306,9 @@ async function openDocument(id) {
   $('financial-import').hidden=isCrypto;$('crypto-review').hidden=!isCrypto;
   if(isCrypto)await showCryptoReview();
   if(result.institution==='fondeadora' && (result.format==='pdf'||result.format==='image')) {
-    if(lane==='investments')await requestFinancialPlan(id,current.revision,{revision:current.revision,fondeadora_investment_review:{intent:'investment_statement'}});
+    const audit=await api('/api/documents/'+id+'/confirmed');
+    if(audit.audit_only)showPlan(audit);
+    else if(lane==='investments')await requestFinancialPlan(id,current.revision,{revision:current.revision,fondeadora_investment_review:{intent:'investment_statement'}});
     else if(result.format==='pdf')await requestFinancialPlan(id,current.revision);
   } else if(['openbank','mifel','bancoppel','didi','plata','supertasas','hey','kapital','doopla','fintual','yotepresto','cetesdirecto','nu'].includes(result.institution) && result.format==='pdf')await requestFinancialPlan(id,current.revision);
 }
@@ -397,6 +399,12 @@ function showPlan(plan) {
   panel.append(el('h2',plan.status==='imported'?'Importación confirmada':plan.can_confirm?'Plan listo para confirmar':'Plan pendiente de resolver'));
   for(const issue of plan.issues)panel.append(el('p',issue,'alert'));
   for(const warning of plan.warnings)panel.append(el('p',warning,'footnote'));
+  if(plan.audit_only) {
+    panel.append(el('p','Vista de solo lectura del lote confirmado. La auditoría conserva los planes, evidencias y hashes de cada componente.','footnote'));
+    const audit=el('details',undefined,'data-section');audit.open=true;audit.append(el('summary','Consultar planes confirmados, evidencias y hashes'));
+    renderObject({plan_hash:plan.plan_hash,source_revision:plan.source_revision,components:plan.components||[],vault_products:plan.vault_products||[]},audit);
+    panel.append(audit);
+  }
   if(plan.password_required) {
     financialPassword=null;
     const group=el('div'), caption=el('label','Contraseña para releer el PDF protegido');

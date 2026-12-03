@@ -902,6 +902,13 @@ class FondeadoraVaultHttpTests(unittest.TestCase):
         self.assertTrue(plan["can_confirm"],plan["issues"])
         result=self.request('/api/documents/'+doc["id"]+'/confirm',dict(revision=1,plan_hash=plan["plan_hash"],fondeadora_investment_review=review))
         self.assertEqual(result["status"],"imported")
+        audit=self.request('/api/documents/'+doc["id"]+'/confirmed')
+        self.assertTrue(audit["audit_only"])
+        self.assertFalse(audit["can_confirm"])
+        self.assertEqual(audit["plan_hash"],result["plan_hash"])
+        product=next(item for item in audit["vault_products"] if item["product_name"]=="Apartado a 30 dias")
+        self.assertEqual(product["plan"]["plan_hash"],product["plan_hash"])
+        self.assertTrue(product["plan"]["evidence_review"]["components"])
         book=self.request('/api/book')
         self.assertEqual(book["documents"],1);self.assertEqual(book["movements"],4)
 
