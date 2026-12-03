@@ -858,6 +858,7 @@ function renderCoverage(book,evolution,archive,target) {
       const done=confirmedVaultProducts.get(doc.id)||new Set();
       const lanes=confirmedVaultComponents.get(doc.id)||new Set();
       const pending=[];
+      if(!(doc.components||[]).length)pending.push('Componentes aplicables sin identificar en evidencia');
       if((doc.components||[]).includes('debit')&&!lanes.has('debit'))pending.push('Cuenta operativa sin confirmar');
       if((doc.components||[]).includes('investments')){
         const products=doc.products||[];
