@@ -50,7 +50,7 @@ Identidad corregida por el titular: Fintual MXN y Fintual USD pertenecen a Fintu
 
 ## Evolución y cobertura institucional
 
-El libro financiero presenta tablas por categoría/institución/cuenta/moneda, filtro de cuenta y períodos documentales cronológicos. Cada fila muestra apertura, aportaciones, retiros, interés, retención, neto y cierre; su detalle abre componentes, diferencias y documento. La cobertura agrupa períodos confirmados por institución/producto, enlaza el original y separa documentos sin confirmar y productos Fondeadora pendientes del mismo original. Los huecos se marcan solo entre períodos de una misma cuenta. No suma monedas o valuaciones ni transforma cortes en meses naturales. [Manual de evolución](EVOLUCION.md).
+El libro financiero presenta tablas por categoría/institución/cuenta/moneda, filtro de cuenta y períodos documentales cronológicos. Cada fila muestra apertura, aportaciones, retiros, interés, retención, neto y cierre; su detalle abre componentes, diferencias y documento. La cobertura agrupa períodos confirmados por institución/producto, enlaza el original y separa documentos sin confirmar y productos Fondeadora pendientes del mismo original. En Fondeadora también separa los componentes aplicables del estado: confirmar Bóveda/Apartados no oculta una cuenta operativa u otro producto que siga sin importar. Los huecos se marcan solo entre períodos de una misma cuenta. No suma monedas o valuaciones ni transforma cortes en meses naturales. [Manual de evolución](EVOLUCION.md).
 
 
 ## Nu en el libro
