@@ -126,7 +126,8 @@ def analyze(content, *, institution=None, password=None, engine=None):
         components = []
         if re.search(r'\bestado\s+de\s+cuenta\b|\bcuenta\s+operativa\b', sections):
             components.append('debit')
-        if re.search(r'\bestado\s+de\s+inversi[oó]n\b|^\s*producto\s+(?:apartado\s+a\s+\d+\s+d[ií]as|b[oó]veda(?:\s+metal)?)\b', sections, re.M):
+        product_lines = '\n'.join(fold(line) for line in text.splitlines())
+        if re.search(r'\bestado\s+de\s+inversi[oó]n\b', sections) or re.search(r'^\s*producto\s+(?:apartado\s+a\s+\d+\s+dias|boveda(?:\s+metal)?)\b', product_lines, re.M):
             components.append('investments')
         result['components'] = components
     for lane in ('debit', 'investments'):
