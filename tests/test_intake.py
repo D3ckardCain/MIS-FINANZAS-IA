@@ -57,6 +57,20 @@ class IntakeTests(unittest.TestCase):
             tables={row[0] for row in inbox.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             self.assertNotIn('revisions',tables)
 
+    def test_state_lists_applicable_fondeadora_components_without_document_contents(self):
+        with tempfile.TemporaryDirectory() as tmp, Inbox(Path(tmp)/'inbox.db') as inbox:
+            doc=inbox.upload(pdf(),'ficticio.pdf')
+            row=inbox.db.execute('SELECT result FROM intake_files WHERE id=?',(doc['id'],)).fetchone()
+            result=json.loads(row['result'])
+            result['institution']='fondeadora'
+            result['views']={'debit':{'status':'extracted','mode':'specialized','data':{}},
+                'investments':{'status':'extracted','mode':'specialized','data':{}},
+                'crypto':{'status':'not_applicable'}}
+            inbox.db.execute('UPDATE intake_files SET result=? WHERE id=?',(json.dumps(result),doc['id']))
+            listed=inbox.list()[0]
+            self.assertEqual(listed['components'],['debit','investments'])
+            self.assertNotIn('result',listed)
+
     def test_wrong_institution_and_unknown_content_stay_pending(self):
         self.assertEqual(analyze(pdf(),institution='nu')['status'],'needs_institution')
         result=analyze(synthetic_pdf(['Sin institucion identificable']))
