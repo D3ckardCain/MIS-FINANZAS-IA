@@ -503,6 +503,44 @@ Saldo final $105.00
         self.assertTrue(any("reverso" in issue for issue in plan["issues"]),plan["issues"])
         self.assertEqual(self.book.summary()["movements"],0)
 
+    def test_capital_cancellation_cannot_be_reclassified_as_a_contribution_when_omissions_compensate(self):
+        data=synthetic_pdf(["""Fondea Technologies S.A. de C.V. S.F.P.
+Estado de inversión Apartado a 30 dias
+Enero 1-Enero 31, 2026 (31 días)
+CLABE interbancaria 111111111111111111
+Referencia de producto REF-BOVEDA-001
+MXN
+Saldo inicial $100.00
+Rendimiento bruto total $5.00
+ISR retenido total $1.00
+Saldo final $114.00
+""", """Fecha Descripción Importe
+05/01/2026 Capital aportado $20.00
+10/01/2026 Cancelación de capital aportado $10.00
+31/01/2026 Rendimiento bruto $5.00
+31/01/2026 ISR retenido $1.00
+"""])
+        doc=upload(self.path,data);source=_source_lines(doc,data)
+        def evidence(fragment,amount):
+            for page_no,page in enumerate(source,1):
+                for line_no,line in enumerate(page,1):
+                    if fragment.casefold() in line.casefold():
+                        return dict(amount=amount,quote=line.strip(),locator=f"pagina {page_no}, linea {line_no}")
+            raise AssertionError("falta evidencia de capital: "+fragment)
+        review=dict(intent="investment_statement",product_name="Apartado a 30 dias",account_reference="REF-BOVEDA-001",
+            period_start="2026-01-01",period_end="2026-01-31",ownership_confirmed=True,complete_review=True,
+            opening=evidence("Saldo inicial","100.00"),closing=evidence("Saldo final","114.00"),
+            interest_total=evidence("Rendimiento bruto total","5.00"),withholding_total=evidence("ISR retenido total","1.00"),
+            rows=[dict(kind="principal_in",effective_date="2026-01-10",**evidence("Cancelación de capital aportado","10.00")),
+                dict(kind="interest",effective_date="2026-01-31",**evidence("Rendimiento bruto $","5.00")),
+                dict(kind="withholding",effective_date="2026-01-31",**evidence("ISR retenido $","1.00"))])
+        plan=self.book.preview(doc["id"],expected_revision=1,fondeadora_investment_review=review)
+        self.assertFalse(plan["can_confirm"],plan)
+        self.assertTrue(any("capital no soportado" in issue for issue in plan["issues"]),plan["issues"])
+        self.assertEqual(self.book.summary()["movements"],0)
+        # La igualdad aritmética por sí sola no acredita la semántica de la línea cancelada.
+        self.assertEqual(Decimal("100")+Decimal("10")+Decimal("5")-Decimal("1"),Decimal("114"))
+
     def test_isr_refund_or_cancellation_cannot_be_retention_even_with_abbreviated_quote(self):
         variants=(
             ("Devolución de ISR total", "31/01/2026 Devolución de ISR $1.00", "de ISR total", "de ISR"),

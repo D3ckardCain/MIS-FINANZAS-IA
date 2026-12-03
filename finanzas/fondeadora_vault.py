@@ -21,6 +21,7 @@ _OTHER_TAX = re.compile(r"\b(?:iva|impuesto al valor agregado|vat|impuesto sobre
 _WITHHOLDING_REFUND = re.compile(r"\b(?:devolucion(?:es)?|devuelt[oa]s?|reintegro(?:s)?|reintegrad[oa]s?|reembolso(?:s)?|bonificacion(?:es)?|bonificad[oa]s?|cancelacion(?:es)?|cancelad[oa]s?|reversion(?:es)?|reverso(?:s)?|refund(?:ed|s)?|reversal(?:s)?|cancel(?:led|ed|s)?|returned)\b")
 _UNREALIZED = re.compile(r"\b(?:estimad[oa]s?|proyectad[oa]s?|previst[oa]s?|esperad[oa]s?|al vencimiento|por cobrar|no cobrados?|pendiente de cobro)\b")
 _INTEREST_REVERSAL = re.compile(r"\b(?:revers(?:o|a|ion|iones)|cancelacion(?:es)?|cancelad[oa]s?|anulacion(?:es)?|anulad[oa]s?|devolucion(?:es)?|reintegro(?:s)?|refund(?:ed|s)?|reversal(?:s)?|chargeback)\b")
+_CAPITAL_REVERSAL = re.compile(r"\b(?:cancelacion(?:es)?|cancelad[oa]s?|anulacion(?:es)?|anulad[oa]s?|devolucion(?:es)?|devuelt[oa]s?|reversion(?:es)?|reverso(?:s)?|reembolso(?:s)?|refund(?:ed|s)?|reversal(?:s)?|returned)\b")
 _DEBIT_KINDS = {"principal_out", "withholding"}
 _KINDS = {
     "principal_in": (Kind.CONTRIBUTION, Origin.UNKNOWN, ("aportacion", "deposito", "abono", "capital aportado")),
@@ -216,6 +217,8 @@ def _checked_evidence(item, source, label, *, category=None, require_total=False
             raise ValueError(f"{label}: la evidencia no identifica una retención de ISR; otros impuestos quedan pendientes.")
         if not _WITHHOLDING_WORD.search(folded_printed) or not _WITHHOLDING_WORD.search(folded_quote):
             raise ValueError(f"{label}: se requiere evidencia explícita de ISR retenido; una cita abreviada es ambigua.")
+    if category in ("principal_in", "principal_out") and _CAPITAL_REVERSAL.search(fold(printed)):
+        raise ValueError(f"{label}: cancelación, reverso o devolución de capital no soportado; permanece pendiente.")
     if require_total:
         if not re.search(r"\b(?:total(?:es)?|acumulad[oa]|del periodo|del mes)\b", folded_quote):
             raise ValueError(f"{label}: cita un movimiento individual, no un total publicado.")
