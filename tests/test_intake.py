@@ -67,6 +67,7 @@ class IntakeTests(unittest.TestCase):
         investment=['Fondea Technologies S.A. de C.V. S.F.P.','Estado de inversión Fondeadora','Producto Apartado a 30 días']
         self.assertEqual(detected(investment),['investments'])
         self.assertEqual(detected(investment+['Estado de cuenta']),['debit','investments'])
+        self.assertEqual(detected(['Fondea Technologies S.A. de C.V. S.F.P.','Estado de cuenta','Producto Bóveda Metal']),['debit','investments'])
 
     def test_state_lists_applicable_fondeadora_components_without_document_contents(self):
         with tempfile.TemporaryDirectory() as tmp, Inbox(Path(tmp)/'inbox.db') as inbox:
