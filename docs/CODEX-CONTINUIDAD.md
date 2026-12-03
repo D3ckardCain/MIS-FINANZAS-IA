@@ -2,12 +2,13 @@
 
 Repositorio: https://github.com/D3ckardCain/MIS-FINANZAS-IA
 
-## Actualización — 2026-12-03 — cobertura por institución/producto
+## Actualización — 2026-12-03 — cobertura por institución/producto integrada
 
-- PR #18 permanece abierto. La ejecución de Actions anterior pasó la suite (794/794) pero falló el smoke Chrome: la fixture representaba la cuenta confirmada como “Bóveda Metal” en un endpoint y “Bóveda” en evolución. Se corrigió la identidad sintética y se añadió una aserción que impide listar Bóveda como pendiente.
-- Revisión detectó que confirmar solo Bóveda desde un original con cuenta operativa y Apartados no debe retirar el original de pendientes. /api/state ahora expone solo nombres de componentes Fondeadora aplicables (debit/investments), sin resultado OCR ni contenido del original; la cobertura compara esos componentes con períodos confirmados por carril y conserva los productos pendientes individualmente. La aplicabilidad se determina por encabezados explícitos «Estado de cuenta/Cuenta operativa» y «Estado de inversión», no por el hecho de que ambos lectores se ejecuten. Una línea explícita «Producto Bóveda/Apartado» también identifica el producto aunque el estado operativo no tenga encabezado de inversión; la comparación de productos se hace de modo independiente del carril para conservar faltantes.  Cuando no se detecta una sección, pero el documento está parcialmente confirmado, se conserva como componente sin clasificar.
-- Se añadió una regresión unitaria para el metadato seguro de componentes y Chrome sintético para la combinación Bóveda confirmada + cuenta operativa y Apartado pendientes. Se actualizó docs/PANEL.md.
-- El checkout principal y las copias de recuperación permanecen intactos; actualizaciones de rama publicadas mediante API por restricción de refs Git local. Actions y revisión deben verificarse contra el HEAD final después de documentación.
+- PR #18 se integró con squash. Commit de integración remoto: `922a0c3c92fde9f61c375f240d5be5d6527bbb52`; su HEAD era `b0cec6d0281ef1c5338c13f6d4672de6d36142ec`.
+- Actions run #154 aprobado para ese HEAD exacto: 796/796 pruebas, `node --check` y Chrome escritorio/móvil; revisión Codex del mismo SHA sin problemas importantes. Cuatro hilos resueltos.
+- La cobertura agrupa períodos confirmados y evidencia por institución/producto. Compara etiquetas canónicas, carriles/componentes con evidencia y productos individualmente; mantiene pendientes la cuenta operativa o productos aún no confirmados. No se basa en que ambos lectores se ejecuten. Sin original OCR/contenido expuesto en metadatos del resumen.
+- Issue #2 continúa abierto para depósitos, retiros y conciliación cripto; PR #18 no resuelve ese alcance.
+- El checkout local no pudo actualizarse: desde `C:\Users\sando\source\repos\MIS-FINANZAS-IA`, `git pull --ff-only` devolvió exactamente `error: cannot open '.git/FETCH_HEAD': Permission denied`. No se cambiaron ACL. `main` local permanece en `45a1596d167d7b4aaaf3196314660c0892597a02`; copias aisladas/recuperación se conservan. Paso único pendiente para PowerShell: `git pull --ff-only origin main` desde la carpeta del repositorio. No desarrollar sobre esta base hasta confirmar el avance local.
 
 ## Estado verificado
 
