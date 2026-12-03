@@ -31,7 +31,7 @@ IVA COMISIONES
 01/05 4.75 125.25
 COMISION DEPOSITO CORRESPONSAL
 12/20 20.00 130.00
-CARGO SPEI referencia-ficticia
+CARGO SPEI Referencia: BC-20251220-0001
 12/15 50.00 150.00
 DEPOSITO EN EFECTIVO
 Hoja 1 de 2
@@ -74,6 +74,29 @@ def parsed(**kwargs):
 
 
 class BanCoppelTests(unittest.TestCase):
+    def test_economic_identity_uses_full_clabe_and_keeps_legacy_account_key(self):
+        from hashlib import sha256
+        result=parsed()
+        self.assertEqual(result.account_fingerprint,sha256(('bancoppel:'+'1'*11).encode()).hexdigest())
+        self.assertEqual(result.economic_identity_fingerprint,sha256(('bancoppel-clabe:'+'1'*18).encode()).hexdigest())
+
+    def test_incomplete_or_conflicting_account_identity_is_rejected(self):
+        base=statement()
+        for replacement in ('2'*17,'2'*19,''):
+            text=base.replace('111111111111111111',replacement)
+            with self.subTest(clabe_length=len(replacement)),self.assertRaises(ReaderError):
+                BanCoppelDebitReader().read_pages([text],'synthetic-document')
+        conflict=base+'\nNúmero de Cuenta:\nCLABE:\n22222222222\n'+('2'*18)
+        with self.assertRaises(ReaderError):BanCoppelDebitReader().read_pages([conflict],'synthetic-document')
+
+    def test_explicit_spei_reference_is_preserved_but_ambiguous_reference_is_unknown(self):
+        result=parsed()
+        outgoing=next(row for row in result.entries if row.category=='transfer')
+        self.assertEqual(outgoing.reference,'BC-20251220-0001')
+        ambiguous=statement().replace('Referencia: BC-20251220-0001','Referencia: BC-1 Folio: BC-2')
+        result=BanCoppelDebitReader().read_pages([ambiguous],'synthetic-document')
+        self.assertIsNone(next(row for row in result.entries if row.category=='transfer').reference)
+
     def test_reverse_detail_and_year_rollover_reconcile(self):
         result = parsed()
         self.assertTrue(result.reconciled)

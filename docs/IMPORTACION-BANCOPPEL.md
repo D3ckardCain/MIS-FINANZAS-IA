@@ -10,6 +10,14 @@ La integración confirma el débito del formato conocido. BanCoppel se muestra c
 
 La pestaña de inversiones no genera saldo, producto ni transferencia adicional a partir de la cuenta de paso. Imágenes y productos adicionales todavía no tienen confirmación financiera en esta integración.
 
+## Enlace manual de SPEI con otra cuenta
+
+1. En el Libro, elige la reducción BanCoppel y la aportación de la otra cuenta. La lista solo propone patas elegibles con misma unidad e importe; varias opciones iguales permanecen separadas.
+2. Revisa descripción, referencia publicada (si existe), fecha y evidencia abierta de ambos documentos. La referencia de origen puede no aparecer en el destino.
+3. Declara la propiedad de ambas cuentas y del dinero, prepara el plan y confirma solo si las dos evidencias justifican el vínculo.
+
+El plan liga ambas patas, referencias y localizadores a una versión y un hash. Confirmar no borra ni duplica movimientos: neutraliza principal propio y conserva el efecto por cuenta. Fecha/importe o una referencia aislada nunca crean el enlace. Si falta identidad, la evidencia no basta o hay conflicto, deja las patas pendientes.
+
 ## Tratamiento
 
 | Evidencia | Movimiento |
@@ -28,6 +36,7 @@ El uso habitual como banco de paso no autoriza a ignorar un interés que sí apa
 ## Controles
 
 - Lectura específica y conciliada de débito, identidad de cuenta única y moneda nacional explícita. El símbolo dólar no identifica por sí solo la moneda; moneda ausente/contradictoria bloquea la confirmación.
+- La identidad económica requiere número de cuenta y CLABE completa de 18 dígitos. El libro conserva como clave estable el identificador histórico de cuenta y guarda una huella separada de la CLABE completa para detectar contradicciones entre períodos; no persiste ni muestra el número/CLABE en claro.
 - Cada movimiento debe tener sentido de entrada/salida determinado por el saldo y coincidir con el resumen. Se vuelven a cotejar apertura/cierre, aportaciones, retiros, interés, comisiones, IVA e ISR después de normalizar.
 - Las fechas MM/DD se resuelven por el período interior, incluso cuando cambia el año. No se usa el nombre del archivo.
 - Operaciones iguales en fecha/importe se conservan como evidencias distintas. Identificación por cuenta/documento/página/línea no prueba duplicidad económica entre archivos; períodos superpuestos se bloquean.
@@ -37,6 +46,6 @@ El uso habitual como banco de paso no autoriza a ignorar un interés que sí apa
 
 ## Alcance pendiente
 
-Las aportaciones/reducciones quedan registradas, pero su origen no se supone externo ni propio. Falta enlazar transferencias con otras instituciones y acreditar el origen de efectivo/devoluciones. No se deduplican operaciones por coincidencia casual ni se infiere reinversión.
+Las aportaciones/reducciones quedan registradas, pero su origen no se supone externo ni propio. Las filas SPEI conservan la referencia explícita cuando el formato la etiqueta sin ambigüedad. El panel puede sugerir importes/unidades compatibles; la persona selecciona ambas patas, consulta sus dos originales y confirma propiedad antes del vínculo atómico. La referencia no se usa para enlazar automáticamente ni tiene que coincidir entre estados: si la evidencia no permite reconocer las dos cuentas/patas, se deja pendiente. No se deduplican operaciones por coincidencia casual ni se infiere reinversión.
 
 Se conserva ejecución local/offline sin nuevas dependencias, APIs o servicios obligatorios. Las pruebas usan documentos ficticios; el estado compartido se utiliza para validar generación del plan, sin confirmar contabilidad personal.

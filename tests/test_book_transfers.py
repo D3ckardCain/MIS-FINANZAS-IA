@@ -5,6 +5,7 @@ from decimal import Decimal as D
 from pathlib import Path
 import tempfile
 import unittest
+import json
 from unittest.mock import patch
 
 from finanzas.book import FinancialBook
@@ -47,8 +48,35 @@ class TransferBookTests(unittest.TestCase):
     def test_candidates_are_not_automatically_classified_or_linked(self):
         data=self.book.transfer_overview();self.assertEqual(len(data['matches']),1);self.assertEqual(data['links'],[])
         self.assertTrue(all(m.origin==Origin.UNKNOWN for m in self.book.store.load_ledger().movements if m.id in (self.out,self.inc)))
+        source=next(row for row in data['outgoing'] if row['id']==self.out)
+        self.assertEqual(source['institution'],'bancoppel');self.assertEqual(source['reference'],'BC-20251220-0001')
+        self.assertIsNone(next(row for row in data['incoming'] if row['id']==self.inc)['reference'])
         for flag in (False,None,'true',1):
             self.assertFalse(self.book.transfer_plan(self.out,self.inc,ownership_confirmed=flag)['can_confirm'])
+
+    def test_selected_bancoppel_reference_and_both_evidence_are_bound_to_plan(self):
+        plan=self.book.transfer_plan(self.out,self.inc,ownership_confirmed=True)
+        self.assertTrue(plan['can_confirm'])
+        self.assertEqual(plan['outgoing_source']['reference'],'BC-20251220-0001')
+        self.assertIsNone(plan['incoming_source']['reference'])
+        self.assertEqual(plan['outgoing_source']['evidence'],plan['outgoing']['evidence'])
+        self.assertEqual(plan['incoming_source']['evidence'],plan['incoming']['evidence'])
+        self.confirm()
+        link=self.book.transfer_overview()['links'][0]
+        self.assertEqual(link['outgoing_source']['reference'],'BC-20251220-0001')
+
+    def test_changed_bancoppel_reference_invalidates_prepared_transfer_plan(self):
+        plan=self.book.transfer_plan(self.out,self.inc,ownership_confirmed=True)
+        document_id=self.book.store._current()[self.out][1].evidence.document_id
+        (payload,)=self.book.db.execute('SELECT plan_json FROM book_batches WHERE document_id=?',(document_id,)).fetchone()
+        batch=json.loads(payload)
+        next(row for row in batch['movements'] if row['id']==self.out)['reference']='BC-20251220-OTHER'
+        self.book.db.execute('UPDATE book_batches SET plan_json=? WHERE document_id=?',(json.dumps(batch),document_id))
+        changed=self.book.transfer_plan(self.out,self.inc,ownership_confirmed=True)
+        self.assertNotEqual(plan['plan_hash'],changed['plan_hash'])
+        with self.assertRaises(ValueError):
+            self.book.confirm_transfer(self.out,self.inc,ownership_confirmed=True,plan_hash=plan['plan_hash'])
+        self.assertEqual(self.book.transfer_overview()['links'],[])
 
     def test_link_preserves_both_cash_legs_dates_balances_and_frozen_batches(self):
         before={m.id:m for m in self.book.store.load_ledger().movements};frozen=self.book.preview(self.source['document_id'])
@@ -112,7 +140,11 @@ class TransferBookTests(unittest.TestCase):
         again=self.book.confirm_transfer(self.out,self.inc,ownership_confirmed=True,plan_hash='retry')
         self.assertTrue(again['duplicate']);self.assertEqual(len(self.book.transfer_overview()['links']),1)
         self.assertEqual(len(self.book.store.load_ledger().movements),count)
-        with FinancialBook(self.path) as other:self.assertEqual(other.transfer_overview()['links'][0]['transfer_id'],p['transfer_id'])
+        with FinancialBook(self.path) as other:
+            link=other.transfer_overview()['links'][0]
+            self.assertEqual(link['transfer_id'],p['transfer_id'])
+            self.assertEqual(link['outgoing_source']['reference'],'BC-20251220-0001')
+            self.assertEqual(link['outgoing_source']['evidence']['document_id'],self.source['document_id'])
 
     def test_unregistered_origin_change_is_not_exempted_from_evolution_review(self):
         before=self.book.store._current();link='pareja-ficticia-sin-acta'

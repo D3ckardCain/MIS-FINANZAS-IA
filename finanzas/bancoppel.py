@@ -12,6 +12,8 @@ from .readers import fold, periods, ReaderError
 
 _AMOUNT = r"(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}"
 _ROW = re.compile(r"^\s*(\d{2})/(\d{2})\s+(" + _AMOUNT + r")\s+(" + _AMOUNT + r")\s*$")
+_ACCOUNT_HEADER = re.compile(r"N[uú]mero\s+de\s+Cuenta:\s*CLABE:", re.I)
+_REFERENCE = re.compile(r"\b(?:referencia|folio)\b\s*[:#]\s*([A-Za-z0-9][A-Za-z0-9._/-]*)", re.I)
 
 
 def _decimal(value):
@@ -43,6 +45,7 @@ class DebitEntry:
     description: str
     page: int
     line: int
+    reference: str | None = None
 
 
 @dataclass(frozen=True)
@@ -55,6 +58,7 @@ class BanCoppelPreview:
     issues: tuple[str, ...]
     detail_issues: tuple[str, ...]
     account_fingerprint: str | None
+    economic_identity_fingerprint: str | None
     lane: str = "debit"
     unit: str | None = None
 
@@ -83,6 +87,34 @@ def _event_date(month, day, start, end):
     if len(candidates) != 1:
         raise ReaderError("Fecha MM/DD fuera del período o ambigua")
     return candidates[0]
+
+
+def _account_identity(text):
+    """Read the account number and full CLABE from the known label/value block."""
+    headers = list(_ACCOUNT_HEADER.finditer(text))
+    if not headers:
+        return None, None
+    identities = []
+    for index, header in enumerate(headers):
+        end = headers[index + 1].start() if index + 1 < len(headers) else len(text)
+        detail = re.search(r"Detalle\s+de\s+Movimientos", text[header.end():end], re.I)
+        if detail:
+            end = header.end() + detail.start()
+        values = re.findall(r"^\s*(\d+)\s*$", text[header.end():end], re.M)
+        if (len(values) != 2 or not 6 <= len(values[0]) <= 17
+                or len(values[1]) != 18):
+            raise ReaderError("Identidad económica BanCoppel incompleta: se requiere número de cuenta y CLABE completa de 18 dígitos")
+        identities.append((values[0], values[1]))
+    if len(set(identities)) != 1:
+        raise ReaderError("Identidad económica BanCoppel contradictoria entre número de cuenta y CLABE")
+    return identities[0]
+
+
+def _reference(description):
+    matches = [match.group(1) for match in _REFERENCE.finditer(description)]
+    if not matches or len(set(matches)) != 1:
+        return None
+    return matches[0]
 
 
 def _category(description, direction):
@@ -131,9 +163,11 @@ class BanCoppelDebitReader:
         if len(ranges) != 1:
             raise ReaderError("Se requiere un período documental único")
         start, end = ranges[0]
-        accounts = set(re.findall(r"N[uú]mero\s+de\s+Cuenta:\s*CLABE:\s*(\d{6,})", text, re.I))
-        if len(accounts)>1:raise ReaderError("Identidad de cuenta BanCoppel contradictoria")
-        account_fingerprint = sha256(("bancoppel:" + next(iter(accounts))).encode()).hexdigest() if accounts else None
+        account_number, clabe = _account_identity(text)
+        # Keep the existing ledger key (account number) stable. The full CLABE is
+        # a separately hashed economic identity and must agree across periods.
+        account_fingerprint = sha256(("bancoppel:" + account_number).encode()).hexdigest() if account_number else None
+        economic_identity_fingerprint = sha256(("bancoppel-clabe:" + clabe).encode()).hexdigest() if clabe else None
         summaries = []
         for number, page in enumerate(pages, 1):
             if "resumen de la cuenta" not in fold(page):
@@ -206,8 +240,10 @@ class BanCoppelDebitReader:
                 direction = "unresolved"
                 detail_issues.append(f"Saldo/importe no conciliado en página {page}, línea {line}")
             desc = " ".join(description)
+            category = _category(desc, direction)
+            reference = _reference(desc) if category in ("transfer", "transfer_return") else None
             entries.append(DebitEntry(effective, amount, balance, direction,
-                                      _category(desc, direction), desc, page, line))
+                                      category, desc, page, line, reference))
             previous = balance
         if any(a.effective_date > b.effective_date for a, b in zip(entries, entries[1:])):
             detail_issues.append("Orden inverso del documento no reconocido")
@@ -234,4 +270,5 @@ class BanCoppelDebitReader:
         if ordinary != summary.withdrawals:
             issues.append("Retiros del detalle y resumen difieren")
         return BanCoppelPreview(identifier, start, end, summary, tuple(entries),
-                               tuple(issues), tuple(detail_issues), account_fingerprint,unit=unit)
+                               tuple(issues), tuple(detail_issues), account_fingerprint,
+                               economic_identity_fingerprint, unit=unit)
