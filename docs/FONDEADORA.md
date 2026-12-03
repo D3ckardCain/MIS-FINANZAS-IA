@@ -46,10 +46,10 @@ La cobertura deduplica archivos SHA-256 y comprueba fechas. Solo compara continu
 
 Algunos PDF presentan espacios de fuente dentro de palabras, números y porcentajes. Se normalizan solo campos reconocidos, preservando el original y página/línea. Las fechas de extracción estándar se contrastan con las de disposición visual cuando ambas son legibles. No se aplica una eliminación global de espacios a las descripciones económicas.
 
-No hay ID económico único por operación. No se deduplican filas por importe/fecha ni se enlazan cuentas por coincidencia de titular. Faltan contratos/estados de inversión para principal, fechas de vigencia/vencimiento, tasa, reinversión, rendimiento y retención de Apartados/Bóvedas.
+No hay ID económico único por operación. No se deduplican filas por importe/fecha ni se enlazan cuentas por coincidencia de titular. La revisión manual de Bóveda/Apartados admite el período y componentes exactos que el titular transcriba y cite; contratos, vigencias/vencimientos, tasas históricas, reinversión y formatos incompletos siguen pendientes.
 
 El OCR local sigue disponible para ambas vistas y no hereda conciliación PDF. Los originales y los informes privados no se publican. Sin APIs nuevas, costos obligatorios, importación de Excel ni cálculo fiscal anual.
 
 ## Confirmación en la aplicación
 
-Los estados operativos completos y conciliados se conectan al ledger mediante un plan, con revisión expresa de moneda cuando no está publicada. Los reportes sin saldos, los datos de Bóveda y los conceptos monetarios aún sin mapeo no se confirman por suposición. Ver [manual de importación operativa Fondeadora](IMPORTACION-FONDEADORA.md).
+Los estados operativos completos y conciliados se conectan al ledger mediante un plan. Bóveda/Apartados requiere transcripción manual y citas verificadas del PDF/OCR, MXN inequívoco, conciliación Decimal y confirmación versionada; los reportes operativos sin saldos y los conceptos aún sin mapeo permanecen pendientes. Ver [manual de importación y revisión Fondeadora](IMPORTACION-FONDEADORA.md).

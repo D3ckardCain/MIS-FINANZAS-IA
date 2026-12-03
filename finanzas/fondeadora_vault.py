@@ -15,6 +15,7 @@ from .book import _hash
 _LOCATOR = re.compile(r"pagina\s+(\d+),\s*linea\s+(\d+)", re.I)
 _AMOUNT = re.compile(r"[-−]?\s*\$\s*\d[\d, ]*\.\s*\d\s*\d")
 _DATE = re.compile(r"(?<!\d)(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/. -]\d{1,2}[/. -]\d{2,4})(?!\d)")
+_DEBIT_KINDS = {"principal_out", "withholding"}
 _KINDS = {
     "principal_in": (Kind.CONTRIBUTION, Origin.UNKNOWN, ("aportacion", "deposito", "abono", "capital aportado")),
     "principal_out": (Kind.WITHDRAWAL, Origin.UNKNOWN, ("retiro", "disposicion", "capital retirado")),
@@ -60,8 +61,10 @@ def _checked_evidence(item, source, label, *, category=None):
     if not amount.is_finite() or amount < 0:
         raise ValueError(f"{label}: importe positivo y finito requerido.")
     printed_amounts = [money(value) for value in _AMOUNT.findall(printed)]
-    if len(printed_amounts) != 1 or amount not in printed_amounts:
+    if len(printed_amounts) != 1 or amount != abs(printed_amounts[0]):
         raise ValueError(f"{label}: importe no aparece en la evidencia citada.")
+    if category not in _DEBIT_KINDS and printed_amounts[0] < 0:
+        raise ValueError(f"{label}: el signo impreso contradice el concepto; permanece pendiente.")
     folded_quote = fold(quote)
     if label == "saldo inicial" and not any(word in folded_quote for word in ("saldo inicial", "saldo al inicio", "capital inicial")):
         raise ValueError("saldo inicial: la cita no identifica ese concepto explícitamente.")
@@ -98,7 +101,11 @@ def prepare(book, doc, content, review=None):
         plan["issues"].append("Confirma manualmente que el producto corresponde a una cuenta propia.")
     if review.get("complete_review") is not True:
         plan["issues"].append("Confirma que revisaste todas las filas monetarias del producto y período.")
-    if not re.search(r"\bmxn\b|pesos\s+mexicanos|moneda\s+nacional", fold(text)):
+    currency_markers = set(re.findall(r"\b(MXN|USD|EUR|GBP|JPY|CAD)\b", text, re.I))
+    if re.search(r"\bpesos\s+mexicanos\b|\bmoneda\s+nacional\b", fold(text)):
+        currency_markers.add("MXN")
+    currency_markers = {marker.upper() for marker in currency_markers}
+    if currency_markers != {"MXN"}:
         plan["issues"].append("La moneda del producto no está acreditada en el documento.")
     ranges = periods(text)
     if len(ranges) != 1:
@@ -189,6 +196,12 @@ def prepare(book, doc, content, review=None):
     period = dict(document_id=identifier, lane="investments", account=account, unit="MXN",
         start=str(start), end=str(end), initial=str(initial), final=str(final),
         institution="fondeadora", product_name=product)
+    plan["evidence_review"] = dict(
+        product_name=product, account_reference=account_reference,
+        period_start=str(start), period_end=str(end), currency="MXN",
+        ownership_confirmed=True, complete_review=True,
+        components={field: {key: review[field][key] for key in ("amount", "quote", "locator")} for field in ("opening", "closing", "interest_total", "withholding_total")},
+        rows=[{key: row[key] for key in ("kind", "effective_date", "amount", "quote", "locator")} for row in rows])
     plan["periods"].append(period)
     book._check_period(plan, period, label="Bóveda/Apartados Fondeadora")
     plan["movements"] = records

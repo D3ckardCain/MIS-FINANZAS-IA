@@ -12,7 +12,7 @@ from finanzas.ledger import Kind, Origin
 from tests.test_openbank import synthetic_pdf
 
 
-def statement(*, opening="100.00", closing="104.00", interest="5.00", tax="1.00", currency="MXN"):
+def statement(*, opening="100.00", closing="104.00", interest="5.00", tax="1.00", currency="MXN", signed_debits=False, negative_credit=False):
     head=f"""Fondea Technologies S.A. de C.V. S.F.P.
 Estado de inversión Apartado a 30 dias
 Enero 1-Enero 31, 2026 (31 días)
@@ -30,6 +30,10 @@ Saldo final ${closing}
 31/01/2026 Rendimiento bruto $5.00
 31/01/2026 ISR retenido $1.00
 """
+    if signed_debits:
+        rows=rows.replace("Capital retirado $20.00","Capital retirado -$20.00").replace("ISR retenido $1.00","ISR retenido -$1.00")
+    if negative_credit:
+        rows=rows.replace("Capital aportado $20.00","Capital aportado -$20.00")
     return synthetic_pdf([head,rows])
 
 
@@ -55,7 +59,7 @@ def review_for(doc,data,*,closing_balance="104.00",interest_total="5.00",withhol
         rows=[dict(kind="principal_in",effective_date="2026-01-05",**evidence("Capital aportado","20.00")),
               dict(kind="principal_out",effective_date="2026-01-15",**evidence("Capital retirado","20.00")),
               dict(kind="interest",effective_date="2026-01-31",**evidence("Rendimiento bruto $","5.00")),
-              dict(kind="withholding",effective_date="2026-01-31",**evidence("ISR retenido $","1.00"))])
+              dict(kind="withholding",effective_date="2026-01-31",**evidence("31/01/2026 ISR retenido","1.00"))])
 
 
 class FondeadoraVaultTests(unittest.TestCase):
@@ -86,6 +90,48 @@ class FondeadoraVaultTests(unittest.TestCase):
         account=self.book.summary()["accounts"][0]
         self.assertEqual(account["portfolio"],"Apartado a 30 dias")
         self.assertEqual(account["closing"],"104.00")
+
+    def test_plan_hash_preserves_the_exact_reviewed_citations_and_decisions(self):
+        review=review_for(self.doc,self.data)
+        original=self.book.preview(self.doc["id"],expected_revision=1,fondeadora_investment_review=review)
+        changed=review|{"closing":review["closing"]|{"quote":"Saldo final"}}
+        revised=self.book.preview(self.doc["id"],expected_revision=1,fondeadora_investment_review=changed)
+        self.assertTrue(original["can_confirm"],original["issues"])
+        self.assertTrue(revised["can_confirm"],revised["issues"])
+        self.assertNotEqual(original["plan_hash"],revised["plan_hash"])
+        with self.assertRaisesRegex(ValueError,"plan o el libro"):
+            self.book.confirm(self.doc["id"],revision=1,plan_hash=original["plan_hash"],fondeadora_investment_review=changed)
+        self.book.confirm(self.doc["id"],revision=1,plan_hash=original["plan_hash"],fondeadora_investment_review=review)
+        import json
+        saved=json.loads(self.book.db.execute("SELECT plan_json FROM book_batches WHERE document_id=?",(self.doc["id"],)).fetchone()[0])
+        self.assertEqual(saved["evidence_review"]["components"]["closing"],review["closing"])
+        self.assertTrue(saved["evidence_review"]["ownership_confirmed"])
+
+    def test_mixed_product_currency_markers_stay_pending(self):
+        data=statement(currency="MXN\nMoneda del producto: USD")
+        doc=upload(self.path,data)
+        plan=self.book.preview(doc["id"],fondeadora_investment_review=review_for(doc,data))
+        self.assertFalse(plan["can_confirm"])
+        self.assertTrue(any("moneda" in issue for issue in plan["issues"]))
+        self.assertEqual(self.book.summary()["movements"],0)
+
+    def test_explicit_negative_withdrawal_and_withholding_import_as_positive_magnitudes(self):
+        data=statement(signed_debits=True)
+        doc=upload(self.path,data);review=review_for(doc,data)
+        plan=self.book.preview(doc["id"],expected_revision=1,fondeadora_investment_review=review)
+        self.assertTrue(plan["can_confirm"],plan["issues"])
+        self.book.confirm(doc["id"],revision=1,plan_hash=plan["plan_hash"],fondeadora_investment_review=review)
+        ledger=self.book.store.load_ledger()
+        self.assertTrue(all(m.amount>0 for m in ledger.movements))
+        self.assertEqual(ledger.external_contributions("MXN"),0)
+        self.assertEqual(ledger.withholding_recorded("MXN"),Decimal("1.00"))
+
+    def test_negative_credit_sign_conflict_stays_pending(self):
+        data=statement(negative_credit=True)
+        doc=upload(self.path,data);review=review_for(doc,data)
+        plan=self.book.preview(doc["id"],fondeadora_investment_review=review)
+        self.assertFalse(plan["can_confirm"])
+        self.assertTrue(any("signo" in issue for issue in plan["issues"]))
 
     def test_unknown_currency_unverified_ownership_or_missing_rows_stays_pending(self):
         review=review_for(self.doc,self.data)

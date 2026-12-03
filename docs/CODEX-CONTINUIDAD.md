@@ -13,8 +13,9 @@ Repositorio: https://github.com/D3ckardCain/MIS-FINANZAS-IA
 - Base exacta: `fb0c468ebcee46714d82358c4bbc022d7e37a2df`. Rama remota: `codex/fondeadora-vault-apartados`. Git local impidió crear la ref por `Permission denied` en `.git/refs/heads`; no se modificaron permisos. El trabajo se desarrolla en una copia aislada del proyecto dentro de esta carpeta y no modifica el checkout `main`.
 - El repositorio solo contiene fixtures sintéticos de Fondeadora operativa/reporte; no se encontraron muestras completas de Bóveda ni se consultaron documentos personales. La ayuda oficial consultada no ofrece plantilla descargable de estado de inversión.
 - La revisión manual PDF/imagen exige producto, referencia, período, MXN, apertura/cierre, totales de rendimiento bruto e ISR y filas monetarias con cita literal/localizador verificado contra el original/OCR local, declaración de titularidad y revisión completa. Decimal exacto; capital con origen desconocido; rendimiento e ISR separados solo con evidencia explícita. Faltantes, conflictos, comisiones, penalizaciones, conversiones y transferencias no explicadas permanecen pendientes.
-- Validación local actual: suite completa **771/771**; casos Fondeadora/conciliación **39/39**; Chrome de escritorio/móvil con confirmación revisada **aprobado**; `node --check` de la app y del smoke aprobado. Solo fixtures ficticios.
-- Pendiente: revisar y publicar el diff limpio al branch, abrir PR contra `main`, esperar Actions y revisión para el SHA final y registrar evidencia en issue #2. No integrar el PR en este incremento.
+- Revisión Codex sobre el primer HEAD `725e3cca68dfe6eb058921a6db0155b3db7613dc`: P1 monedas mixtas no bloqueadas; P2 citas/revisión fuera del plan hash/auditoría; P2 débitos negativos impresos no admitidos. Corregidos localmente con pruebas para los tres hallazgos, incluidos signos contradictorios.
+- Validación local tras correcciones: suite completa **776/776** en 203.8 s; Fondeadora/conciliación **44/44**; Chrome de escritorio/móvil, `node --check` y OCR/Tesseract real **aprobados**. Solo fixtures ficticios.
+- PR #15 sigue abierto. Publicar el HEAD corregido, esperar Actions y revisión para su SHA exacto y registrar resultados finales en issue #2. No integrar el PR en este incremento.
 
 ## Entorno y reglas
 
