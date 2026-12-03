@@ -13,6 +13,18 @@ La vista débito revisa efectivo operativo. La vista inversiones conserva candid
 
 El origen de la evidencia es la cuenta operativa identificada. El destino de un traspaso sigue pendiente hasta identificar la inversión correspondiente; no se crean productos ni cuentas nuevas por una descripción.
 
+La bandeja muestra el producto de Apartados únicamente cuando aparece en el documento y lo agrupa junto con su período. Una etiqueta observada no acredita por sí sola un saldo, un contrato ni rendimiento.
+
+## Revisión manual de Bóveda/Apartados
+
+En la vista **Inversiones**, el flujo admite PDF con texto e imágenes leídas por OCR local. El OCR solo propone evidencia. El titular revisa el original y transcribe el nombre y referencia de producto/cuenta, período, saldos inicial/final, totales de rendimiento bruto/ISR y cada fila de movimiento. Cada importe necesita una cita literal y un localizador `pagina N, linea M` que coincida con el texto extraído; producto, referencia, moneda MXN y rango de fechas también deben constar en el original. Se solicita una declaración explícita de titularidad y que se hayan revisado todas las filas.
+
+La preparación bloquea fechas fuera del período, identidad o moneda desconocidas, citas/etiquetas ambiguas, filas repetidas, importes que no estén impresos, totales de rendimiento/retención distintos de sus filas y cualquier ecuación que no reconstruya exactamente el cierre. No se rellenan campos ausentes con cero. El usuario confirma un plan versionado una sola vez; reintentos del mismo documento son idempotentes y los fallos de escritura revierten el lote.
+
+Capital se registra separado, con origen pendiente; no se contabiliza como aportación externa ni se afirma una transferencia propia sin seleccionar y acreditar su contrapartida. El rendimiento y el ISR se importan como movimientos separados solo con filas y totales expresos. Una línea neta, comisión u otro movimiento no modelado permanece pendiente. El cierre de inversión es el que cubre el período documentado, no un saldo actual.
+
+Los fixtures de esta integración son sintéticos. El repositorio no contiene muestras personales ni una plantilla pública completa de estados de Bóveda; la [ayuda oficial de Apartado a plazo](https://ayuda.fondeadora.com/es/articles/7893797-apartado-a-plazo) indica dónde consultar saldo y movimientos en la aplicación, pero no define un formato descargable que este lector pueda asumir. Un layout distinto o evidencia insuficiente se conserva pendiente.
+
 ## Formatos y campos no informados
 
 - Estado de cuenta: saldo inicial/final, compras, depósitos, retiros, comisiones, interés y retención de la cuenta operativa. Puede incluir una tabla de cargos, abonos y saldo.
