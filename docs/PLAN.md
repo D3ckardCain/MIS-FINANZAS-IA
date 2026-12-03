@@ -87,3 +87,5 @@ Una propuesta de renovación no crea vínculo automáticamente. Hey permite sele
 ## Fees de traspaso cripto en otro activo
 
 La comisión se registra separada del principal. Para cobrarla en otro activo se exige activo, pagador compatible, cuenta de cargo y referencia única explícitos; el importe se aplica una sola vez en esa cuenta, sin conversión ni descuento del principal. Referencia reutilizada, desconocidos o contradicciones quedan pendientes. Sigue pendiente admitir fees pagadas por un tercero fuera de las cuentas declaradas, redes puente/conversión, y balances completos.
+
+Fondeadora: la cuenta de cada producto conserva identidad entre períodos y el período solo diferencia documentos/evolución. El rendimiento requiere evidencia explícita de bruto en el total y cada fila; evidencia neta o ambigua queda pendiente incluso si omisiones compensan el saldo. Un mismo original admite componentes de cuenta operativa y Bóveda/Apartados en cualquier orden, con idempotencia y atomicidad por componente.

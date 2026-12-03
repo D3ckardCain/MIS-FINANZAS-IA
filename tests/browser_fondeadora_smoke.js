@@ -57,9 +57,16 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     await until('financialPlan?.can_confirm===true && document.querySelector("#confirm").hidden===false');
     const secondPlan=await evaluate('financialPlan');assert.equal(secondPlan.periods[0].product_name,'Apartado a 30 dias');
     await evaluate('document.querySelector("#confirm").click()');await until('financialPlan?.status==="imported"');
-    const book=await evaluate("fetch('/api/book').then(r=>r.json())");assert.equal(book.documents,1);assert.equal(book.movements,8);
-    assert.deepEqual(new Set(book.accounts.map(account=>account.portfolio)),new Set(['Bóveda Metal','Apartado a 30 dias']));
-    assert.deepEqual(errors,[]);console.log('Fondeadora Chrome: totales/evidencia, principal desconocido, edición invalidante y confirmación de Bóveda + Apartado desde un original en escritorio/móvil aprobados.');
+    await evaluate('document.querySelector("#prepare").click()');
+    await until('financialPlan?.can_confirm===true && document.querySelector("#confirm").hidden===false');
+    const operatingPlan=await evaluate('financialPlan');assert.equal(operatingPlan.periods[0].lane,'debit');
+    assert.equal(operatingPlan.movements.length,3);
+    await evaluate('document.querySelector("#confirm").click()');await until('financialPlan?.status==="imported"');
+    const book=await evaluate("fetch('/api/book').then(r=>r.json())");assert.equal(book.documents,1);assert.equal(book.movements,11);
+    assert.equal(book.accounts.length,3);
+    assert.deepEqual(new Set(book.accounts.map(account=>account.portfolio).filter(Boolean)),new Set(['Bóveda Metal','Apartado a 30 dias']));
+    assert.ok(book.accounts.some(account=>account.lane==='debit'));
+    assert.deepEqual(errors,[]);console.log('Fondeadora Chrome: totales/evidencia, principal desconocido, edición invalidante, dos productos y cuenta operativa desde un original en escritorio/móvil aprobados.');
   } finally {
     if(browser){const closed=browser.exitCode!==null?Promise.resolve():new Promise(resolve=>browser.once('exit',resolve));if(closeBrowser)await Promise.race([closeBrowser().catch(()=>{}),delay(1000)]);try{process.kill(process.platform==='win32'?browser.pid:-browser.pid,'SIGTERM');}catch(error){if(error.code!=='ESRCH')throw error;}await Promise.race([closed,delay(2000)]);}
     if(ws)ws.close();if(app)app.kill();try{fs.rmSync(profile,{recursive:true,force:true,maxRetries:3,retryDelay:200});}catch(error){if(!['ENOTEMPTY','EBUSY'].includes(error.code))throw error;console.log('Perfil sintético temporal pendiente de limpieza.');}

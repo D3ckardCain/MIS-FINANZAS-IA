@@ -69,11 +69,38 @@ class FinancialBook:
         return any(product.get('product_key')==key for product in products)
 
     @staticmethod
+    def _component_imported(existing, key):
+        if not existing:
+            return False
+        if key is None:
+            return True
+        components=existing.get('components') or []
+        keys={item if isinstance(item,str) else item.get('key') for item in components}
+        if key in keys:
+            return True
+        if key.startswith('fondeadora:vault:'):
+            return FinancialBook._vault_product_imported(existing,key.removeprefix('fondeadora:'))
+        if key=='fondeadora:operational':
+            if any(period.get('lane')=='debit' for period in existing.get('periods',[])):
+                return True
+            return any(move.get('lane')=='debit' for move in existing.get('movements',[]))
+        # Preserve document-level idempotency for institutions without component imports.
+        return existing.get('institution')!='fondeadora'
+
+    @staticmethod
     def _vault_product_key(doc, content, review):
         if not isinstance(review,dict) or review.get('intent')!='investment_statement':
             return None
         from .fondeadora_vault import _source_lines, product_key
         return product_key(review,_source_lines(doc,content))[1]
+
+    def _requested_component_key(self, doc, content, review):
+        if doc['result']['institution']!='fondeadora':
+            return None
+        if review is not None or doc['result'].get('format')=='image':
+            key=self._vault_product_key(doc,content,review)
+            return 'fondeadora:'+key if key else 'fondeadora:vault:pending'
+        return 'fondeadora:operational'
 
     def preview(self, identifier, *, currency_confirmation=None, expected_revision=None, password=None, cash_opening_confirmation=None, operation_review=None, fondeadora_investment_review=None):
         with Inbox(self.inbox_path) as inbox:
@@ -82,10 +109,9 @@ class FinancialBook:
                 raise ValueError('Revisión desactualizada: vuelve a abrir el documento.')
             existing=self._existing(identifier)
             content=inbox.original(identifier)
-            vault_review=doc['result']['institution']=='fondeadora' and fondeadora_investment_review is not None
-            key=self._vault_product_key(doc,content,fondeadora_investment_review) if vault_review else None
-            if existing and (not vault_review or self._vault_product_imported(existing,key)):
-                return existing | dict(duplicate=bool(vault_review))
+            component_key=self._requested_component_key(doc,content,fondeadora_investment_review)
+            if existing and self._component_imported(existing,component_key):
+                return existing | dict(duplicate=True)
             plan,_=self._plan(doc,content,currency_confirmation=currency_confirmation,password=password,cash_opening_confirmation=cash_opening_confirmation,operation_review=operation_review,fondeadora_investment_review=fondeadora_investment_review)
             return plan
 
@@ -321,9 +347,10 @@ class FinancialBook:
                     if type(revision) is not int or revision!=doc['revision']:
                         raise ValueError('Revisión desactualizada: vuelve a preparar la importación.')
                     content=inbox.original(identifier)
-                    vault_review=doc['result']['institution']=='fondeadora' and fondeadora_investment_review is not None
+                    component_key=self._requested_component_key(doc,content,fondeadora_investment_review)
+                    vault_review=component_key is not None and component_key.startswith('fondeadora:vault:')
                     product_key=self._vault_product_key(doc,content,fondeadora_investment_review) if vault_review else None
-                    if existing and (not vault_review or self._vault_product_imported(existing,product_key)):
+                    if existing and self._component_imported(existing,component_key):
                         return existing | dict(duplicate=True)
                     plan,movements=self._plan(doc,content,currency_confirmation=currency_confirmation,password=password,cash_opening_confirmation=cash_opening_confirmation,operation_review=operation_review,fondeadora_investment_review=fondeadora_investment_review)
                     if not plan['can_confirm']: raise ValueError('El plan contiene problemas pendientes; no se importó nada.')
@@ -337,24 +364,33 @@ class FinancialBook:
                     for p in plan['periods']:
                         self.db.execute('INSERT INTO book_periods VALUES(?,?,?,?,?,?,?,?)',tuple(p[k] for k in
                             ('document_id','lane','account','unit','start','end','initial','final')))
-                    if vault_review:
+                    if existing:
+                        stored=self.db.execute('SELECT plan_json FROM book_batches WHERE document_id=?',(identifier,)).fetchone()
+                        combined=json.loads(stored[0])
+                        for key in ('periods','movements','transfers','investment_transfer_evidence'):
+                            if plan.get(key):combined.setdefault(key,[]).extend(plan[key])
+                        combined.setdefault('components',[]).append(dict(key=component_key,plan_hash=plan_hash,
+                            periods=plan.get('periods',[]),evidence_review=plan.get('evidence_review')))
+                        if vault_review:
+                            product=dict(product_key=product_key,plan_hash=plan_hash,
+                                product_name=plan['periods'][0].get('product_name'),
+                                evidence_review=plan.get('evidence_review'),periods=plan['periods'])
+                            combined.setdefault('vault_products',[]).append(product)
+                        combined['plan_hash']=_hash(combined)
+                        self.db.execute('UPDATE book_batches SET source_revision=?,plan_hash=?,plan_json=? WHERE document_id=?',
+                            (revision,combined['plan_hash'],json.dumps(combined,ensure_ascii=False),identifier))
+                    elif vault_review:
                         product=dict(product_key=product_key,plan_hash=plan_hash,
                             product_name=plan['periods'][0].get('product_name'),
                             evidence_review=plan.get('evidence_review'),periods=plan['periods'])
-                        if existing:
-                            stored=self.db.execute('SELECT plan_json FROM book_batches WHERE document_id=?',(identifier,)).fetchone()
-                            combined=json.loads(stored[0])
-                            combined['periods'].extend(plan['periods'])
-                            combined['movements'].extend(plan['movements'])
-                            combined.setdefault('vault_products',[]).append(product)
-                            combined['plan_hash']=_hash(combined)
-                            self.db.execute('UPDATE book_batches SET source_revision=?,plan_hash=?,plan_json=? WHERE document_id=?',
-                                (revision,combined['plan_hash'],json.dumps(combined,ensure_ascii=False),identifier))
-                        else:
-                            plan['vault_products']=[product]
-                            self.db.execute('INSERT INTO book_batches(document_id,source_revision,plan_hash,plan_json) VALUES(?,?,?,?)',
-                                (identifier,revision,plan_hash,json.dumps(plan,ensure_ascii=False)))
+                        plan['vault_products']=[product]
+                        plan['components']=[dict(key=component_key,plan_hash=plan_hash,periods=plan.get('periods',[]),
+                            evidence_review=plan.get('evidence_review'))]
+                        self.db.execute('INSERT INTO book_batches(document_id,source_revision,plan_hash,plan_json) VALUES(?,?,?,?)',
+                            (identifier,revision,plan_hash,json.dumps(plan,ensure_ascii=False)))
                     else:
+                        if doc['result']['institution']=='fondeadora':
+                            plan['components']=[dict(key=component_key,plan_hash=plan_hash,periods=plan.get('periods',[]))]
                         self.db.execute('INSERT INTO book_batches(document_id,source_revision,plan_hash,plan_json) VALUES(?,?,?,?)',
                                         (identifier,revision,plan_hash,json.dumps(plan,ensure_ascii=False)))
                 return plan | dict(status='imported',can_confirm=False,duplicate=False)

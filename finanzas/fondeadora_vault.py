@@ -93,6 +93,14 @@ def _checked_evidence(item, source, label, *, category=None, require_total=False
         raise ValueError("saldo inicial: la cita no identifica ese concepto explícitamente.")
     if label == "saldo final" and not any(word in folded_quote for word in ("saldo final", "saldo al cierre", "capital final")):
         raise ValueError("saldo final: la cita no identifica ese concepto explícitamente.")
+    if category == "interest":
+        folded_printed = fold(printed)
+        net_pattern = r"\b(?:net[oa]s?|despues de (?:impuestos|retenciones)|libre de (?:impuestos|isr))\b"
+        if re.search(net_pattern, folded_printed) or re.search(net_pattern, folded_quote):
+            raise ValueError(f"{label}: evidencia neta o contradictoria no acredita rendimiento bruto.")
+        gross_pattern = r"\b(?:interes|rendimiento|ganancia)\s+(?:brut[oa]s?|gross)\b|\b(?:brut[oa]s?|gross)\s+(?:interes|rendimiento|ganancia)\b"
+        if not re.search(gross_pattern, folded_quote):
+            raise ValueError(f"{label}: falta identificar expresamente el rendimiento bruto; evidencia ambigua pendiente.")
     if require_total:
         if not re.search(r"\b(?:total(?:es)?|acumulad[oa]|del periodo|del mes)\b", folded_quote):
             raise ValueError(f"{label}: cita un movimiento individual, no un total publicado.")
@@ -164,6 +172,7 @@ def prepare(book, doc, content, review=None):
     movements, records, seen = [], [], set()
     totals = {kind: [] for kind in _KINDS}
     account, plan["product_key"] = product_key(review, source)
+    plan["component_key"] = "fondeadora:" + plan["product_key"]
     for row in rows:
         kind_name = row.get("kind") if isinstance(row, dict) else None
         if kind_name not in _KINDS:
@@ -218,7 +227,8 @@ def prepare(book, doc, content, review=None):
             Kind.WITHHOLDING, Decimal("0"), Evidence(identifier, locator)))
         records.append(plain(movements[-1]) | dict(lane="investments", product_name=product,
             category="withholding", description="ISR cero explícito en documento"))
-    period = dict(document_id=identifier, lane="investments:" + plan["product_key"].split(":", 1)[1], account=account, unit="MXN",
+    product_identity = account.rsplit(":", 1)[1]
+    period = dict(document_id=identifier, lane="investments:" + product_identity, account=account, unit="MXN",
         start=str(start), end=str(end), initial=str(initial), final=str(final),
         institution="fondeadora", product_name=product)
     plan["evidence_review"] = dict(

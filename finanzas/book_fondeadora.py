@@ -12,7 +12,7 @@ def prepare(book,doc,content,*,currency_confirmation=None,investment_review=None
         return prepare_investment(book,doc,content,investment_review)
     identifier=doc['id']
     plan=dict(document_id=identifier,institution='fondeadora',revision=doc['revision'],status='blocked',can_confirm=False,
-        issues=[],warnings=[],periods=[],movements=[],transfers=[],investment_balance=None,
+        component_key='fondeadora:operational',issues=[],warnings=[],periods=[],movements=[],transfers=[],investment_balance=None,
         investment_transfer_evidence=[],currency_confirmation_required=False,currency_confirmation=None)
     view=doc['result']['views'].get('debit',{})
     if view.get('status')!='extracted' or view.get('mode')!='specialized':
