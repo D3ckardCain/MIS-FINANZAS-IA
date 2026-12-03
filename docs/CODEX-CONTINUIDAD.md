@@ -2,6 +2,13 @@
 
 Repositorio: https://github.com/D3ckardCain/MIS-FINANZAS-IA
 
+## Actualización — 2026-12-03 — cobertura por institución/producto
+
+- PR #18 permanece abierto. La ejecución de Actions anterior pasó la suite (794/794) pero falló el smoke Chrome: la fixture representaba la cuenta confirmada como “Bóveda Metal” en un endpoint y “Bóveda” en evolución. Se corrigió la identidad sintética y se añadió una aserción que impide listar Bóveda como pendiente.
+- Revisión detectó que confirmar solo Bóveda desde un original con cuenta operativa y Apartados no debe retirar el original de pendientes. /api/state ahora expone solo nombres de componentes Fondeadora aplicables (debit/investments), sin resultado OCR ni contenido del original; la cobertura compara esos componentes con períodos confirmados por carril y conserva los productos pendientes individualmente.
+- Se añadió una regresión unitaria para el metadato seguro de componentes y Chrome sintético para la combinación Bóveda confirmada + cuenta operativa y Apartado pendientes. Se actualizó docs/PANEL.md.
+- El checkout principal y las copias de recuperación permanecen intactos; actualizaciones de rama publicadas mediante API por restricción de refs Git local. Actions y revisión deben verificarse contra el HEAD final después de documentación.
+
 ## Estado verificado
 
 - `main` local permanece limpio en `fb0c468ebcee46714d82358c4bbc022d7e37a2df`, sincronizado con `origin/main` al inicio del incremento. Las ramas de respaldo `respaldo-main-1e57897` y `codex/recovery-checkout-20261202` se conservan.
