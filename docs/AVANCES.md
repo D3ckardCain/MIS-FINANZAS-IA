@@ -5,7 +5,7 @@
 - Se corrigió el fixture Chrome que comparaba Bóveda Metal con Bóveda y ahora se prueba que la Bóveda ya confirmada no aparezca como pendiente.
 - Se detectó y corrigió la pérdida de pendientes cuando el mismo original Fondeadora también contiene cuenta operativa: la bandeja publica únicamente componentes aplicables; el panel contrasta carriles confirmados y productos confirmados y mantiene visibles los demás. Los componentes aplicables se derivan de encabezados explícitos del original y no de que el análisis haya ejecutado ambos lectores; si falta esa evidencia, la vista conserva «componentes sin identificar» como pendiente. Las líneas explícitas de producto Bóveda/Apartado también se cotejan aunque falte el encabezado de inversión, para no ocultar productos pendientes dentro de estados operativos.
 - Regresión unitaria comprueba que /api/state no exponga el resultado documental/OCR al añadir metadatos de componentes. Smoke Chrome sintético espera Bóveda confirmada, Apartado y cuenta operativa pendientes. Docs de continuidad y panel actualizadas.
-- El último Actions fallido correspondía a SHA anterior y su suite unitaria aprobó 794/794; está en ejecución otra validación para los cambios. Pendiente verificar Actions y revisión para el SHA final y actualizar issue #2.
+- Los fallos de runs previos se corrigieron en el HEAD final. Actions run #154 aprobó 796/796 pruebas, `node --check` y Chrome escritorio/móvil para `b0cec6d0281ef1c5338c13f6d4672de6d36142ec`; revisión Codex del mismo SHA sin problemas importantes y cuatro hilos resueltos.
 
 ## 2026-12-03 — Cobertura por institución/producto en el Libro financiero
 
@@ -14,7 +14,7 @@
 - Archivos sin períodos confirmados y productos Fondeadora aún no importados desde un original se listan aparte; revisar un original no confirma su información financiera.
 - Chrome headless real: escritorio y viewport móvil, período interno, documentos sin período, evidencia abrible y Apartado pendiente tras confirmar Bóveda desde un mismo original. `node --check` para aplicación y prueba: aprobado.
 - `python -m unittest discover -v` con `.venv` local, extras PDF/imagen y Tesseract: **794/794**.
-- PR #18 publicado desde `codex/institution-coverage-summary`; se normalizaron los blobs a LF para evitar ruido de formato. Tras las actualizaciones documentales, Actions y revisión deben corresponder al HEAD final. Límites: cobertura documental confirmada, no completitud histórica ni valuación patrimonial.
+- PR #18 integrado con squash en `922a0c3c92fde9f61c375f240d5be5d6527bbb52`; issue #2 sigue abierto para el alcance cripto. Límites: cobertura documental confirmada, no completitud histórica ni valuación patrimonial. El fast-forward del checkout local falló con `git pull --ff-only` → `error: cannot open '.git/FETCH_HEAD': Permission denied`; no se cambiaron ACL. Main local permanece en `45a1596d167d7b4aaaf3196314660c0892597a02`; queda ejecutar `git pull --ff-only origin main` en PowerShell.
 
 ## 2026-11-03 — Primera base funcional
 
