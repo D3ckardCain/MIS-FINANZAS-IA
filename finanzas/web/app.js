@@ -860,12 +860,10 @@ function renderCoverage(book,evolution,archive,target) {
       const pending=[];
       if(!(doc.components||[]).length)pending.push('Componentes aplicables sin identificar en evidencia');
       if((doc.components||[]).includes('debit')&&!lanes.has('debit'))pending.push('Cuenta operativa sin confirmar');
-      if((doc.components||[]).includes('investments')){
-        const products=doc.products||[];
-        const unconfirmed=products.filter(product=>!done.has(normalizeCoverageProduct(product)));
-        if(unconfirmed.length)pending.push('Producto(s) sin confirmar: '+unconfirmed.join(', '));
-        else if(!products.length&&!lanes.has('investments'))pending.push('Productos de inversión sin confirmar');
-      }
+      const products=doc.products||[];
+      const unconfirmed=products.filter(product=>!done.has(normalizeCoverageProduct(product)));
+      if(unconfirmed.length)pending.push('Producto(s) sin confirmar: '+unconfirmed.join(', '));
+      else if((doc.components||[]).includes('investments')&&!products.length&&!lanes.has('investments'))pending.push('Productos de inversión sin confirmar');
       if(pending.length)outstanding.push({doc,reason:pending.join(' · ')});
     }
   }
