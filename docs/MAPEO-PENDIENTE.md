@@ -1,23 +1,31 @@
-# Mapeo económico posterior a la extracción
+# Inventario de importación económica posterior a la extracción
 
-El catálogo documental está disponible para todos los formatos bancarios/institucionales presentes. Esta lista delimita lo que falta antes de importar movimientos. No confundir extracción con conciliación terminada.
+Revisado contra `finanzas/readers.py`, el despacho de `FinancialBook._plan`, los adaptadores indicados y sus pruebas en `main` `040f5ffefa0980293f9a6a4387d70eecbde2284c`. El despacho identifica qué tiene un camino de importación; las pruebas sintéticas verifican los comportamientos nombrados, no todos los estados reales ni todos los formatos posibles. Extracción, revisión documental e importación conciliada son etapas distintas.
 
-| Perfil | Trabajo económico pendiente |
-| --- | --- |
-| BanCoppel | Conciliación PDF del formato conocido implementada; pendientes identidad económica, enlace de transferencias y revisión de discrepancias del propio documento |
-| DiDi | Conciliación PDF de dos formatos implementada, depósitos/rendimientos separados; pendientes enlace de transferencias, vigencia contractual de escalones y formatos con retención distinta de cero |
-| CETESdirecto | Conciliación PDF de efectivo y posiciones implementada; pendientes identidad global, costo fiscal, distribución de amortizaciones y revisión de diferencias de resumen/detalle |
-| Doopla | Lector PDF con conciliación por secciones implementado; pendientes resolver discrepancias documentales, vigencia de anexos, identidad económica de pagos y tratamiento fiscal |
-| Fintual | Lector optativo de fondos MXN implementado; pendientes lotes, liquidación por ejecución, homologación de fondos, diferencias de totales y enlace de transferencias |
-| Alpaca | Perfil USD con PDF/imagen y revisión optativa implementado; pendientes identidad de ejecuciones, guiones, entradas/salidas agregadas, lotes, acciones corporativas y conversión fiscal |
-| Fondeadora | Lector operativo y revisión explícita PDF/imagen de Bóveda/Apartados implementados para filas citadas que concilian principal, rendimiento bruto e ISR por período. Pendientes formatos no coincidentes, comisiones/penalizaciones, identidad o contrapartida de traspasos, contratos, condiciones históricas y continuidad completa |
-| Hey | Lector del formato de pagarés implementado; pendientes diferencias documentales, composición histórica del saldo anterior, formatos adicionales y confirmación de propuestas de reinversión |
-| Kapital | Lectores de ambos formatos implementados; pendientes confirmar equivalencias/vencimientos, completar huecos y enlazar transferencias antes de importar |
-| Nu | Resumen y evidencia por secciones implementados; pendientes resolver diferencias de distribución, reconstruir contratos/cierres por Cajita/garantía y parear traspasos |
-| Openbank | Identidad estable, continuidad entre meses, revisión y confirmación transaccional |
-| SuperTasas | Lector implementado; pendientes discrepancias, saldos iniciales ausentes, contratos/vencimientos y candidatos de capital |
-| Plata | Lector implementado; pendientes atribución temporal de cargos posteriores al corte, identidad económica, cobertura y confirmación de vínculos internos/cashback |
-| BingX/Pionex | Validar capturas reales, completar identidad/fills y zona horaria, convertir candidatos revisados en operaciones; costo, bots, derivados y conciliación pendientes |
-| Mifel | Lector de cuenta remunerada implementado; pendientes contrapartidas, formatos/productos adicionales y reglas contractuales de devengo/fiscalidad |
+| Perfil/producto | Camino al libro y pruebas existentes | Cobertura económica confirmada en el código | Pendiente verificado/documentado |
+| --- | --- | --- | --- |
+| Openbank | `finanzas/book.py`; `tests/test_book.py`, `tests/test_openbank.py` | Débito e inversiones PDF, plan revisable, confirmación, continuidad entre períodos e identidad estable. | No se declara cobertura de layouts adicionales no probados; resolver nuevos formatos con evidencia y regresiones. |
+| Mifel | `finanzas/book.py`, `finanzas/mifel.py`; `tests/test_book_mifel.py` | Cuenta remunerada PDF, desglose de movimientos, importación y continuidad. | Contrapartidas, formatos/productos adicionales y reglas contractuales/fiscales. |
+| BanCoppel | `finanzas/book_bancoppel.py`; `tests/test_book_bancoppel.py` | Conciliación PDF del formato conocido y cuenta de tránsito. | Identidad económica, enlace de transferencias y discrepancias documentales. |
+| DiDi | `finanzas/book_didi.py`; `tests/test_book_didi.py` | Dos formatos PDF, cuenta remunerada, depósitos y rendimientos separados. | Enlace de transferencias, vigencia contractual de escalones y formatos con retención no nula. |
+| Plata | `finanzas/book_plata.py`; `tests/test_book_plata.py` | Cuenta operativa y ahorro PDF; reglas acreditadas para cashback, parejas internas y reintentos. | Cargos posteriores al corte, identidad económica, cobertura y vínculos internos/cashback ambiguos. |
+| Fondeadora | `finanzas/book_fondeadora.py`, `finanzas/fondeadora_vault.py`; `tests/test_book_fondeadora.py`, `tests/test_fondeadora_vault.py` | Estado operativo y revisión manual PDF/imagen de Bóveda/Apartados por producto/período con citas, planes auditables e idempotencia por componente. | Layouts no coincidentes, comisiones/penalizaciones, contrapartidas, contratos, condiciones históricas y continuidad no acreditada. |
+| Nu | `finanzas/book_nu.py`, `finanzas/nu_cajitas.py`; `tests/test_book_nu.py`, `tests/test_nu_cajitas.py` | Cuenta, resúmenes/Cajitas agregadas e individuales; enlaces de principal entre Cuenta y Cajita con ambas evidencias. | Diferencias de distribución, cierres/contratos por Cajita o garantía y vínculos sin contraparte única. |
+| CETESdirecto | `finanzas/book_cetesdirecto.py`; `tests/test_book_cetesdirecto.py` | Efectivo liquidado y posiciones/observaciones PDF del formato conocido. | Identidad global, costo fiscal, distribución de amortizaciones y diferencias resumen/detalle. |
+| Doopla | `finanzas/book_doopla.py`; `tests/test_book_doopla.py` | Efectivo conciliado por componentes; cartera y atrasos se conservan como observaciones. | Discrepancias, vigencia de anexos, identidad económica de pagos y tratamiento fiscal. |
+| Fintual MXN | `finanzas/book_fintual.py`; `tests/test_book_fintual.py` | Efectivo del portafolio; posiciones de fondos permanecen documentales. | Lotes/liquidación por ejecución, homologación de fondos, diferencias de totales y transferencias. |
+| Fintual USD (perfil técnico Alpaca) | `finanzas/book_alpaca.py`; `tests/test_book_alpaca.py`, `tests/test_funds_equities.py` | Efectivo USD; dividendos y retención extranjera separados; posiciones observadas. Alpaca no es institución independiente. | Identidad de ejecuciones, agregados de entradas/salidas, lotes, acciones corporativas y conversión fiscal. |
+| Hey | `finanzas/book_hey.py`; `tests/test_book_hey.py` | Cuenta operativa y pagarés; reinversión solo mediante selección y confirmación explícitas con igualdad exacta. | Diferencias documentales, composición histórica del saldo anterior y formatos adicionales. La confirmación de reinversión ya está implementada. |
+| Kapital | `finanzas/book_kapital.py`; `tests/test_book_kapital.py` | Ambos formatos conocidos, efectivo y devoluciones separadas. | Equivalencias/vencimientos, huecos y transferencias antes de importar. |
+| SuperTasas | `finanzas/book_supertasas.py`, `finanzas/term_evidence.py`; `tests/test_book_supertasas.py` | Efectivo conciliado; posiciones y términos se conservan como observaciones. | Discrepancias, saldos iniciales ausentes, contratos/vencimientos y candidatos de principal. |
+| YoTePresto | `finanzas/book_yotepresto.py`, `finanzas/yotepresto_operations.py`; `tests/test_book_yotepresto.py`, `tests/test_yotepresto_completion.py` | Efectivo con apertura revisada; pagos múltiples y cancelaciones originales explícitas; reintento y reversión probados. | Nuevos layouts y agregados que no puedan asignarse a operaciones quedan pendientes; fiscalidad anual fuera de este flujo. |
+| BingX/Pionex (cripto, almacén separado) | `finanzas/crypto_book.py`, `finanzas/crypto_images.py`; `tests/test_crypto_book.py`, `tests/test_crypto_images.py` | Capturas/filas spot, pagos, TXID y parejas/tramos propios revisados según compatibilidad; derivados y bots no se vuelven movimientos automáticamente. | Variantes de captura e identidad de fills, puentes/conversiones, discrepancias y pagadores sin evidencia, balances históricos y fiscalidad cripto. No requiere ni publica capturas personales para ampliar pruebas. |
 
-Ninguna diferencia se resolverá creando movimientos ficticios. Las condiciones históricas y los documentos complementarios se incorporarán con su evidencia.
+## Criterios del inventario
+
+- Los adaptadores y pruebas citados prueban únicamente los fixtures y comportamientos sintéticos cubiertos; no certifican cualquier documento de la institución.
+- Un pendiente no se convierte en cero ni se enlaza por coincidencia de fecha/importes. Se conserva original, evidencia, revisión, versión/hash y atomicidad donde el adaptador lo soporte.
+- Los saldos, movimientos y PDFs privados no se importan ni se publican. El trabajo de validación usa fixtures ficticios y costo operativo objetivo USD 0.
+- Los casos cripto de puentes, conversiones, eventos ambiguos y datos externos no acreditados permanecen fuera de la expansión institucional de este incremento.
+
+Ninguna diferencia se resuelve creando movimientos ficticios. Las condiciones históricas y los documentos complementarios requieren evidencia fechada.
