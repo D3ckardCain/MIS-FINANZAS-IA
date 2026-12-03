@@ -3,7 +3,7 @@
 ## 2026-12-03 — Regresiones de cobertura de productos y componentes Fondeadora
 
 - Se corrigió el fixture Chrome que comparaba Bóveda Metal con Bóveda y ahora se prueba que la Bóveda ya confirmada no aparezca como pendiente.
-- Se detectó y corrigió la pérdida de pendientes cuando el mismo original Fondeadora también contiene cuenta operativa: la bandeja publica únicamente componentes aplicables; el panel contrasta carriles confirmados y productos confirmados y mantiene visibles los demás.
+- Se detectó y corrigió la pérdida de pendientes cuando el mismo original Fondeadora también contiene cuenta operativa: la bandeja publica únicamente componentes aplicables; el panel contrasta carriles confirmados y productos confirmados y mantiene visibles los demás. Los componentes aplicables se derivan de encabezados explícitos del original y no de que el análisis haya ejecutado ambos lectores; si falta esa evidencia, la vista conserva «componentes sin identificar» como pendiente.
 - Regresión unitaria comprueba que /api/state no exponga el resultado documental/OCR al añadir metadatos de componentes. Smoke Chrome sintético espera Bóveda confirmada, Apartado y cuenta operativa pendientes. Docs de continuidad y panel actualizadas.
 - El último Actions fallido correspondía a SHA anterior y su suite unitaria aprobó 794/794; está en ejecución otra validación para los cambios. Pendiente verificar Actions y revisión para el SHA final y actualizar issue #2.
 
