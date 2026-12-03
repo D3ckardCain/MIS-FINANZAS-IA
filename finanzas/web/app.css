@@ -22,3 +22,6 @@
 
 .vault-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.vault-form>fieldset,.vault-form>.vault-rows,.vault-form>.vault-row{grid-column:1/-1}.vault-form fieldset{min-width:0}.vault-form textarea{display:block;width:100%;min-height:52px;resize:vertical;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:8px;color:var(--text);font:inherit}.vault-form .vault-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.vault-form .vault-row legend{grid-column:1/-1}.vault-form .vault-attestation{grid-column:1/-1;display:flex;flex-direction:row;align-items:center;gap:8px}.vault-form .vault-attestation input{margin:0}.vault-form input,.vault-form select{width:100%}
 @media(max-width:700px){.vault-form,.vault-form .vault-row{grid-template-columns:minmax(0,1fr)}.vault-form>fieldset,.vault-form>.vault-rows,.vault-form>.vault-row,.vault-form .vault-row legend{grid-column:1}}
+
+.batch-result{padding:16px 18px;border-top:1px solid var(--border)}.batch-result h2{margin:0 0 10px}.batch-result ul{margin:0;padding-left:20px}.batch-result li{padding:5px 0;overflow-wrap:anywhere}.batch-result .alert{display:inline-block;margin:0;padding:3px 7px}.batch-result .filename{max-width:100%}
+@media(max-width:700px){.batch-result{padding:13px}.batch-result li{line-height:1.6}}

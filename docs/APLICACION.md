@@ -13,12 +13,14 @@ En Windows también se puede abrir `iniciar.bat`, una vez instaladas las depende
 
 La base predeterminada es `MIS-FINANZAS-IA/bandeja.sqlite3` dentro de LOCALAPPDATA en Windows o del directorio personal en otros sistemas. Está fuera del repositorio. Se puede elegir otra ruta con `--data RUTA` y otro puerto con `--port NUMERO`. `--no-browser` evita abrir automáticamente el navegador.
 
-## Subir un archivo
+## Subir estados
 
-1. Pulsar **Subir documento** y seleccionar un PDF o una imagen. Se admite un archivo por vez, de hasta 32 MiB.
-2. La aplicación lee el contenido, identifica la institución y ejecuta sus dos lectores. No usa el nombre del archivo como fecha o identidad del emisor.
-3. El original y el resultado se guardan juntos en SQLite. Volver a cargar exactamente el mismo archivo abre su registro existente, incluso con otro nombre. Documentos distintos que describan operaciones iguales todavía requieren conciliación económica.
-4. Abrir **Cuenta de débito / operativa** o **Inversiones** para consultar los datos y sus alertas. Las tablas largas se paginan en grupos de cien filas sin eliminar registros guardados.
+1. Pulsar **Subir estados** y seleccionar uno o varios PDF o imágenes. Cada archivo puede tener hasta 32 MiB.
+2. La aplicación procesa la selección secuencialmente en el equipo, identifica cada institución por el contenido y ejecuta las vistas disponibles. No usa el nombre como fecha o identidad del emisor.
+3. Cada original y su resultado se guardan como documento independiente en SQLite. Un archivo repetido se marca y conserva el registro existente. Si un archivo excede el límite o falla al procesarse, los demás continúan; el resumen informa qué archivos se guardaron, ya existían o siguen pendientes.
+4. La lista común permite buscar por institución, producto o nombre, consultar período interior y abrir cada archivo para sus vistas de débito/inversiones y alertas. Las tablas largas se paginan en grupos de cien filas.
+
+La carga múltiple no confirma movimientos al libro financiero. Cada estado mantiene su revisión y plan por separado; los archivos distintos que describan operaciones iguales todavía requieren conciliación económica.
 
 Una contraparte de transferencia puede mencionar otro banco: las declaraciones explícitas del emisor tienen prioridad. Si la identificación continúa ambigua, la aplicación pide elegir institución y vuelve a verificarla contra el contenido.
 
@@ -36,7 +38,7 @@ Las imágenes usan el motor Tesseract y sus idiomas instalados localmente; consu
 
 ## Alcance de esta entrega
 
-Implementado: aplicación visual local, carga individual PDF/imagen, detección, lectores por vista, archivo de originales, duplicados binarios, persistencia/reapertura, consulta, categorías y revisión documental.
+Implementado: aplicación visual local, carga individual y múltiple PDF/imagen, detección, lectores por vista, archivo de originales, duplicados binarios, persistencia/reapertura, consulta, categorías y revisión documental.
 
 Openbank, Mifel, BanCoppel, DiDi y Plata PDF, y estados operativos completos Fondeadora, disponen de plan financiero, confirmación al ledger y consulta de cierres por producto. Mifel y DiDi conservan una sola cuenta remunerada por institución en sus dos vistas. Ver [manual de Openbank](IMPORTACION-FINANCIERA.md), [manual de Mifel](IMPORTACION-MIFEL.md), [manual de BanCoppel](IMPORTACION-BANCOPPEL.md), [manual de DiDi](IMPORTACION-DIDI.md), [manual operativo Fondeadora](IMPORTACION-FONDEADORA.md) y [manual de Plata](IMPORTACION-PLATA.md). Siguiente trabajo: extender la normalización a las demás instituciones, resolver referencias/traspasos/reinversiones y completar el resumen patrimonial. Guardar una lectura documental no equivale a confirmar movimientos. No se presentan sumas patrimoniales de observaciones o saldos superpuestos.
 
