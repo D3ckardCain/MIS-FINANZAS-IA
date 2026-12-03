@@ -50,6 +50,9 @@ jobs:
           echo 'Chrome smoke: cripto'
           node --check tests/browser_crypto_smoke.js
           node tests/browser_crypto_smoke.js
+          echo 'Chrome smoke: Fondeadora Bóveda/Apartados'
+          node --check tests/browser_fondeadora_smoke.js
+          node tests/browser_fondeadora_smoke.js
       - name: Capturas Nu con datos ficticios
         if: always()
         uses: actions/upload-artifact@v7
