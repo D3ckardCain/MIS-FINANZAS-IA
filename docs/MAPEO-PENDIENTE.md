@@ -11,9 +11,9 @@ El catálogo documental está disponible para todos los formatos bancarios/insti
 | Fintual | Lector optativo de fondos MXN implementado; pendientes lotes, liquidación por ejecución, homologación de fondos, diferencias de totales y enlace de transferencias |
 | Alpaca | Perfil USD con PDF/imagen y revisión optativa implementado; pendientes identidad de ejecuciones, guiones, entradas/salidas agregadas, lotes, acciones corporativas y conversión fiscal |
 | Fondeadora | Lector operativo y revisión explícita PDF/imagen de Bóveda/Apartados implementados para filas citadas que concilian principal, rendimiento bruto e ISR por período. Pendientes formatos no coincidentes, comisiones/penalizaciones, identidad o contrapartida de traspasos, contratos, condiciones históricas y continuidad completa |
-| Hey | Lector del formato de pagarés implementado; pendientes diferencias documentales, composición histórica del saldo anterior, formatos adicionales y confirmación de propuestas de reinversión |
+| Hey | Lector del formato de pagarés y confirmación explícita de propuestas de reinversión implementados; pendientes diferencias documentales, composición histórica del saldo anterior y formatos adicionales |
 | Kapital | Lectores de ambos formatos implementados; pendientes confirmar equivalencias/vencimientos, completar huecos y enlazar transferencias antes de importar |
-| Nu | Resumen y evidencia por secciones implementados; pendientes resolver diferencias de distribución, reconstruir contratos/cierres por Cajita/garantía y parear traspasos |
+| Nu | Resumen y evidencia por secciones implementados; traspasos entre cuenta y Cajita se enlazan cuando las dos evidencias de contraparte coinciden; pendientes resolver diferencias de distribución, reconstruir contratos/cierres por Cajita/garantía y transferencias sin contraparte única |
 | Openbank | Identidad estable, continuidad entre meses, revisión y confirmación transaccional |
 | SuperTasas | Lector implementado; pendientes discrepancias, saldos iniciales ausentes, contratos/vencimientos y candidatos de capital |
 | Plata | Lector implementado; pendientes atribución temporal de cargos posteriores al corte, identidad económica, cobertura y confirmación de vínculos internos/cashback |
