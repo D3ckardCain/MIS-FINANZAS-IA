@@ -144,8 +144,8 @@ class FondeadoraVaultTests(unittest.TestCase):
 Estado de inversión Apartado a 30 dias
 Enero 1-Enero 31, 2026 (31 días)
 CLABE interbancaria 111111111111111111
-Referencia de cuenta REF-CUENTA-001
-Referencia de producto REF-BOVEDA-001
+Referencia de Cuenta REF-CUENTA-001
+Referencia de Producto REF-BOVEDA-001
 MXN
 Saldo inicial $100.00
 Rendimiento bruto total $5.00
@@ -164,6 +164,39 @@ Saldo final $104.00
         self.assertTrue(any("referencia completa" in issue for issue in account_ref["issues"]),account_ref["issues"])
         correct=self.book.preview(doc["id"],expected_revision=1,fondeadora_investment_review=product_review)
         self.assertTrue(correct["can_confirm"],correct["issues"])
+
+    def test_amount_precision_beyond_two_decimals_is_never_truncated(self):
+        data=synthetic_pdf(["""Fondea Technologies S.A. de C.V. S.F.P.
+Estado de inversión Apartado a 30 dias
+Enero 1-Enero 31, 2026 (31 días)
+CLABE interbancaria 111111111111111111
+Referencia de producto REF-BOVEDA-001
+MXN
+Saldo inicial $100.00
+Rendimiento bruto total $5.009
+ISR retenido total $1.009
+Saldo final $104.00
+""", """Fecha Descripción Importe
+31/01/2026 Rendimiento bruto $5.009
+31/01/2026 ISR retenido $1.009
+"""])
+        doc=upload(self.path,data);source=_source_lines(doc,data)
+        def evidence(fragment,amount):
+            for p,page in enumerate(source,1):
+                for n,line in enumerate(page,1):
+                    if fragment.casefold() in line.casefold():
+                        return dict(amount=amount,quote=line.strip(),locator=f"pagina {p}, linea {n}")
+            raise AssertionError("falta importe de precisión extendida: "+fragment)
+        review=dict(intent="investment_statement",product_name="Apartado a 30 dias",account_reference="REF-BOVEDA-001",
+            period_start="2026-01-01",period_end="2026-01-31",ownership_confirmed=True,complete_review=True,
+            opening=evidence("Saldo inicial","100.00"),closing=evidence("Saldo final","104.00"),
+            interest_total=evidence("Rendimiento bruto total","5.00"),withholding_total=evidence("ISR retenido total","1.00"),
+            rows=[dict(kind="interest",effective_date="2026-01-31",**evidence("31/01/2026 Rendimiento bruto","5.00")),
+                  dict(kind="withholding",effective_date="2026-01-31",**evidence("31/01/2026 ISR retenido","1.00"))])
+        plan=self.book.preview(doc["id"],expected_revision=1,fondeadora_investment_review=review)
+        self.assertFalse(plan["can_confirm"],plan)
+        self.assertTrue(any("no aparece en la evidencia" in issue for issue in plan["issues"]),plan["issues"])
+        self.assertEqual(self.book.summary()["movements"],0)
 
     def test_same_term_apartados_keep_published_discriminators_in_identity(self):
         source=[("Referencia de producto REF-COMUN-01", "Producto Apartado a 30 dias A",

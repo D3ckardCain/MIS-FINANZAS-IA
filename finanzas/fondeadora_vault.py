@@ -13,7 +13,7 @@ from .book import _hash
 
 
 _LOCATOR = re.compile(r"pagina\s+(\d+),\s*linea\s+(\d+)", re.I)
-_AMOUNT = re.compile(r"[-−]?\s*\$\s*\d[\d, ]*\.\s*\d\s*\d")
+_AMOUNT = re.compile(r"[-−]?\s*\$\s*\d[\d, ]*\.\s*\d\s*\d(?!\d)")
 _DATE = re.compile(r"(?<!\d)(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/. -]\d{1,2}[/. -]\d{2,4})(?!\d)")
 _WITHHOLDING_WORD = re.compile(r"\b(?:retencion(?:es)?|retenid[oa]s?|withheld|withholding)\b")
 _ISR_MARKER = re.compile(r"\b(?:isr|impuesto sobre la renta|income tax)\b")
@@ -55,7 +55,7 @@ def _source_references(source):
             if match:
                 value = match.group("value").strip().strip(" .,:;#")
                 if value:
-                    scope = match.group("scope") or "generic"
+                    scope = (match.group("scope") or "generic").casefold()
                     found["product" if scope == "producto" else "account" if scope == "cuenta" else "generic"].add(value)
     # Si el documento distingue referencia de producto, una referencia de cuenta
     # no puede sustituirla para construir la identidad del producto.
