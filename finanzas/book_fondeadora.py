@@ -6,7 +6,10 @@ from .ledger import Evidence, Kind, Movement, Origin, _sum
 from .storage import movement_id
 
 
-def prepare(book,doc,content,*,currency_confirmation=None):
+def prepare(book,doc,content,*,currency_confirmation=None,investment_review=None):
+    if investment_review is not None:
+        from .fondeadora_vault import prepare as prepare_investment
+        return prepare_investment(book,doc,content,investment_review)
     identifier=doc['id']
     plan=dict(document_id=identifier,institution='fondeadora',revision=doc['revision'],status='blocked',can_confirm=False,
         issues=[],warnings=[],periods=[],movements=[],transfers=[],investment_balance=None,
