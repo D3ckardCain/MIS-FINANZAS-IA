@@ -59,17 +59,17 @@ class FinancialBook:
                 plan.update(institution='fintual',reader_profile='alpaca',custodian='alpaca',portfolio_unit='USD')
             return plan | dict(status='imported', can_confirm=False)
 
-    def preview(self, identifier, *, currency_confirmation=None, expected_revision=None, password=None, cash_opening_confirmation=None, operation_review=None):
+    def preview(self, identifier, *, currency_confirmation=None, expected_revision=None, password=None, cash_opening_confirmation=None, operation_review=None, fondeadora_investment_review=None):
         with Inbox(self.inbox_path) as inbox:
             doc=inbox.get(identifier)
             if expected_revision is not None and (type(expected_revision) is not int or expected_revision!=doc['revision']):
                 raise ValueError('Revisión desactualizada: vuelve a abrir el documento.')
             existing=self._existing(identifier)
             if existing: return existing
-            plan,_=self._plan(doc,inbox.original(identifier),currency_confirmation=currency_confirmation,password=password,cash_opening_confirmation=cash_opening_confirmation,operation_review=operation_review)
+            plan,_=self._plan(doc,inbox.original(identifier),currency_confirmation=currency_confirmation,password=password,cash_opening_confirmation=cash_opening_confirmation,operation_review=operation_review,fondeadora_investment_review=fondeadora_investment_review)
             return plan
 
-    def _plan(self, doc, content, *, currency_confirmation=None, password=None, cash_opening_confirmation=None, operation_review=None):
+    def _plan(self, doc, content, *, currency_confirmation=None, password=None, cash_opening_confirmation=None, operation_review=None, fondeadora_investment_review=None):
         if doc['result']['institution']=='nu' and doc['result']['format']=='pdf':
             from .book_nu import prepare
             return prepare(self,doc,content,password=password,currency_confirmation=currency_confirmation,operation_review=operation_review)
@@ -102,7 +102,10 @@ class FinancialBook:
             return prepare(self,doc,content)
         if doc['result']['institution']=='fondeadora' and doc['result']['format']=='pdf':
             from .book_fondeadora import prepare
-            return prepare(self,doc,content,currency_confirmation=currency_confirmation)
+            return prepare(self,doc,content,currency_confirmation=currency_confirmation,investment_review=fondeadora_investment_review)
+        if doc['result']['institution']=='fondeadora' and doc['result']['format']=='image':
+            from .book_fondeadora import prepare
+            return prepare(self,doc,content,investment_review=fondeadora_investment_review or {'intent':'investment_statement'})
         if doc['result']['institution']=='didi' and doc['result']['format']=='pdf':
             from .book_didi import prepare
             return prepare(self,doc,content)
@@ -286,7 +289,7 @@ class FinancialBook:
             if date.fromisoformat(period['end'])+timedelta(days=1)==date.fromisoformat(start) and Decimal(initial)!=Decimal(period['final']):
                 plan['issues'].append('Saldo final no coincide con apertura siguiente en '+label+'.')
 
-    def confirm(self, identifier, *, revision, plan_hash, currency_confirmation=None, password=None, cash_opening_confirmation=None, operation_review=None):
+    def confirm(self, identifier, *, revision, plan_hash, currency_confirmation=None, password=None, cash_opening_confirmation=None, operation_review=None, fondeadora_investment_review=None):
         # Bloquea cambios de la bandeja mientras se comprueba y confirma el plan.
         # Solo la base financiera se modifica: un único commit abarca todo el lote.
         with Inbox(self.inbox_path) as inbox:
@@ -299,7 +302,7 @@ class FinancialBook:
                     if type(revision) is not int or revision!=doc['revision']:
                         raise ValueError('Revisión desactualizada: vuelve a preparar la importación.')
                     content=inbox.original(identifier)
-                    plan,movements=self._plan(doc,content,currency_confirmation=currency_confirmation,password=password,cash_opening_confirmation=cash_opening_confirmation,operation_review=operation_review)
+                    plan,movements=self._plan(doc,content,currency_confirmation=currency_confirmation,password=password,cash_opening_confirmation=cash_opening_confirmation,operation_review=operation_review,fondeadora_investment_review=fondeadora_investment_review)
                     if not plan['can_confirm']: raise ValueError('El plan contiene problemas pendientes; no se importó nada.')
                     if plan_hash!=plan['plan_hash']:
                         raise ValueError('El plan o el libro cambió: vuelve a preparar la importación.')
@@ -352,7 +355,7 @@ class FinancialBook:
             institution='fintual' if source_profile=='alpaca' else source_profile
             accounts.append(dict(account=account,institution=institution,lane=lane,unit=unit,shared_account=institution in ('mifel','didi'),
                 custodian='alpaca' if source_profile=='alpaca' else None,
-                portfolio=next((p.get('product_name') for b in batches for p in b.get('periods',[]) if p.get('account')==account and p.get('product_name')),None) if institution=='nu' else 'Acciones USD' if source_profile=='alpaca' else 'Fondos MXN' if institution=='fintual' else None,
+                portfolio=next((p.get('product_name') for b in batches for p in b.get('periods',[]) if p.get('account')==account and p.get('product_name')),None) if institution in ('nu','fondeadora') else 'Acciones USD' if source_profile=='alpaca' else 'Fondos MXN' if institution=='fintual' else None,
                 role=('cajitas_aggregate' if lane=='investments' else 'cajita' if lane.startswith('investments:') else 'collateral' if lane=='guarantee' else None) if institution=='nu' else 'transit' if institution=='bancoppel' else 'fund_cash' if institution in ('fintual','alpaca','cetesdirecto') else None,
                 first_period=periods[0][0],through=periods[-1][1],closing=periods[-1][3],
                 periods=len(periods),gaps=gaps,
