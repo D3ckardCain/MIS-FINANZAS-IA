@@ -15,6 +15,8 @@ from .book import _hash
 _LOCATOR = re.compile(r"pagina\s+(\d+),\s*linea\s+(\d+)", re.I)
 _AMOUNT = re.compile(r"[-−]?\s*\$\s*\d[\d, ]*\.\s*\d\s*\d")
 _DATE = re.compile(r"(?<!\d)(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/. -]\d{1,2}[/. -]\d{2,4})(?!\d)")
+_WITHHOLDING_WORD = re.compile(r"\b(?:retencion(?:es)?|retenid[oa]s?|withheld|withholding)\b")
+_WITHHOLDING_REFUND = re.compile(r"\b(?:devolucion(?:es)?|devuelt[oa]s?|reintegro(?:s)?|reintegrad[oa]s?|reembolso(?:s)?|bonificacion(?:es)?|bonificad[oa]s?|cancelacion(?:es)?|cancelad[oa]s?|reversion(?:es)?|reverso(?:s)?|refund(?:ed|s)?|reversal(?:s)?|cancel(?:led|ed|s)?|returned)\b")
 _DEBIT_KINDS = {"principal_out", "withholding"}
 _KINDS = {
     "principal_in": (Kind.CONTRIBUTION, Origin.UNKNOWN, ("aportacion", "deposito", "abono", "capital aportado")),
@@ -37,9 +39,33 @@ def _source_lines(doc, content):
     return [tuple(str(row.get("text", "")) for row in lines)] if lines else []
 
 
+def _canonical_reference(value):
+    return " ".join(fold(str(value or "")).split()).strip(" .,:;#")
+
+
+def _source_references(source):
+    found = set()
+    for page in source:
+        for line in page:
+            match = re.search(r"\breferencia(?:\s+de\s+(?:producto|cuenta|inversion))?\s*[:#]?\s*(.+?)\s*$", line, re.I)
+            if match:
+                value = match.group(1).strip().strip(" .,:;#")
+                if value:
+                    found.add(value)
+    return found
+
+
+def reference_matches(review, source):
+    requested = _canonical_reference(review.get("account_reference"))
+    return bool(requested) and any(requested == _canonical_reference(value) for value in _source_references(source))
+
+
 def _product_identity(review, source):
     product_input = str(review.get("product_name") or "").strip()
-    reference = str(review.get("account_reference") or "").strip()
+    requested_reference = str(review.get("account_reference") or "").strip()
+    references = _source_references(source)
+    reference = next((value for value in references
+                      if _canonical_reference(value) == _canonical_reference(requested_reference)), "")
     product_lines = sorted({line.strip() for page in source for line in page
                             if product_input and fold(product_input) in fold(line)})
     labels = []
@@ -47,7 +73,9 @@ def _product_identity(review, source):
         match = re.search(r"apartado\s+a\s+\d+\s+d[ií]as|b[oó]veda(?:\s+metal)?", line, re.I)
         labels.append(match.group(0).strip() if match else line)
     product = min(set(labels), key=lambda value: (len(value), fold(value))) if labels else product_input
-    account_hash = sha256(("fondeadora-vault:" + fold(reference) + ":" + fold(product)).encode()).hexdigest()
+    # La identidad siempre proviene del valor completo publicado, nunca del fragmento transcrito.
+    canonical_reference = _canonical_reference(reference)
+    account_hash = sha256(("fondeadora-vault:" + canonical_reference + ":" + fold(product)).encode()).hexdigest()
     account = "fondeadora:" + account_hash
     return product_input, reference, product_lines, product, account
 
@@ -101,6 +129,12 @@ def _checked_evidence(item, source, label, *, category=None, require_total=False
         gross_pattern = r"\b(?:interes|rendimiento|ganancia)\s+(?:brut[oa]s?|gross)\b|\b(?:brut[oa]s?|gross)\s+(?:interes|rendimiento|ganancia)\b"
         if not re.search(gross_pattern, folded_quote):
             raise ValueError(f"{label}: falta identificar expresamente el rendimiento bruto; evidencia ambigua pendiente.")
+    if category == "withholding":
+        folded_printed = fold(printed)
+        if (_WITHHOLDING_REFUND.search(folded_printed) or _WITHHOLDING_REFUND.search(folded_quote)):
+            raise ValueError(f"{label}: devolución o cancelación de ISR no acredita una retención pagada.")
+        if not _WITHHOLDING_WORD.search(folded_printed) or not _WITHHOLDING_WORD.search(folded_quote):
+            raise ValueError(f"{label}: se requiere evidencia explícita de ISR retenido; una cita abreviada es ambigua.")
     if require_total:
         if not re.search(r"\b(?:total(?:es)?|acumulad[oa]|del periodo|del mes)\b", folded_quote):
             raise ValueError(f"{label}: cita un movimiento individual, no un total publicado.")
@@ -128,8 +162,8 @@ def prepare(book, doc, content, review=None):
     product_input, account_reference, product_lines, product, account = _product_identity(review, source)
     if not product_lines:
         plan["issues"].append("El producto debe copiarse de forma explícita desde el documento.")
-    if not account_reference or fold(account_reference) not in fold(text):
-        plan["issues"].append("La referencia de cuenta/producto debe aparecer en el documento; no se inventa identidad.")
+    if not reference_matches(review, source):
+        plan["issues"].append("La referencia completa debe coincidir con la publicada; una abreviación no identifica la cuenta.")
     if not review.get("ownership_confirmed") is True:
         plan["issues"].append("Confirma manualmente que el producto corresponde a una cuenta propia.")
     if review.get("complete_review") is not True:
@@ -233,6 +267,7 @@ def prepare(book, doc, content, review=None):
         institution="fondeadora", product_name=product)
     plan["evidence_review"] = dict(
         product_name=product_input, account_reference=account_reference,
+        account_reference_canonical=_canonical_reference(account_reference),
         period_start=str(start), period_end=str(end), currency="MXN",
         ownership_confirmed=True, complete_review=True,
         components={field: {key: review[field][key] for key in ("amount", "quote", "locator")} for field in ("opening", "closing", "interest_total", "withholding_total")},

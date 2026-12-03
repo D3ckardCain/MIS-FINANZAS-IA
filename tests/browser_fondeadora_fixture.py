@@ -33,8 +33,8 @@ Capital inicial $100.00
 Rendimiento bruto total $5.00
 ISR retenido total $1.00
 Capital final $104.00
-03/01/2026 Capital aportado $20.00
-04/01/2026 Capital retirado $20.00
+03/01/2026 Capital aportado $100.00
+04/01/2026 Capital retirado $100.00
 30/01/2026 Rendimiento bruto $5.00
 30/01/2026 ISR retenido $1.00
 """
@@ -83,7 +83,7 @@ if __name__ == "__main__":
             doc=inbox.upload(content,"Fondeadora productos FICTICIOS.pdf",institution='fondeadora')
             review=review_for_product(doc,content,product="Bóveda Metal",page_no=1,
                 opening="100.00",closing="104.00",interest="5.00",tax="1.00",
-                deposit_date="2026-01-03",withdrawal_date="2026-01-04",capital="20.00")
+                deposit_date="2026-01-03",withdrawal_date="2026-01-04",capital="100.00")
             second_review=review_for_product(doc,content,product="Apartado a 30 dias",page_no=1,
                 opening="200.00",closing="206.00",interest="8.00",tax="2.00",
                 deposit_date="2026-01-05",withdrawal_date="2026-01-06",capital="10.00")

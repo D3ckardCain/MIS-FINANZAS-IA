@@ -119,6 +119,26 @@ class FondeadoraVaultTests(unittest.TestCase):
         self.assertTrue(plan_broad["can_confirm"],plan_broad["issues"])
         self.assertEqual(plan_short["periods"][0]["account"],plan_broad["periods"][0]["account"])
 
+    def test_reference_must_match_full_source_and_canonical_identity_ignores_case(self):
+        review=review_for(self.doc,self.data)
+        canonical=self.book.preview(self.doc["id"],fondeadora_investment_review=review)
+        case_variant=review|{"account_reference":"ref-boveda-001"}
+        normalized=self.book.preview(self.doc["id"],fondeadora_investment_review=case_variant)
+        self.assertTrue(canonical["can_confirm"],canonical["issues"])
+        self.assertTrue(normalized["can_confirm"],normalized["issues"])
+        self.assertEqual(canonical["periods"][0]["account"],normalized["periods"][0]["account"])
+        self.book.confirm(self.doc["id"],revision=1,plan_hash=canonical["plan_hash"],fondeadora_investment_review=review)
+
+        abbreviated=review|{"account_reference":"REF-BOVEDA"}
+        blocked=self.book.preview(self.doc["id"],fondeadora_investment_review=abbreviated)
+        self.assertFalse(blocked.get("duplicate",False))
+        self.assertFalse(blocked["can_confirm"])
+        self.assertTrue(any("referencia completa" in issue for issue in blocked["issues"]))
+        with self.assertRaisesRegex(ValueError,"plan contiene problemas"):
+            self.book.confirm(self.doc["id"],revision=1,plan_hash=blocked.get("plan_hash",""),
+                fondeadora_investment_review=abbreviated)
+        self.assertEqual(self.book.summary()["movements"],4)
+
     def test_same_product_across_two_months_keeps_one_account_and_distinct_evolution_periods(self):
         january=review_for(self.doc,self.data)
         jan_plan=self.book.preview(self.doc["id"],fondeadora_investment_review=january)
@@ -303,6 +323,50 @@ Saldo final $104.00
                 self.assertEqual(Decimal("100")+Decimal("5")-Decimal("1"),Decimal("104"))
                 self.assertEqual(self.book.summary()["movements"],0)
 
+    def test_isr_refund_or_cancellation_cannot_be_retention_even_with_abbreviated_quote(self):
+        variants=(
+            ("Devolución de ISR total", "31/01/2026 Devolución de ISR $1.00", "de ISR total", "de ISR"),
+            ("ISR retenido total", "31/01/2026 Cancelación de ISR retenido $1.00", "ISR retenido total $1.00", "ISR retenido"),
+            ("ISR devuelto total", "31/01/2026 ISR devuelto $1.00", "ISR devuelto total $1.00", "ISR"),
+            ("ISR retenido total", "31/01/2026 ISR retenido $1.00", "ISR total", "ISR"),
+        )
+        for total_line,row_line,total_quote,row_quote in variants:
+            with self.subTest(row=row_line):
+                head=f"""Fondea Technologies S.A. de C.V. S.F.P.
+Estado de inversión Apartado a 30 dias
+Enero 1-Enero 31, 2026 (31 días)
+CLABE interbancaria 111111111111111111
+Referencia de producto REF-BOVEDA-001
+MXN
+Saldo inicial $100.00
+Rendimiento bruto total $5.00
+{total_line} $1.00
+Saldo final $104.00
+"""
+                rows=f"""Fecha Descripción Importe
+31/01/2026 Rendimiento bruto $5.00
+{row_line}
+"""
+                data=synthetic_pdf([head,rows]);doc=upload(self.path,data);source=_source_lines(doc,data)
+                def cited(fragment,amount,quote=None):
+                    page_no,line_no,line=next((page_no,line_no,line) for page_no,page in enumerate(source,1)
+                        for line_no,line in enumerate(page,1) if fragment.casefold() in line.casefold())
+                    return dict(amount=amount,quote=quote or line.strip(),locator=f"pagina {page_no}, linea {line_no}")
+                review=dict(intent="investment_statement",product_name="Apartado a 30 dias",
+                    account_reference="REF-BOVEDA-001",period_start="2026-01-01",period_end="2026-01-31",
+                    ownership_confirmed=True,complete_review=True,opening=cited("Saldo inicial","100.00"),
+                    closing=cited("Saldo final","104.00"),interest_total=cited("Rendimiento bruto total","5.00"),
+                    withholding_total=cited(total_line,"1.00",total_quote),
+                    rows=[dict(kind="interest",effective_date="2026-01-31",**cited("Rendimiento bruto $5.00","5.00")),
+                          dict(kind="withholding",effective_date="2026-01-31",**cited(row_line,"1.00",row_quote))])
+                plan=self.book.preview(doc["id"],fondeadora_investment_review=review)
+                self.assertFalse(plan["can_confirm"],plan)
+                self.assertTrue(any(any(term in issue for term in
+                    ("devolución", "retención", "abreviada", "no coincide con el original"))
+                    for issue in plan["issues"]),plan["issues"])
+                self.assertEqual(self.book.summary()["movements"],0)
+                self.assertEqual(Decimal("100")+Decimal("5")-Decimal("1"),Decimal("104"))
+
     def test_quotes_must_match_original_and_concept_must_be_explicit(self):
         review=review_for(self.doc,self.data)
         rows=list(review["rows"]);rows[2]=rows[2]|{"quote":"Rendimiento $50.00"}
@@ -478,8 +542,88 @@ Capital final $104.00
                     self.assertEqual({item["key"] for item in saved["components"]},
                         {first_plan["component_key"],second_plan["component_key"]})
                     self.assertEqual(len(saved["vault_products"]),1)
+                    persisted={item["key"]:item for item in saved["components"]}
+                    expected={first_plan["component_key"]:first_plan,second_plan["component_key"]:second_plan}
+                    for key,expected_plan in expected.items():
+                        self.assertEqual(persisted[key]["plan"],expected_plan)
+                        unhashed=dict(persisted[key]["plan"]);stored_hash=unhashed.pop("plan_hash")
+                        self.assertEqual(stored_hash,persisted[key]["plan_hash"])
+                        from finanzas.book import _hash
+                        self.assertEqual(_hash(unhashed),stored_hash)
+                    operational=persisted["fondeadora:operational"]["plan"]
+                    for field in ("currency_source","currency_confirmation","issuer_printed","reported_terms"):
+                        self.assertIn(field,operational)
+                    product=saved["vault_products"][0]
+                    self.assertEqual(product["plan"],persisted["fondeadora:"+product["product_key"]]["plan"])
                 finally:
                     book.close()
+
+    def test_reviewed_principal_rows_join_existing_manual_own_transfer_flow(self):
+        from tests.test_fondeadora import statement as operational_statement
+        from tests.test_openbank import synthetic_pdf
+        pages=operational_statement(explained=True)
+        pages[0]+="""\nMXN
+Referencia de producto REF-BOVEDA-001
+Producto Bóveda Metal
+Capital inicial $100.00
+Rendimiento bruto total $5.00
+ISR retenido total $1.00
+Capital final $104.00
+05/01/2026 Capital aportado $100.00
+15/01/2026 Capital retirado $100.00
+31/01/2026 Rendimiento bruto $5.00
+31/01/2026 ISR retenido $1.00
+"""
+        data=synthetic_pdf(pages)
+        doc=upload(self.path,data)
+        operational=self.book.preview(doc["id"],expected_revision=1)
+        self.assertTrue(operational["can_confirm"],operational["issues"])
+        self.book.confirm(doc["id"],revision=1,plan_hash=operational["plan_hash"])
+        source=_source_lines(doc,data)
+        def evidence(fragment,amount):
+            for page_no,page in enumerate(source,1):
+                for line_no,line in enumerate(page,1):
+                    if fragment.casefold() in line.casefold():
+                        return dict(amount=amount,quote=line.strip(),locator=f"pagina {page_no}, linea {line_no}")
+            raise AssertionError("fixture de capital no contiene "+fragment)
+        review=review_for(doc,data)|{"product_name":"Bóveda Metal"}
+        review["opening"]=evidence("Capital inicial $100.00","100.00")
+        review["closing"]=evidence("Capital final $104.00","104.00")
+        review["rows"][0].update(evidence("05/01/2026 Capital aportado","100.00"))
+        review["rows"][1].update(evidence("15/01/2026 Capital retirado","100.00"))
+        abbreviated=self.book.preview(doc["id"],fondeadora_investment_review=review|{"account_reference":"REF-BOVEDA"})
+        self.assertFalse(abbreviated["can_confirm"],abbreviated)
+        vault=self.book.preview(doc["id"],fondeadora_investment_review=review)
+        self.assertTrue(vault["can_confirm"],vault["issues"])
+        self.book.confirm(doc["id"],revision=1,plan_hash=vault["plan_hash"],fondeadora_investment_review=review)
+
+        saved=json.loads(self.book.db.execute("SELECT plan_json FROM book_batches WHERE document_id=?",(doc["id"],)).fetchone()[0])
+        rows=saved["movements"]
+        op_out=next(row["id"] for row in rows if row.get("lane")=="debit" and row["kind"]==Kind.WITHDRAWAL.value and row["amount"]=="100.00")
+        op_in=next(row["id"] for row in rows if row.get("lane")=="debit" and row["kind"]==Kind.CONTRIBUTION.value and row["amount"]=="100.00")
+        vault_in=next(row["id"] for row in rows if row.get("category")=="principal_in")
+        vault_out=next(row["id"] for row in rows if row.get("category")=="principal_out")
+        for out_id,in_id in ((op_out,vault_in),(vault_out,op_in)):
+            self.assertFalse(self.book.transfer_plan(out_id,in_id,ownership_confirmed=False)["can_confirm"])
+            plan=self.book.transfer_plan(out_id,in_id,ownership_confirmed=True)
+            self.assertTrue(plan["can_confirm"],plan["issues"])
+            linked=self.book.confirm_transfer(out_id,in_id,ownership_confirmed=True,plan_hash=plan["plan_hash"])
+            self.assertEqual(linked["status"],"linked")
+        ledger=self.book.store.load_ledger()
+        linked_ids={op_out,op_in,vault_in,vault_out}
+        linked=[movement for movement in ledger.movements if movement.id in linked_ids]
+        self.assertEqual(len(linked),4)
+        self.assertTrue(all(movement.origin==Origin.OWN_TRANSFER for movement in linked))
+        self.assertEqual(ledger.external_contributions("MXN"),Decimal("0"))
+        self.assertEqual(ledger.interest_received("MXN"),Decimal("5.00"))
+        self.assertEqual(ledger.withholding_recorded("MXN"),Decimal("1.00"))
+        self.assertEqual(len(self.book.transfer_overview()["links"]),2)
+        final_plan=json.loads(self.book.db.execute("SELECT plan_json FROM book_batches WHERE document_id=?",(doc["id"],)).fetchone()[0])
+        for component in final_plan["components"]:
+            stored=dict(component["plan"]);component_hash=stored.pop("plan_hash")
+            from finanzas.book import _hash
+            self.assertEqual(_hash(stored),component_hash)
+            self.assertEqual(component["plan_hash"],component_hash)
 
     def test_failure_after_ledger_write_rolls_back_entire_import(self):
         review=review_for(self.doc,self.data);plan=self.book.preview(self.doc["id"],fondeadora_investment_review=review)

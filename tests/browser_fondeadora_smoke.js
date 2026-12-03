@@ -66,9 +66,31 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     assert.equal(book.accounts.length,3);
     assert.deepEqual(new Set(book.accounts.map(account=>account.portfolio).filter(Boolean)),new Set(['Bóveda Metal','Apartado a 30 dias']));
     assert.ok(book.accounts.some(account=>account.lane==='debit'));
-    assert.deepEqual(errors,[]);console.log('Fondeadora Chrome: totales/evidencia, principal desconocido, edición invalidante, dos productos y cuenta operativa desde un original en escritorio/móvil aprobados.');
+    await evaluate('document.querySelector("#book-nav").click()');await until('document.querySelector(".transfer-panel select")!==null');
+    await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+    assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'),'La conciliación de principal desborda el escritorio');
+    const ids=await evaluate("fetch('/api/book/transfers').then(r=>r.json()).then(d=>{const b=document;return {data:d,book:null}})");
+    const accounts=await evaluate("fetch('/api/book').then(r=>r.json()).then(d=>({operational:d.accounts.find(a=>a.institution==='fondeadora'&&a.lane==='debit').account,vault:d.accounts.find(a=>a.portfolio==='Bóveda Metal').account}))");
+    async function linkPrincipal(from,to,expectedText){
+      const pair=ids.data.matches.map(m=>({m,out:ids.data.outgoing.find(x=>x.id===m.outgoing_id),inc:ids.data.incoming.find(x=>x.id===m.incoming_id)}))
+        .find(x=>x.out.account===from&&x.inc.account===to);
+      assert.ok(pair,'No aparece la pareja de capital seleccionada manualmente');
+      await evaluate(`(()=>{const s=document.querySelector('[aria-label="Reducción en cuenta origen"]');s.value=${JSON.stringify(pair.m.outgoing_id)};s.dispatchEvent(new Event('change'));const d=document.querySelector('[aria-label="Aportación en cuenta destino"]');d.value=${JSON.stringify(pair.m.incoming_id)};d.dispatchEvent(new Event('change'));})()`);
+      assert.ok((await evaluate('document.querySelector(".transfer-panel").innerText')).includes(expectedText),'Se debe mostrar evidencia textual de ambas patas');
+      await evaluate(`(()=>{const e=document.querySelector('[aria-label="Ambas cuentas propias verificadas"]');e.checked=true;e.dispatchEvent(new Event('change'));[...document.querySelectorAll('.transfer-panel button')].find(b=>b.textContent==='Preparar vínculo propio').click();})()`);
+      await until('[...document.querySelectorAll(".transfer-panel button")].some(b=>b.textContent==="Confirmar traspaso propio")');
+      await evaluate('[...document.querySelectorAll(".transfer-panel button")].find(b=>b.textContent==="Confirmar traspaso propio").click()');
+      await until(`fetch('/api/book/transfers').then(r=>r.json()).then(d=>d.links.length>=${ids.data.links.length+1})`);
+      const refreshed=await evaluate("fetch('/api/book/transfers').then(r=>r.json())");ids.data=refreshed;ids.data.links.length;
+    }
+    await linkPrincipal(accounts.operational,accounts.vault,'Capital aportado');
+    await linkPrincipal(accounts.vault,accounts.operational,'Capital retirado');
+    assert.equal((await evaluate("fetch('/api/book/transfers').then(r=>r.json()).then(d=>d.links.filter(x=>x.status==='linked').length)")),2);
+    await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+    assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'),'La conciliación de principal desborda el móvil');
+    assert.deepEqual(errors,[]);console.log('Fondeadora Chrome: dos productos, cuenta operativa y vínculos manuales principal_in/principal_out desde un original, escritorio/móvil aprobados.');
   } finally {
     if(browser){const closed=browser.exitCode!==null?Promise.resolve():new Promise(resolve=>browser.once('exit',resolve));if(closeBrowser)await Promise.race([closeBrowser().catch(()=>{}),delay(1000)]);try{process.kill(process.platform==='win32'?browser.pid:-browser.pid,'SIGTERM');}catch(error){if(error.code!=='ESRCH')throw error;}await Promise.race([closed,delay(2000)]);}
     if(ws)ws.close();if(app)app.kill();try{fs.rmSync(profile,{recursive:true,force:true,maxRetries:3,retryDelay:200});}catch(error){if(!['ENOTEMPTY','EBUSY'].includes(error.code))throw error;console.log('Perfil sintético temporal pendiente de limpieza.');}
   }
-})().catch(error=>{console.error(error.message);process.exitCode=1;});
+})().catch(error=>{console.error(error.stack||error.message);process.exitCode=1;});

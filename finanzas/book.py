@@ -91,8 +91,11 @@ class FinancialBook:
     def _vault_product_key(doc, content, review):
         if not isinstance(review,dict) or review.get('intent')!='investment_statement':
             return None
-        from .fondeadora_vault import _source_lines, product_key
-        return product_key(review,_source_lines(doc,content))[1]
+        from .fondeadora_vault import _source_lines, product_key, reference_matches
+        source=_source_lines(doc,content)
+        if not reference_matches(review,source):
+            return None
+        return product_key(review,source)[1]
 
     def _requested_component_key(self, doc, content, review):
         if doc['result']['institution']!='fondeadora':
@@ -364,17 +367,19 @@ class FinancialBook:
                     for p in plan['periods']:
                         self.db.execute('INSERT INTO book_periods VALUES(?,?,?,?,?,?,?,?)',tuple(p[k] for k in
                             ('document_id','lane','account','unit','start','end','initial','final')))
+                    component_plan=json.loads(json.dumps(plan,ensure_ascii=False))
+                    component_record=dict(key=component_key,plan_hash=plan_hash,plan=component_plan,
+                        periods=plan.get('periods',[]),evidence_review=plan.get('evidence_review'))
                     if existing:
                         stored=self.db.execute('SELECT plan_json FROM book_batches WHERE document_id=?',(identifier,)).fetchone()
                         combined=json.loads(stored[0])
                         for key in ('periods','movements','transfers','investment_transfer_evidence'):
                             if plan.get(key):combined.setdefault(key,[]).extend(plan[key])
-                        combined.setdefault('components',[]).append(dict(key=component_key,plan_hash=plan_hash,
-                            periods=plan.get('periods',[]),evidence_review=plan.get('evidence_review')))
+                        combined.setdefault('components',[]).append(component_record)
                         if vault_review:
                             product=dict(product_key=product_key,plan_hash=plan_hash,
                                 product_name=plan['periods'][0].get('product_name'),
-                                evidence_review=plan.get('evidence_review'),periods=plan['periods'])
+                                evidence_review=plan.get('evidence_review'),periods=plan['periods'],plan=component_plan)
                             combined.setdefault('vault_products',[]).append(product)
                         combined['plan_hash']=_hash(combined)
                         self.db.execute('UPDATE book_batches SET source_revision=?,plan_hash=?,plan_json=? WHERE document_id=?',
@@ -382,15 +387,14 @@ class FinancialBook:
                     elif vault_review:
                         product=dict(product_key=product_key,plan_hash=plan_hash,
                             product_name=plan['periods'][0].get('product_name'),
-                            evidence_review=plan.get('evidence_review'),periods=plan['periods'])
+                            evidence_review=plan.get('evidence_review'),periods=plan['periods'],plan=component_plan)
                         plan['vault_products']=[product]
-                        plan['components']=[dict(key=component_key,plan_hash=plan_hash,periods=plan.get('periods',[]),
-                            evidence_review=plan.get('evidence_review'))]
+                        plan['components']=[component_record]
                         self.db.execute('INSERT INTO book_batches(document_id,source_revision,plan_hash,plan_json) VALUES(?,?,?,?)',
                             (identifier,revision,plan_hash,json.dumps(plan,ensure_ascii=False)))
                     else:
                         if doc['result']['institution']=='fondeadora':
-                            plan['components']=[dict(key=component_key,plan_hash=plan_hash,periods=plan.get('periods',[]))]
+                            plan['components']=[component_record]
                         self.db.execute('INSERT INTO book_batches(document_id,source_revision,plan_hash,plan_json) VALUES(?,?,?,?)',
                                         (identifier,revision,plan_hash,json.dumps(plan,ensure_ascii=False)))
                 return plan | dict(status='imported',can_confirm=False,duplicate=False)
