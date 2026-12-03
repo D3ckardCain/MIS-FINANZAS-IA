@@ -139,6 +139,32 @@ class FondeadoraVaultTests(unittest.TestCase):
                 fondeadora_investment_review=abbreviated)
         self.assertEqual(self.book.summary()["movements"],4)
 
+    def test_product_reference_cannot_be_substituted_by_a_full_account_reference(self):
+        data=synthetic_pdf(["""Fondea Technologies S.A. de C.V. S.F.P.
+Estado de inversión Apartado a 30 dias
+Enero 1-Enero 31, 2026 (31 días)
+CLABE interbancaria 111111111111111111
+Referencia de cuenta REF-CUENTA-001
+Referencia de producto REF-BOVEDA-001
+MXN
+Saldo inicial $100.00
+Rendimiento bruto total $5.00
+ISR retenido total $1.00
+Saldo final $104.00
+05/01/2026 Capital aportado $20.00
+15/01/2026 Capital retirado $20.00
+31/01/2026 Rendimiento bruto $5.00
+31/01/2026 ISR retenido $1.00
+"""])
+        doc=upload(self.path,data)
+        product_review=review_for(doc,data)
+        account_ref=self.book.preview(doc["id"],expected_revision=1,
+            fondeadora_investment_review=product_review|{"account_reference":"REF-CUENTA-001"})
+        self.assertFalse(account_ref["can_confirm"],account_ref)
+        self.assertTrue(any("referencia completa" in issue for issue in account_ref["issues"]),account_ref["issues"])
+        correct=self.book.preview(doc["id"],expected_revision=1,fondeadora_investment_review=product_review)
+        self.assertTrue(correct["can_confirm"],correct["issues"])
+
     def test_same_term_apartados_keep_published_discriminators_in_identity(self):
         source=[("Referencia de producto REF-COMUN-01", "Producto Apartado a 30 dias A",
                  "Producto Apartado a 30 dias B")]

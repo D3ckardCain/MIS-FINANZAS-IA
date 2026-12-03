@@ -47,15 +47,18 @@ def _canonical_reference(value):
 
 
 def _source_references(source):
-    found = set()
+    found = {"product": set(), "account": set(), "generic": set()}
     for page in source:
         for line in page:
-            match = re.search(r"\breferencia(?:\s+de\s+(?:producto|cuenta|inversion))?\s*[:#]?\s*(.+?)\s*$", line, re.I)
+            match = re.search(r"\breferencia(?:\s+de\s+(?P<scope>producto|cuenta|inversion))?\s*[:#]?\s*(?P<value>.+?)\s*$", line, re.I)
             if match:
-                value = match.group(1).strip().strip(" .,:;#")
+                value = match.group("value").strip().strip(" .,:;#")
                 if value:
-                    found.add(value)
-    return found
+                    scope = match.group("scope") or "generic"
+                    found["product" if scope == "producto" else "account" if scope == "cuenta" else "generic"].add(value)
+    # Si el documento distingue referencia de producto, una referencia de cuenta
+    # no puede sustituirla para construir la identidad del producto.
+    return found["product"] or found["account"] or found["generic"]
 
 
 def reference_matches(review, source):
