@@ -16,7 +16,7 @@ if mode=='didi':
     documents=(didi_content(),destination())
 elif mode=='fondeadora':
     pages=fondeadora_statement(explained=True)
-    pages[0]+='\\nMXN\\n'
+    pages[0]+='\nMXN\n'
     pages[1]=pages[1].replace('Traspaso entre cuentas FONDEA','Transferencia SPEI enviada')
     documents=(synthetic_pdf(pages),destination(account='0007654321',amount='100.00'))
 else:
