@@ -33,6 +33,15 @@ def _fondeadora_internal_pair(out,out_record,inc,in_record):
               and out.kind==Kind.WITHDRAWAL and inc.kind==Kind.CONTRIBUTION)))
 
 
+def _fondeadora_internal_candidate(m,record):
+    return (m.origin==Origin.UNKNOWN and m.kind in (Kind.CONTRIBUTION,Kind.WITHDRAWAL) and not m.transfer_id
+        and record and record.get('kind')==m.kind.value and record.get('account')==m.account
+        and record.get('unit')==m.unit and record.get('evidence')==plain(m.evidence)
+        and record.get('institution')=='fondeadora' and record.get('category')=='internal_transfer'
+        and record.get('component')!='principal'
+        and not re.search(r'\\b(compra|venta|prestamo|amortizacion|dividendo|interes)\\b',fold(record.get('description',''))))
+
+
 def _same_source(m,expected):
     return all(value==expected.get(key) for key,value in plain(m).items() if key not in ('origin','transfer_id'))
 
@@ -45,13 +54,28 @@ def _overview(book):
     records=_records(book);current=book.store._current()
     candidates=[]
     for identifier,(version,m) in current.items():
-        if eligible(m,records.get(identifier)):
+        record=records.get(identifier)
+        if eligible(m,record):
             candidates.append(plain(m)|dict(version=version,institution='fintual' if m.account.split(':')[0]=='alpaca' else m.account.split(':')[0],
-                description=records[identifier].get('description',''),reference=records[identifier].get('reference'),category=records[identifier].get('category')))
+                description=record.get('description',''),reference=record.get('reference'),category=record.get('category')))
+    internal=[]
+    for identifier,(version,m) in current.items():
+        record=records.get(identifier)
+        if not _fondeadora_internal_candidate(m,record):continue
+        paired=any(_fondeadora_internal_pair(m,record,other,records.get(other_id,{}))
+            and m.account!=other.account and m.unit==other.unit and m.amount==other.amount
+            and eligible(other,records.get(other_id))
+            for other_id,(_,other) in current.items() if other_id!=identifier)
+        if paired:
+            internal.append(plain(m)|dict(version=version,institution='fondeadora',
+                description=record.get('description',''),reference=record.get('reference'),category=record.get('category')))
+    candidates.extend(internal)
     outgoing=[r for r in candidates if r['kind']==Kind.WITHDRAWAL.value]
     incoming=[r for r in candidates if r['kind']==Kind.CONTRIBUTION.value]
     matches=[dict(outgoing_id=a['id'],incoming_id=b['id']) for a in outgoing for b in incoming
-             if a['account']!=b['account'] and a['unit']==b['unit'] and current[a['id']][1].amount==current[b['id']][1].amount]
+             if a['account']!=b['account'] and a['unit']==b['unit'] and current[a['id']][1].amount==current[b['id']][1].amount
+             and (a.get('category')!='internal_transfer' and b.get('category')!='internal_transfer'
+                  or _fondeadora_internal_pair(current[a['id']][1],records.get(a['id'],{}),current[b['id']][1],records.get(b['id'],{})))]
     links=[]
     for (payload,) in book.db.execute('SELECT plan_json FROM book_transfer_links ORDER BY rowid DESC'):
         p=json.loads(payload);a=current.get(p['outgoing']['id']);b=current.get(p['incoming']['id'])
