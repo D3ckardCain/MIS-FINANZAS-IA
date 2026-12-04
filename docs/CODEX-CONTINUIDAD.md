@@ -2,7 +2,7 @@
 
 ## Estado remoto verificado
 
-- GitHub `main` incluye la integración funcional PR #39 en `5924701781d8fe50125d30869febc1c5021db77d`; el commit documental actualiza únicamente continuidad. El checkout local y las ramas/copias de recuperación permanecen intactos; no se verificaron ni modificaron.
+- GitHub `main` está en `1a80353520cdb4d5a98d93dcb0897742a666f15a` tras PR #44. El checkout local y las ramas/copias de recuperación no se modificaron ni sincronizaron; el SHA local no se ha comprobado.
 - PR #37 integró aceptación SPEI Mifel↔Openbank en Chrome; Actions #230 y revisión del HEAD exacto aprobaron escritorio/móvil, selección/evidencia y persistencia.
 - PR #38 integró la cobertura Openbank real en Chrome como `3b7151b2d146a38046ca099a774f7fbd11dabf53`. Actions #233 aprobó la suite, JS y todos los flujos Chrome, incluido el smoke de dos períodos importados fuera de orden, dos cuentas/productos, cuatro evidencias, original abierto y móvil. Codex revisó HEAD `71405c4e44a6080ab5c07ebef81a91c85ba6ceee` sin hallazgos; se corrigió y resolvió el P1 que exigía invocar explícitamente ese modo en Actions.
 - PR #39 integró cobertura real Doopla en `main` como `5924701781d8fe50125d30869febc1c5021db77d`. Actions #236 aprobó la suite, JavaScript y Chrome; el smoke confirmó una cuenta de efectivo, dos períodos fuera de orden, dos evidencias abribles, escritorio/móvil y préstamos conservados como observaciones. Codex revisó HEAD `2bcc223fed689cad89ff442b1ba24fffc70f6e8b` sin hallazgos.
@@ -10,8 +10,10 @@
 - PR #41 integró CETESdirecto en `main` como `36675d7b99b2644151d7fc089db535e5722245e1`. Actions #243 aprobó suite, JavaScript y Chrome; el smoke confirmó una cuenta de efectivo, dos períodos fuera de orden, dos evidencias abribles, escritorio/móvil y posiciones sin cuentas duplicadas. Codex revisó el HEAD `c80deaba6f1b34f3a1caa9878aa7d233ef6155f7` sin hallazgos.
 - PR #42 integró cobertura real YoTePresto en `main` como `6b70a7da762277b8cefe55bbb1c9737876354fc7`. Actions #246 aprobó suite, JavaScript y Chrome; verificó apertura explícitamente revisada, una cuenta de efectivo, dos períodos fuera de orden, originales abribles en escritorio/móvil y préstamos como observaciones. Codex revisó HEAD `16270409c7d2fff6a5642251ab55662366850cb9` sin hallazgos.
 - PR #43 integró cobertura real Kapital en `main` como `e22049a8f97071a0a48b194fd5294a0c032d7874`. Actions #249 aprobó suite, JavaScript y Chrome; el smoke confirmó una cuenta operativa, dos períodos fuera de orden, originales abribles y contratos como observaciones. Codex revisó HEAD `5753ab6c3d4182ff4e2a7d90438107ea0c410cf9` sin hallazgos.
-- La rama `codex/fintual-usd-coverage-smoke` valida que el perfil Alpaca quede agrupado bajo Fintual con cuenta USD única; Actions, Chrome y revisión del HEAD final están pendientes.
-- El issue #24 permanece abierto solo para pendientes cripto: puentes/conversiones, diferencias contradictorias o sin evidencia, redes/activos no modelados y fees cruzadas incompletas. Mantener primero la prioridad de carga y organización institucional.
+- PR #44 integró cobertura Fintual USD como `1a80353520cdb4d5a98d93dcb0897742a666f15a`. HEAD `41f958849d6262c4b0e4b2ebee0c98a1c153d037`; Actions #253 aprobó suite completa, JavaScript y Chrome de todos los flujos desktop/móvil, incluido Fintual USD. Codex review del mismo SHA sin hallazgos. Se corrigió el P1 limitando la exclusión de Alpaca al encabezado institucional; hilo respondido y resuelto.
+- El issue #24 permanece abierto para pendientes cripto: puentes/conversiones, diferencias contradictorias o sin evidencia, redes/activos no modelados y fees cruzadas incompletas. Mantener primero la prioridad de carga y organización institucional.
+- Tras PR #44, Openbank, Doopla, Fintual MXN/USD, CETESdirecto, YoTePresto y Kapital tienen cobertura sintética Chrome de dos períodos/evidencias en los perfiles descritos abajo. Pendiente: auditar el inventario institucional actual y escoger el siguiente hueco real antes de ampliar excepciones cripto.
+- No se probó `iniciar.bat` ni se sincronizó el checkout divergente en esta actualización; la validación de este incremento fue remota. No afirmar estado de arranque local.
 
 
 ## Histórico conservado
