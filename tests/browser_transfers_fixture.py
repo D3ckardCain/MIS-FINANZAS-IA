@@ -6,11 +6,19 @@ from finanzas.intake import Inbox
 from finanzas.book import FinancialBook
 from tests.test_book_transfers import destination
 from tests.test_book_bancoppel import content
+from tests.test_fondeadora import statement as fondeadora_statement
+from tests.test_openbank import synthetic_pdf
 import sys
 
-if len(sys.argv)>1 and sys.argv[1]=='didi':
+mode=sys.argv[1] if len(sys.argv)>1 else 'bancoppel'
+if mode=='didi':
     from tests.test_book_didi import content as didi_content
     documents=(didi_content(),destination())
+elif mode=='fondeadora':
+    pages=fondeadora_statement(explained=True)
+    pages[0]+='\\nMXN\\n'
+    pages[1]=pages[1].replace('Traspaso entre cuentas FONDEA','Transferencia SPEI enviada')
+    documents=(synthetic_pdf(pages),destination(account='0007654321',amount='100.00'))
 else:
     documents=(content(),destination())
 
