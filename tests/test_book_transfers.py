@@ -271,7 +271,7 @@ class TransferBookTests(unittest.TestCase):
 
     def test_fondeadora_spei_requires_manual_review_before_link_to_openbank(self):
         pages=fondeadora_statement(explained=True)
-        pages[0]+="\\nMXN\\n"
+        pages[0]+="\nMXN\n"
         pages[1]=pages[1].replace("Traspaso entre cuentas FONDEA","Transferencia SPEI enviada")
         source=self.import_(synthetic_pdf(pages))
         self.import_(destination(account="0007654321",amount="100.00"))
@@ -302,7 +302,7 @@ class TransferBookTests(unittest.TestCase):
 
     def test_fondeadora_apartado_transfer_evidence_cannot_be_linked_as_external_leg(self):
         pages=fondeadora_statement(explained=True)
-        pages[0]+="\\nMXN\\n"
+        pages[0]+="\nMXN\n"
         source=self.import_(synthetic_pdf(pages))
         self.import_(destination(account="0007654321",amount="100.00"))
         confirmed=self.book.confirmed_plan(source["document_id"])
