@@ -63,6 +63,8 @@ jobs:
           echo 'Chrome smoke: cobertura por institución/producto'
           node --check tests/browser_coverage_smoke.js
           node tests/browser_coverage_smoke.js
+          echo 'Chrome smoke: cobertura real Plata por período'
+          node tests/browser_coverage_smoke.js plata
           echo 'Chrome smoke: tasas históricas'
           node --check tests/browser_rate_conditions_smoke.js
           node tests/browser_rate_conditions_smoke.js

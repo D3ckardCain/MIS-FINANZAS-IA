@@ -36,7 +36,9 @@ Alpaca permanece como perfil técnico de Fintual USD, no como institución indep
 
 Python 3.11.9; Tesseract local 5.5.5/Leptonica 1.87.0, idiomas `eng`/`spa` dentro de `.venv`. Procedimiento reproducible en `docs/ENTORNO-TESSERACT-WINDOWS.md`. Objetivo de costo USD 0, persistencia local/offline. No importar el Excel personal, publicar originales/saldos ni modificar otros proyectos. Importes Decimal, desconocido distinto de cero; no crear ajustes para cuadrar.
 
-## Incremento en revisión
+## Estado y siguiente incremento
 
-PR #35 añade aceptación Chrome escritorio/móvil para el SPEI operativo Fondeadora con fixtures ficticios: selección manual de ambas patas, revisión de evidencia y propiedad, confirmación neutral e idempotencia, acceso a evidencia tras reabrir. Las regresiones backend existentes mantienen Apartados excluidos como contrapartida externa y limitan los pares internos a cuentas/evidencia compatibles. Se conserva pendiente cualquier relación sin evidencia suficiente y no se amplían puentes/conversiones cripto.
+`main` está en `49b91e0a23e3dc5a5840abd43ce2bde4241fc354`; PR #35 integró la aceptación Chrome escritorio/móvil de SPEI operativo Fondeadora↔Openbank con evidencia, propiedad declarada, confirmación neutral, reapertura y apertura verificada de ambos originales ficticios. Actions #224 aprobó suite, JavaScript, Chrome y capturas; los tres hilos quedaron resueltos.
+
+La rama `codex/plata-period-coverage-browser` añade aceptación Chrome con dos estados Plata ficticios consecutivos: dos cuentas/productos, dos períodos confirmados, cuatro evidencias fuente y apertura del documento desde la cobertura, en escritorio y móvil. Layouts adicionales y comisiones/IVA no nulos siguen pendientes; se conserva el issue #24 abierto para puentes/conversiones y discrepancias cripto sin evidencia. El checkout local y las ramas de recuperación quedan intactos.
 

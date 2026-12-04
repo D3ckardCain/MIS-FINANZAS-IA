@@ -30,3 +30,16 @@ El original, revisión y estado del libro se comprueban otra vez al confirmar. D
 La retención no determina el ISR anual definitivo. No se infiere reinversión por dejar intereses en ahorro. Quedan pendientes otros productos/plazos, conciliación entre instituciones, correcciones y confirmación financiera desde imágenes. El OCR local continúa disponible como evidencia documental revisable.
 
 Sin servicios ni dependencias nuevas: este procesamiento funciona localmente y sin conexión después de instalar la aplicación y sus dependencias. Las pruebas usan documentos ficticios; la muestra real se utiliza solo para comprobar el bloqueo temporal, sin confirmar movimientos personales.
+
+
+## Cobertura de períodos confirmados
+
+La vista de cobertura agrupa productos Plata bajo la misma institución y cuenta cada período solo tras confirmación. La aceptación Chrome usa dos estados sintéticos consecutivos (abril y mayo de 2026), verifica las dos cuentas/productos, cuatro enlaces de evidencia y el rango temporal, y abre el PDF de abril desde la cobertura. Se ejecuta en escritorio y móvil, sin estados personales.
+
+Reproducción en Windows PowerShell con Chrome y el entorno local ya preparado:
+
+`$env:FINANZAS_TEST_PYTHON = ".venv\Scripts\python.exe"; node tests/browser_coverage_smoke.js plata`
+
+En Linux/macOS:
+
+`FINANZAS_TEST_PYTHON=.venv/bin/python node tests/browser_coverage_smoke.js plata`
