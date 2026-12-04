@@ -9,7 +9,7 @@ import json
 from unittest.mock import patch
 
 from finanzas.book import FinancialBook
-from finanzas.book_transfers import eligible
+from finanzas.book_transfers import eligible,_eligible_fondeadora_internal_pair
 from finanzas.intake import Inbox,plain
 from finanzas.ledger import Evidence,Kind,Origin
 from tests.test_book_bancoppel import content as bancoppel
@@ -58,6 +58,18 @@ class TransferBookTests(unittest.TestCase):
         self.assertIsNone(next(row for row in data['incoming'] if row['id']==self.inc)['reference'])
         for flag in (False,None,'true',1):
             self.assertFalse(self.book.transfer_plan(self.out,self.inc,ownership_confirmed=flag)['can_confirm'])
+
+    def test_internal_fondeadora_exception_preserves_existing_eligibility_guards(self):
+        out=replace(self.book.store._current()[self.out][1],account='fondeadora:operativa')
+        inc=replace(self.book.store._current()[self.inc][1],account='fondeadora:boveda')
+        out_record=plain(out)|dict(category='internal_transfer',description='Traspaso entre cuentas')
+        in_record=plain(inc)|dict(category='principal_in',description='Capital aportado')
+        self.assertTrue(_eligible_fondeadora_internal_pair(out,out_record,inc,in_record))
+        linked=replace(out,origin=Origin.OWN_TRANSFER,transfer_id='vinculo-previo')
+        self.assertFalse(_eligible_fondeadora_internal_pair(linked,out_record,inc,in_record))
+        wrong_evidence=inc_record|dict(evidence=plain(inc.evidence)|dict(locator='otra línea'))
+        self.assertFalse(_eligible_fondeadora_internal_pair(out,out_record,inc,wrong_evidence))
+
 
     def test_selected_bancoppel_reference_and_both_evidence_are_bound_to_plan(self):
         plan=self.book.transfer_plan(self.out,self.inc,ownership_confirmed=True)
