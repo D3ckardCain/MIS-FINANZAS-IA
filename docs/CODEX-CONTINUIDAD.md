@@ -2,10 +2,10 @@
 
 ## Estado remoto verificado
 
-- GitHub `main` parte de `3b7151b2d146a38046ca099a774f7fbd11dabf53`, integración de PR #38. Checkout local y recuperación se dejaron intactos; no se verificó ni cambió su rama en esta sesión.
+- GitHub `main` está en `5924701781d8fe50125d30869febc1c5021db77d`, integración de PR #39. El checkout local y la recuperación se dejaron intactos; no se verificó ni cambió su rama en esta sesión. Checkout local y recuperación se dejaron intactos; no se verificó ni cambió su rama en esta sesión.
 - PR #37 integró aceptación SPEI Mifel↔Openbank en Chrome; Actions #230 y revisión del HEAD exacto aprobaron escritorio/móvil, selección/evidencia y persistencia.
 - PR #38 integró la cobertura Openbank real en Chrome como `3b7151b2d146a38046ca099a774f7fbd11dabf53`. Actions #233 aprobó la suite, JS y todos los flujos Chrome, incluido el smoke de dos períodos importados fuera de orden, dos cuentas/productos, cuatro evidencias, original abierto y móvil. Codex revisó HEAD `71405c4e44a6080ab5c07ebef81a91c85ba6ceee` sin hallazgos; se corrigió y resolvió el P1 que exigía invocar explícitamente ese modo en Actions.
-- La rama `codex/doopla-real-coverage-smoke`, creada desde el SHA anterior, añade aceptación de cobertura Doopla real: una sola cuenta de efectivo, períodos confirmados fuera de orden y cartera/préstamos conservados como observaciones. El smoke, suite, JavaScript y revisión de su HEAD siguen pendientes en esta instantánea.
+- Openbank y Doopla ya tienen aceptación Chrome de cobertura real por cuenta/producto y períodos. La siguiente brecha a verificar es Fintual: una cuenta de efectivo del portafolio con posiciones como observaciones y cobertura de originales por período; su prueba en navegador aún no está implementada.
 - El issue #24 permanece abierto solo para pendientes cripto: puentes/conversiones, diferencias contradictorias o sin evidencia, redes/activos no modelados y fees cruzadas incompletas. Mantener primero la prioridad de carga y organización institucional.
 - Próximo criterio después de Doopla: comparar el inventario con los adaptadores existentes y cubrir la institución/producto restante que aún no tenga aceptación Chrome de importación real; no repetir importadores ya integrados ni ampliar casos cripto excepcionales.
 
