@@ -170,7 +170,7 @@ class PlataImageHttpTests(unittest.TestCase):
             # confirmation and keep all proposed rows out of the ledger.
             with self.assertRaises(HTTPError):
                 self.request('/api/documents/'+doc['id']+'/confirm',
-                    {'revision':doc['revision'],'plan_hash':plan['plan_hash']})
+                    {'revision':doc['revision'],'plan_hash':plan.get('plan_hash','0'*64)})
             self.assertEqual(self.request('/api/book')['documents'],0)
 
 
