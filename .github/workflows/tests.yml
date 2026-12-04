@@ -59,6 +59,9 @@ jobs:
           echo 'Chrome smoke: Fondeadora Bóveda/Apartados'
           node --check tests/browser_fondeadora_smoke.js
           node tests/browser_fondeadora_smoke.js
+          echo 'Chrome smoke: importación financiera Plata desde imagen OCR'
+          node --check tests/browser_plata_image_smoke.js
+          node tests/browser_plata_image_smoke.js
           echo 'Chrome smoke: carga múltiple institucional'
           node --check tests/browser_batch_upload_smoke.js
           node tests/browser_batch_upload_smoke.js
