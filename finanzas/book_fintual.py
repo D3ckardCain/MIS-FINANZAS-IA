@@ -55,11 +55,11 @@ def prepare(book,doc,content,*,password=None):
         for component,kind_,amount,origin in (
             ('amount',kind,row.amount,Origin.UNKNOWN),('commission',Kind.FEE,row.commission,None),('vat',Kind.FEE,row.vat,None)):
             if amount==0:continue
-            evidence=locator+': '+component
+            evidence=locator+': '+component+'; descripción: '+row.description
             movement=Movement(movement_id('fintual',account,'document:'+identifier+':'+evidence),account,summary.unit,
                 row.effective_date,kind_,amount,Evidence(identifier,evidence),origin)
             movements.append(movement);plan['movements'].append(plain(movement)|dict(lane='investments',role='fund_cash',
-                category=row.category,component=component))
+                category=row.category,component=component,description=row.description))
     for label,reported,calculated in (
         ('Cierre de efectivo',summary.final_cash,_sum((summary.initial_cash,*(m.signed_amount for m in movements)))),
         ('Depósitos',summary.deposits,_sum(row.amount for row in preview.entries if row.category=='deposit')),

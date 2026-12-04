@@ -53,6 +53,7 @@ class FundEntry:
     vat: Decimal
     page: int
     line: int
+    description: str
 
 
 @dataclass(frozen=True)
@@ -222,7 +223,7 @@ class FintualInvestmentReader:
                     detail.append("Movimiento Fintual desconocido")
                 if not start <= when <= end:
                     detail.append("Movimiento fuera del período")
-                entries.append(FundEntry(when, category, *amounts, page_number, line_number))
+                entries.append(FundEntry(when, category, *amounts, page_number, line_number, cells[1]))
         if not entries and "no hay movimientos en el periodo" not in fold(cash):
             detail.append("Movimientos ausentes sin declaración explícita")
         def check(label, reported, calculated, target, page=1):
