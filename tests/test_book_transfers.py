@@ -67,7 +67,7 @@ class TransferBookTests(unittest.TestCase):
         self.assertTrue(_eligible_fondeadora_internal_pair(out,out_record,inc,in_record))
         linked=replace(out,origin=Origin.OWN_TRANSFER,transfer_id='vinculo-previo')
         self.assertFalse(_eligible_fondeadora_internal_pair(linked,out_record,inc,in_record))
-        wrong_evidence=inc_record|dict(evidence=plain(inc.evidence)|dict(locator='otra línea'))
+        wrong_evidence=in_record|dict(evidence=plain(inc.evidence)|dict(locator='otra línea'))
         self.assertFalse(_eligible_fondeadora_internal_pair(out,out_record,inc,wrong_evidence))
 
 
