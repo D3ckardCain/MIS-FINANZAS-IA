@@ -203,6 +203,8 @@ def analyze(content, *, institution=None, password=None, engine=None):
             result['views'][lane] = dict(status='extracted', mode=mode, data=data,
                 issues=list(dict.fromkeys(issues)), reconciled=bool(getattr(preview, 'reconciled', False)),
                 ready_to_import=False)
+            if institution=='plata' and mode=='ocr':
+                result['views'][lane]['reconciled']=bool(getattr(getattr(preview,'document_preview',None),'reconciled',False))
         except ValueError as error:
             result['views'][lane] = dict(status='unreadable', issues=[str(error)])
     result['status'] = 'pending_review'

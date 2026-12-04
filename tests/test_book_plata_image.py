@@ -1,0 +1,177 @@
+"""Confirmación OCR de Plata con imagen y evidencia completamente ficticias."""
+from decimal import Decimal
+from hashlib import sha256
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from io import BytesIO
+import re
+from urllib.error import HTTPError
+from PIL import Image,ImageDraw,ImageFont
+
+from finanzas.book import FinancialBook
+from finanzas.imaging import ImageEvidence, OcrLine
+from finanzas.intake import Inbox
+from finanzas.ledger import Kind
+from finanzas.plata import PlataReader
+from tests.test_images import FixedEngine, picture
+from tests import test_intake
+from tests.test_plata import source,row
+from tests.test_book_plata import pages_with_explicit_fees
+
+
+def image_fixture(*, confidence=Decimal('99'), pages=None):
+    data=picture(['Banco Plata estado completo'])
+    complete=[page.replace('01 may 2026','30 abr 2026') for page in source()[:3]]
+    text='\n'.join(pages if pages is not None else complete)
+    lines=tuple(OcrLine(f'ocr-{index}',line,confidence,(12,index*20,900,18))
+        for index,line in enumerate(text.splitlines(),1))
+    evidence=ImageEvidence(sha256(data).hexdigest(),(1200,200),(1200,200),False,'PNG','spa+eng',lines,())
+    return data,evidence
+
+
+def rendered_statement():
+    pages=[page.replace('01 may 2026','30 abr 2026') for page in source()[:3]]
+    split=row('20 abr 2026','20 abr 2026','Transferencia entre','−')+'\n'+' '*50+f'{"cuentas propias":<87}$10.00'
+    pages[2]=pages[2].replace(split,row('20 abr 2026','20 abr 2026','Transferencia entre cuentas propias','-$10.00'))
+    lines='\n'.join(pages).replace('—','-').splitlines()
+    lines=[re.sub(r'\s{2,}',' ',line).strip() for line in lines]
+    try:font=ImageFont.truetype('DejaVuSans-Bold.ttf',44)
+    except OSError:
+        try:font=ImageFont.truetype('C:/Windows/Fonts/arialbd.ttf',44)
+        except OSError:font=ImageFont.load_default(size=44)
+    image=Image.new('RGB',(6000,78*len(lines)),'white');draw=ImageDraw.Draw(image)
+    for index,line in enumerate(lines):draw.text((20,index*78),line,font=font,fill='black')
+    data=BytesIO();image.save(data,format='PNG');return data.getvalue()
+
+
+class PlataImageBookTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        self.path=Path(self.tmp.name)/'inbox.sqlite3';self.book=FinancialBook(self.path);self.addCleanup(self.book.close)
+
+    def upload(self,*,confidence=Decimal('99'),pages=None):
+        data,evidence=image_fixture(confidence=confidence,pages=pages)
+        with patch('finanzas.imaging.LocalOcr',return_value=FixedEngine(evidence)):
+            with Inbox(self.path) as inbox:doc=inbox.upload(data,'estado-plata-ficticio.png')
+        return doc
+
+    def test_complete_image_reviews_both_products_and_persists_ocr_line_evidence(self):
+        doc=self.upload()
+        self.assertEqual(doc['result']['format'],'image')
+        self.assertEqual({v['mode'] for v in doc['result']['views'].values()},{'ocr'})
+        plan=self.book.preview(doc['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.assertEqual(plan['source_format'],'image_ocr')
+        self.assertEqual({p['lane'] for p in plan['periods']},{'debit','investments'})
+        self.assertTrue(all(m.get('ocr_evidence',{}).get('id') for m in plan['movements']))
+        self.assertTrue(any(line['text'].startswith('Rendimientos') for line in plan['ocr_evidence']['lines']))
+        self.assertEqual(plan['ocr_evidence']['original_size'],[1200,200])
+        plan_hash=plan['plan_hash']
+        confirmed=self.book.confirm(doc['id'],revision=doc['revision'],plan_hash=plan_hash)
+        self.assertEqual(confirmed['plan_hash'],plan_hash)
+        audit=self.book.confirmed_plan(doc['id'])
+        self.assertEqual(audit['plan_hash'],plan_hash)
+        self.assertEqual(audit['ocr_evidence'],plan['ocr_evidence'])
+        self.assertTrue(self.book.confirm(doc['id'],revision=doc['revision'],plan_hash=plan_hash)['duplicate'])
+        self.assertEqual(self.book.summary()['documents'],1)
+
+    def test_image_import_keeps_explicit_commission_and_vat_separate_once(self):
+        doc=self.upload(pages=pages_with_explicit_fees()[:3])
+        plan=self.book.preview(doc['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        charges=[m for m in plan['movements'] if m.get('category') in ('commission','vat_paid')]
+        self.assertEqual([(m['category'],m['amount']) for m in charges],[('commission','1.00'),('vat_paid','0.16')])
+        self.book.confirm(doc['id'],revision=doc['revision'],plan_hash=plan['plan_hash'])
+        ledger=self.book.store.load_ledger()
+        self.assertEqual(sum(m.amount for m in ledger.movements if m.kind==Kind.FEE),Decimal('1.00'))
+        self.assertEqual(sum(m.amount for m in ledger.movements if m.kind==Kind.VAT_PAID),Decimal('0.16'))
+        self.assertEqual(self.book.summary()['movements'],9)
+
+    def test_real_local_ocr_reads_complete_fictional_image(self):
+        from finanzas.imaging import LocalOcr
+        data=rendered_statement();evidence=LocalOcr(languages='spa+eng').read(data)
+        preview=PlataReader('debit').read_image(data,engine=FixedEngine(evidence))
+        self.assertTrue(preview.identity_detected,preview.issues)
+        self.assertGreater(len(evidence.lines),30)
+        if preview.document_preview is None:
+            # OCR confidence differs between maintained Tesseract builds. A
+            # weaker read is valid only as a pending review, never as a ledger.
+            self.assertTrue(any('Baja confianza OCR' in issue or 'Campo Plata ausente/ambiguo' in issue
+                for issue in preview.issues),preview.issues)
+        else:
+            self.assertEqual(len(preview.document_preview.debit.rows),2)
+            self.assertEqual(len(preview.document_preview.investments.rows),4)
+
+    def test_partial_or_ambiguous_image_stays_pending(self):
+        partial=self.upload(pages=[source()[0]])
+        plan=self.book.preview(partial['id'])
+        self.assertFalse(plan['can_confirm'])
+        self.assertEqual(plan['movements'],[])
+        self.assertTrue(plan['issues'])
+        ambiguous_pages=source()[:3]
+        ambiguous_pages[1]+='\nRendimientos $99.00\n'
+        ambiguous=self.upload(pages=ambiguous_pages)
+        self.assertFalse(self.book.preview(ambiguous['id'])['can_confirm'])
+
+    def test_low_confidence_ocr_blocks_atomic_confirmation(self):
+        doc=self.upload(confidence=Decimal('72'))
+        plan=self.book.preview(doc['id'])
+        self.assertFalse(plan['can_confirm'])
+        self.assertTrue(any('Confianza OCR insuficiente' in issue for issue in plan['issues']))
+        with self.assertRaises(ValueError):self.book.confirm(doc['id'],revision=doc['revision'],plan_hash=plan['plan_hash'])
+        self.assertEqual(self.book.summary()['documents'],0)
+        self.assertEqual(self.book.store.load_ledger().movements,())
+
+    def test_rollback_and_retry_leave_complete_batch_once(self):
+        doc=self.upload();plan=self.book.preview(doc['id']);original=self.book.store.record_many
+        def fail_after_write(movements):original(movements);raise ValueError('fallo simulado')
+        with patch.object(self.book.store,'record_many',side_effect=fail_after_write):
+            with self.assertRaises(ValueError):self.book.confirm(doc['id'],revision=1,plan_hash=plan['plan_hash'])
+        self.assertEqual(self.book.summary()['documents'],0)
+        self.assertEqual(self.book.store.load_ledger().movements,())
+        retry=self.book.preview(doc['id'])
+        result=self.book.confirm(doc['id'],revision=1,plan_hash=retry['plan_hash'])
+        self.assertEqual(len(result['periods']),2)
+        self.assertTrue(self.book.confirm(doc['id'],revision=1,plan_hash=retry['plan_hash'])['duplicate'])
+
+
+class PlataImageHttpTests(unittest.TestCase):
+    setUp=test_intake.LocalHttpTests.setUp
+    tearDown=test_intake.LocalHttpTests.tearDown
+    request=test_intake.LocalHttpTests.request
+
+    def test_review_and_confirm_complete_image_over_http(self):
+        data,evidence=image_fixture()
+        with patch('finanzas.imaging.LocalOcr',return_value=FixedEngine(evidence)):
+            doc=self.request('/api/upload',data,raw=True,headers={'X-Filename':'plata-completo-ficticio.png'})
+        self.assertEqual(doc['result']['format'],'image')
+        self.assertEqual(doc['result']['institution'],'plata')
+        plan=self.request('/api/documents/'+doc['id']+'/plan',{'revision':doc['revision']})
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.assertEqual(plan['source_format'],'image_ocr')
+        self.assertTrue(all(m.get('ocr_evidence') for m in plan['movements']))
+        self.request('/api/documents/'+doc['id']+'/confirm',{'revision':doc['revision'],'plan_hash':plan['plan_hash']})
+        self.assertEqual(self.request('/api/book')['documents'],1)
+
+    def test_real_local_ocr_image_http_never_confirms_uncertain_result(self):
+        data=rendered_statement()
+        doc=self.request('/api/upload',data,raw=True,headers={'X-Filename':'plata-ocr-local-ficticio.png'})
+        plan=self.request('/api/documents/'+doc['id']+'/plan',{'revision':doc['revision']})
+        self.assertEqual(plan.get('source_format'),'image_ocr')
+        if plan['can_confirm']:
+            self.request('/api/documents/'+doc['id']+'/confirm',{'revision':doc['revision'],'plan_hash':plan['plan_hash']})
+            self.assertEqual(self.request('/api/book')['documents'],1)
+        else:
+            self.assertTrue(plan['issues'])
+            self.assertTrue(plan.get('ocr_evidence',{}).get('lines'))
+            # A blocked plan may show candidate rows for review; it must reject
+            # confirmation and keep all proposed rows out of the ledger.
+            with self.assertRaises(HTTPError):
+                self.request('/api/documents/'+doc['id']+'/confirm',
+                    {'revision':doc['revision'],'plan_hash':plan.get('plan_hash','0'*64)})
+            self.assertEqual(self.request('/api/book')['documents'],0)
+
+
+if __name__=='__main__':unittest.main()

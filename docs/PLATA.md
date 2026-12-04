@@ -10,7 +10,7 @@ preview = reader_for('plata', 'investments').read_reconciled_pdf(pdf_bytes)
 # Vista alternativa: 'debit'
 ```
 
-El catálogo mantiene entrada PDF/imagen. La imagen usa OCR local y revisión de evidencia; no garantiza por sí sola la conciliación económica del adaptador PDF.
+El catálogo mantiene entrada PDF/imagen. Para importación financiera, consulta [el flujo de Plata desde imagen](PLATA-IMAGENES.md): exige ambos productos, el total agregado y OCR completo revisable; la lectura documental genérica no basta para confirmar.
 
 ## Interpretación
 

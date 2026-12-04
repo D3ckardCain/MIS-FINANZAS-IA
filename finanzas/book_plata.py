@@ -4,19 +4,67 @@ from .intake import plain
 from .ledger import Evidence, Kind, Movement, Origin, _sum
 from .plata import PlataReader
 from .storage import movement_id
+from decimal import Decimal, InvalidOperation
+from hashlib import sha256
 
 
 def prepare(book,doc,content):
     identifier=doc['id']
     plan=dict(document_id=identifier,institution='plata',revision=doc['revision'],status='blocked',can_confirm=False,
               issues=[],warnings=[],periods=[],movements=[],transfers=[],transfer_candidates=[])
+    is_image=doc['result'].get('format')=='image'
+    ocr_lines=[]
+    if is_image:
+        source=doc['result'].get('ocr') or {}
+        ocr_lines=source.get('lines') or []
+        plan['source_format']='image_ocr'
+        if not ocr_lines:
+            plan['issues'].append('La imagen no conserva líneas OCR revisables; no se interpreta como estado vacío.')
+            return plan,()
+        if source.get('document_id')!=doc['id'] or sha256(content).hexdigest()!=doc['id']:
+            plan['issues'].append('La evidencia OCR no corresponde al original cargado.')
+            return plan,()
+        if source.get('issues'):
+            plan['issues'].extend(source['issues'])
+        plan['ocr_evidence']={'original_id':doc['id'],'image_format':source.get('image_format'),
+            'original_size':source.get('original_size'),'working_size':source.get('working_size'),
+            'orientation_applied':source.get('orientation_applied'),'languages':source.get('languages'),
+            'issues':source.get('issues',[]),'lines':ocr_lines}
+        for line in ocr_lines:
+            try:confidence=Decimal(str(line['confidence']))
+            except (KeyError,InvalidOperation,TypeError):
+                plan['issues'].append('Falta confianza verificable en una línea OCR.');continue
+            if not confidence.is_finite() or confidence<Decimal('85'):
+                plan['issues'].append('Confianza OCR insuficiente en '+str(line.get('id','línea desconocida'))+'.')
     for lane in ('debit','investments'):
         view=doc['result']['views'].get(lane,{})
-        if view.get('status')!='extracted' or view.get('mode')!='specialized':
-            plan['issues'].append('Plata requiere sus dos vistas específicas para confirmar ambos productos.');return plan,()
-    try: preview=PlataReader().read_pdf(content)
+        required_mode='ocr' if is_image else 'specialized'
+        if view.get('status')!='extracted' or view.get('mode')!=required_mode:
+            plan['issues'].append('Plata requiere ambas vistas completas y conciliadas para confirmar los dos productos.')
+            return plan,()
+    try:
+        if is_image:
+            preview=PlataReader().read_pages(['\n'.join(line.get('text','') for line in ocr_lines)],doc['id'],ocr=True)
+        else:preview=PlataReader().read_pdf(content)
     except ValueError as error:
         plan['issues'].append(str(error));return plan,()
+    if is_image:
+        ocr_by_line={index:line for index,line in enumerate(ocr_lines,1)}
+        def summary_line(lane,label,amount):
+            title='plata cuenta clabe' if lane=='debit' else 'ahorro flexible clabe'
+            start=next((i for i,line in enumerate(ocr_lines) if title in line.get('text','').casefold()),None)
+            if start is None:return None
+            stop=len(ocr_lines)
+            for i,line in enumerate(ocr_lines[start+1:],start+1):
+                folded=line.get('text','').casefold()
+                boundary=('ahorro flexible clabe' in folded) if lane=='debit' else (
+                    'movimientos de ' in folded or folded.strip()=='total')
+                if boundary:
+                    stop=i;break
+            needle=format(amount.copy_abs(),'f')
+            found=next(((i+1,line) for i,line in enumerate(ocr_lines[start:stop],start)
+                if label.casefold() in line.get('text','').casefold() and needle in line.get('text','')),None)
+            return found
     plan['issues'].extend(preview.aggregate_issues)
     candidate_evidence=set()
     for pair in preview.transfer_candidates:
@@ -61,15 +109,26 @@ def prepare(book,doc,content):
             movement=Movement(movement_id('plata',account,'document:'+identifier+':'+locator),account,'MXN',
                 row.posting_date,kind,row.amount.copy_abs(),Evidence(identifier,locator),origin,transfer)
             movements.append(movement)
-            plan['movements'].append(plain(movement)|dict(lane=lane,description=row.description,category=row.category,
+            movement_plan=plain(movement)|dict(lane=lane,description=row.description,category=row.category,
                 operation_date=str(row.operation_date),posting_date=str(row.posting_date),reference=row.reference,
-                outside_period=row.outside_period))
+                outside_period=row.outside_period)
+            if is_image:
+                line=ocr_by_line.get(row.line)
+                if line is None:
+                    plan['issues'].append('Falta vínculo entre movimiento Plata y línea OCR '+locator+'.')
+                else:movement_plan['ocr_evidence']={key:line.get(key) for key in ('id','text','confidence','box')}
+            plan['movements'].append(movement_plan)
         if not any(m.kind==Kind.WITHHOLDING and m.account==account for m in movements):
             if summary.isr_withheld_printed==0:
                 zero=Movement(movement_id('plata',account,'document:'+identifier+':isr-summary'),account,'MXN',
                     preview.period_end,Kind.WITHHOLDING,summary.isr_withheld_printed.copy_abs(),
                     Evidence(identifier,'resumen '+lane+': ISR retenido'))
-                movements.append(zero);plan['movements'].append(plain(zero)|dict(lane=lane,description='ISR cero publicado en resumen'))
+                movements.append(zero);zero_plan=plain(zero)|dict(lane=lane,description='ISR cero publicado en resumen')
+                if is_image:
+                    source_line=summary_line(lane,'ISR retenido',summary.isr_withheld_printed)
+                    if source_line:zero_plan['ocr_evidence']={key:source_line[1].get(key) for key in ('id','text','confidence','box')}
+                    else:plan['issues'].append('Falta evidencia OCR del ISR publicado en resumen '+lane+'.')
+                plan['movements'].append(zero_plan)
             else:plan['issues'].append('ISR Plata no nulo sin fila individual en '+lane+'.')
         selected=[m for m in movements if m.account==account]
         for label,reported,calculated in (

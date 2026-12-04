@@ -427,6 +427,14 @@ function showPlan(plan) {
   panel.append(el('h2',plan.status==='imported'?'Importación confirmada':plan.can_confirm?'Plan listo para confirmar':'Plan pendiente de resolver'));
   for(const issue of plan.issues)panel.append(el('p',issue,'alert'));
   for(const warning of plan.warnings)panel.append(el('p',warning,'footnote'));
+  if(plan.ocr_evidence) {
+    const evidence=el('details',undefined,'data-section');
+    evidence.append(el('summary','Consultar evidencia OCR del original'));
+    evidence.append(el('p',`Original ${plan.ocr_evidence.original_id} · ${plan.ocr_evidence.image_format||'imagen'} · OCR ${plan.ocr_evidence.languages||'sin idioma declarado'}`,'footnote'));
+    renderObject({lines:plan.ocr_evidence.lines},evidence);
+    const original=el('a','Abrir imagen original');original.href='/api/documents/'+plan.document_id+'/image';original.target='_blank';original.rel='noopener noreferrer';original.className='button';
+    evidence.append(original);panel.append(evidence);
+  }
   if(plan.audit_only) {
     panel.append(el('p','Vista de solo lectura del lote confirmado. La auditoría conserva los planes, evidencias y hashes de cada componente.','footnote'));
     const audit=el('details',undefined,'data-section');audit.open=true;audit.append(el('summary','Consultar planes confirmados, evidencias y hashes'));

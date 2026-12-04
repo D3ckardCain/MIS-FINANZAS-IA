@@ -1,6 +1,12 @@
 # Continuidad MIS FINANZAS-IA — 2026-12-04
 
-## Estado vigente y auditoría institucional
+## Estado vigente al iniciar el siguiente incremento
+
+- GitHub `main` avanzó mediante fast-forward al squash `e602e662f96a895a20c235610617e350812f8b59`, integración del PR #55. Actions #285 y la revisión Codex del HEAD `c8c2f349a09ad621e93e518a7283d0b83516ecb9` aprobaron suite, JavaScript, Chrome y capturas Nu; el hallazgo de tabla quedó corregido y resuelto.
+- El issue #56 sigue abierto para conectar Plata-imagen al plan financiero. Rama de trabajo aislada desde ese `main`: `codex/plata-image-import-20261204`. El incremento conserva ambos productos, controles del agregado y evidencia OCR; imagen parcial o OCR no confiable se mantiene pendiente.
+- El checkout principal y la rama de auditoría/documentación no se modificaron. Los ensayos locales usan el venv ya existente del proyecto, Tesseract 5.5.5/Leptonica 1.87.0 y modelos `eng`/`spa`; nada se añade a Git desde `.venv`.
+
+## Snapshot previo a PR #55 (histórico)
 
 - GitHub `main` está en `3ce737093925b5c796187ff8ee69e0766468ceac`, integración por squash del PR #54. Actions #282 y Codex Review aprobaron el HEAD exacto `6dcf648d7546fccaf64997816a84030c02d1f7cd`; los dos hallazgos de clasificación por subcadena y omisión de IVA del resumen quedaron corregidos y resueltos. Issue #53 cerrado; issue #24 sigue abierto para excepciones cripto.
 - La suite local Windows tuvo 827/828 por un reset de conexión en un test HTTP grande de Fondeadora; ese test y sus 33 pruebas de módulo pasan aislados. Actions aprobó la suite remota completa. Plata+libro: 47/47; Chrome Plata escritorio/móvil aprobado. El smoke de `iniciar.bat` en un clon aislado y con datos temporales devolvió HTTP 200; los datos se eliminaron. No se sincronizó ni se modificó el checkout principal divergente y con cambios locales.
@@ -47,9 +53,9 @@ Los apartados siguientes son snapshots anteriores a los merges descritos arriba;
 - El PR #2 es el PR cerrado de reinversión SuperTasas, no el pendiente cripto. El seguimiento cripto vigente es el issue #24, abierto. Dos anotaciones colocadas por error en PR #2 fueron editadas para corregir su destino; el resultado de Plata quedó registrado en PR #27.
 - Estado al corte de PR #27: Plata admitía solo conceptos normalizados. La rama de comisiones/IVA descrita al inicio amplía ese mapeo con filas explícitas y conciliadas; el registro histórico del PR #27 no se reescribe.
 
-## Siguiente paso
+## Trabajo en curso — issue #56
 
-En una rama nueva desde `3ce737093925b5c796187ff8ee69e0766468ceac`, integrar la imagen/OCR de Plata al plan financiero. Exigir OCR completo y revisable de ambos productos y resumen agregado, identidad inequívoca, evidencia por fila y conciliación exacta. Probar rechazo de foto parcial/ambigua, rollback, reintento/idempotencia y visualización escritorio/móvil. Mantener las otras instituciones sin imagen financiera y los casos cripto del issue #24 pendientes hasta incrementos separados con pruebas.
+La rama `codex/plata-image-import-20261204` parte del `main` remoto `e602e662f96a895a20c235610617e350812f8b59`; PR #57 propone HEAD actualizado tras resolver diferencias entre versiones OCR. Implementa una imagen completa de Plata en el plan financiero con OCR local, trazabilidad por fila y del original, revisión/confirmación atómica e idempotencia. La suite completa local aprobó 836/836; JavaScript y Chrome escritorio/móvil aprobaron con datos ficticios. Actions #287 mostró diferencias de confianza entre Tesseract 5.3/Ubuntu y 5.5/Windows; Actions #288 validó la evidencia pendiente pero reveló una prueba que no toleraba que el plan bloqueado careciera de hash de confirmación. Se ajustó la regresión para probar rechazo incluso cuando no existe plan confirmable. Pendientes Actions y revisión remota para el nuevo SHA. El smoke Windows usa `FINANZAS_TEST_PYTHON` con el `.venv`, pues el alias Windows Store `python3` devolvió `EACCES`. Límites: una sola imagen, otros bancos sin confirmación financiera desde imagen y PDFs escaneados multipágina sin soporte en este incremento.
 
 Repositorio: https://github.com/D3ckardCain/MIS-FINANZAS-IA
 

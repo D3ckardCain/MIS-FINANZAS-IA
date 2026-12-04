@@ -10,7 +10,8 @@ from .ledger import _sum
 
 _MONEY=r'[−-]?\s*\$\s*(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}'
 _DATE=r'\d{2}\s+\w{3}\s+\d{4}'
-_ROW=re.compile(r'^\s*('+_DATE+r')\s+('+_DATE+r')\s+(.+?)\s{2,}([A-Z]{3})\s+(\d+\.\d+)\s+(\S+)\s+(.*?)\s*$')
+_OCR_ROW=re.compile(r'^\s*('+_DATE+r')\s+('+_DATE+r')\s+(.+?)\s+([A-Z]{3})\s+(\d+\.\d+)\s+(\S+)\s+(.*?)\s*$')
+_PDF_ROW=re.compile(r'^\s*('+_DATE+r')\s+('+_DATE+r')\s+(.+?)\s{2,}([A-Z]{3})\s+(\d+\.\d+)\s+(\S+)\s+(.*?)\s*$')
 
 
 def money(raw):return Decimal(re.sub(r'[\s$,]','',raw).replace('−','-'))
@@ -158,8 +159,20 @@ class PlataReader:
         self.lane=lane
 
     def read_image(self,content,*,engine=None):
-        from .imaging import read_statement_image
-        return read_statement_image(content,'plata',self.lane,engine=engine)
+        from .imaging import LocalOcr,StatementImagePreview
+        from .readers import fold
+        evidence=(engine or LocalOcr()).read(content)
+        text='\n'.join(line.text for line in evidence.lines)
+        issues=list(evidence.issues);preview=None
+        identity=bool(re.search(r'banco plata',fold(text)))
+        if not identity:
+            issues.append('Identidad Plata ausente o no reconocida en la imagen.')
+        else:
+            try:preview=self.read_pages([text],evidence.document_id,ocr=True)
+            except ValueError as error:issues.append(str(error))
+        if preview is not None:issues.extend(preview.product.issues+preview.product.timing_issues+preview.aggregate_issues)
+        issues.append('Revisa la imagen original y cada línea OCR; confirmar requiere conciliación completa.')
+        return StatementImagePreview('plata',self.lane,evidence,identity,preview,tuple(dict.fromkeys(issues)))
 
     def read_pdf(self,content):
         from pypdf import PdfReader
@@ -171,7 +184,7 @@ class PlataReader:
         except PyPdfError as e:raise ReaderError('PDF Plata no legible') from e
         return self.read_pages(pages,sha256(content).hexdigest())
 
-    def read_pages(self,pages,identifier):
+    def read_pages(self,pages,identifier,*,ocr=False):
         pages=tuple(pages);text='\n'.join(pages)
         if 'banco plata' not in fold(text):raise ReaderError('Identidad Plata ausente')
         ranges=periods(text);accounts=set(re.findall(r'No\.\s*de Cuenta:\s*(\d+)',text))
@@ -217,7 +230,7 @@ class PlataReader:
                 if section is None:continue
                 if 'fecha de operacion' in c and 'fecha de cargo' in c and 'descripcion' in c:
                     desc_start=line.index('Descripción');desc_end=line.index('Moneda');continue
-                m=_ROW.match(line)
+                m=(_OCR_ROW if ocr else _PDF_ROW).match(line)
                 if m:
                     finish()
                     current=(parse_date(m[1]),parse_date(m[2]),[m[3].strip()],m[4],Decimal(m[5]),m[6],[m[7].strip()],pno,lno)
@@ -227,6 +240,13 @@ class PlataReader:
                 # Header/footer of a continuation page is not part of a movement.
                 if not line.strip() or c.startswith(('periodo','pagina','no. de cuenta:')) or re.fullmatch(r'\d+',c):continue
                 if current is not None:
+                    if ocr:
+                        matches=list(re.finditer(_MONEY,line))
+                        if len(matches)>1:raise ReaderError('Continuación OCR con varios importes Plata')
+                        fragment=line[:matches[0].start()].strip() if matches else line.strip()
+                        if fragment:current[2].append(fragment)
+                        if matches:current[6].append(matches[0][0])
+                        continue
                     if desc_start is None or desc_end is None:raise ReaderError('Columnas Plata no reconocidas')
                     money_matches=list(re.finditer(_MONEY,line))
                     description=line[max(0,desc_start-3):max(0,desc_end-2)].strip()
