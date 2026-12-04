@@ -89,6 +89,8 @@ jobs:
           node tests/browser_coverage_smoke.js mifel
           echo 'Chrome: cobertura Fondeadora por período'
           node tests/browser_coverage_smoke.js fondeadora
+          echo 'Chrome: cobertura DiDi por período'
+          node tests/browser_coverage_smoke.js didi
           echo 'Chrome smoke: tasas históricas'
           node --check tests/browser_rate_conditions_smoke.js
           node tests/browser_rate_conditions_smoke.js
