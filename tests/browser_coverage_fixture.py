@@ -18,6 +18,7 @@ from tests.test_book_nu import content as nu_content, review as nu_review
 from tests.test_book_hey import content as hey_content
 from tests.test_book_mifel import content as mifel_content
 from tests.test_book_didi import content as didi_content
+from tests.test_book_supertasas import content as supertasas_content
 from tests.test_book_bancoppel import content as bancoppel_content
 from tests.test_fondeadora_vault import statement as fondeadora_statement, review_for as fondeadora_review_for
 from finanzas.fondeadora_vault import _source_lines
@@ -71,7 +72,7 @@ def fondeadora_february_review(doc, data):
 work = tempfile.TemporaryDirectory(prefix="coverage-fixture-")
 path = Path(work.name) / "coverage.sqlite3"
 mode = sys.argv[1] if len(sys.argv) > 1 else ""
-if mode in ("plata", "openbank", "doopla", "fintual", "cetesdirecto", "yotepresto", "kapital", "alpaca", "nu", "hey", "mifel", "fondeadora", "didi", "bancoppel"):
+if mode in ("plata", "openbank", "doopla", "fintual", "cetesdirecto", "yotepresto", "kapital", "alpaca", "nu", "hey", "mifel", "fondeadora", "didi", "bancoppel", "supertasas"):
     if mode == "plata":
         periods = (
             (plata_content(), "Plata abril 2026 ficticio.pdf"),
@@ -107,6 +108,11 @@ if mode in ("plata", "openbank", "doopla", "fintual", "cetesdirecto", "yoteprest
         periods = (
             (kapital_content(month=8), "Kapital agosto 2026 ficticio.pdf"),
             (kapital_content(month=7), "Kapital julio 2026 ficticio.pdf"),
+        )
+    elif mode == "supertasas":
+        periods = (
+            (supertasas_content(next_period=True), "SuperTasas febrero 2026 ficticio.pdf"),
+            (supertasas_content(), "SuperTasas enero 2026 ficticio.pdf"),
         )
     elif mode == "bancoppel":
         periods = (
@@ -163,6 +169,8 @@ if mode in ("plata", "openbank", "doopla", "fintual", "cetesdirecto", "yoteprest
                 confirm_options["operation_review"] = nu_allocation
             if mode == "fondeadora":
                 confirm_options["fondeadora_investment_review"] = options["fondeadora_investment_review"]
+            if mode == "supertasas":
+                confirm_options["currency_confirmation"] = plan.get("currency_confirmation")
             book.confirm(doc["id"], revision=plan["revision"], plan_hash=plan["plan_hash"], **confirm_options)
 server = make_server(path, 0)
 print("TEST_URL=http://127.0.0.1:%s" % server.server_port, flush=True)
