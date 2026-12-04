@@ -25,6 +25,14 @@ def eligible(m,record):
     return category in _ALLOWED or bool(re.search(r'\b(spei|transferencia|traspaso)\b',text))
 
 
+def _fondeadora_internal_pair(out,out_record,inc,in_record):
+    return (out_record.get('institution')=='fondeadora' and in_record.get('institution')=='fondeadora'
+        and ((out_record.get('category')=='internal_transfer' and in_record.get('category')=='principal_in'
+              and out.kind==Kind.WITHDRAWAL and inc.kind==Kind.CONTRIBUTION)
+          or (out_record.get('category')=='principal_out' and in_record.get('category')=='internal_transfer'
+              and out.kind==Kind.WITHDRAWAL and inc.kind==Kind.CONTRIBUTION)))
+
+
 def _same_source(m,expected):
     return all(value==expected.get(key) for key,value in plain(m).items() if key not in ('origin','transfer_id'))
 
