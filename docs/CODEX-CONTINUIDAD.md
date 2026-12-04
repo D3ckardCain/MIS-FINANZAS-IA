@@ -10,7 +10,7 @@
 - PR #41 integró CETESdirecto en `main` como `36675d7b99b2644151d7fc089db535e5722245e1`. Actions #243 aprobó suite, JavaScript y Chrome; el smoke confirmó una cuenta de efectivo, dos períodos fuera de orden, dos evidencias abribles, escritorio/móvil y posiciones sin cuentas duplicadas. Codex revisó el HEAD `c80deaba6f1b34f3a1caa9878aa7d233ef6155f7` sin hallazgos.
 - PR #42 integró cobertura real YoTePresto en `main` como `6b70a7da762277b8cefe55bbb1c9737876354fc7`. Actions #246 aprobó suite, JavaScript y Chrome; verificó apertura explícitamente revisada, una cuenta de efectivo, dos períodos fuera de orden, originales abribles en escritorio/móvil y préstamos como observaciones. Codex revisó HEAD `16270409c7d2fff6a5642251ab55662366850cb9` sin hallazgos.
 - PR #43 integró cobertura real Kapital en `main` como `e22049a8f97071a0a48b194fd5294a0c032d7874`. Actions #249 aprobó suite, JavaScript y Chrome; el smoke confirmó una cuenta operativa, dos períodos fuera de orden, originales abribles y contratos como observaciones. Codex revisó HEAD `5753ab6c3d4182ff4e2a7d90438107ea0c410cf9` sin hallazgos.
-- Perfil aún sin smoke real de cobertura: Fintual USD bajo custodio técnico Alpaca; validar que aparezca como Fintual en USD, con una cuenta de efectivo y posiciones solo documentales.
+- La rama `codex/fintual-usd-coverage-smoke` valida que el perfil Alpaca quede agrupado bajo Fintual con cuenta USD única; Actions, Chrome y revisión del HEAD final están pendientes.
 - El issue #24 permanece abierto solo para pendientes cripto: puentes/conversiones, diferencias contradictorias o sin evidencia, redes/activos no modelados y fees cruzadas incompletas. Mantener primero la prioridad de carga y organización institucional.
 
 
