@@ -93,6 +93,8 @@ jobs:
           node tests/browser_coverage_smoke.js didi
           echo 'Chrome: cobertura real BanCoppel por período'
           node tests/browser_coverage_smoke.js bancoppel
+          echo 'Chrome: cobertura real SuperTasas por período'
+          node tests/browser_coverage_smoke.js supertasas
           echo 'Chrome smoke: tasas históricas'
           node --check tests/browser_rate_conditions_smoke.js
           node tests/browser_rate_conditions_smoke.js
