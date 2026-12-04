@@ -19,6 +19,7 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));const timeout=(p,ms=30000)=>Pro
    const sources=await ev('[...document.querySelectorAll(".coverage-source")].map(x=>x.textContent).join("|")');assert.match(sources,/Plata abril 2026 ficticio.pdf/);assert.match(sources,/Plata mayo 2026 ficticio.pdf/);
    await ev('document.querySelector(".coverage-source").click()');await until('document.querySelector("#detail-name")&&document.querySelector("#detail-name").textContent==="Plata abril 2026 ficticio.pdf"');await until('busy===false');
    await ev('document.querySelector("#book-nav").click()');await until('busy===false&&!document.querySelector("#book").hidden&&document.querySelector(".coverage-panel")');
+   fs.mkdirSync('artifacts',{recursive:true});fs.writeFileSync('artifacts/plata-coverage-desktop.png',Buffer.from((await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
    await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await delay(150);
    const size=await ev('({w:innerWidth,s:document.documentElement.scrollWidth,p:document.querySelector(".coverage-panel").getBoundingClientRect().width})');assert.ok(size.s<=size.w+1,JSON.stringify(size));assert.ok(size.p>0&&size.p<=size.w+1,JSON.stringify(size));
    fs.mkdirSync('artifacts',{recursive:true});fs.writeFileSync('artifacts/plata-coverage-mobile.png',Buffer.from((await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
