@@ -17,7 +17,8 @@
 - No se probó `iniciar.bat` ni se sincronizó el checkout divergente en esta actualización; la validación de este incremento fue remota. No afirmar estado de arranque local.
 - PR #46 HEAD `e8c27aeffa02635d4c1001800df09e4e68961d26`, integrado como `04a94b3f13c815b04e9df6d328332ce0b8c192e2`; Actions #261 aprobó 825 pruebas, JS y todos los Chrome desktop/móvil; review sin hallazgos. Push #262 se canceló por concurrencia de commits documentales; no invalida Actions del HEAD del PR.
 - PR #47 Mifel HEAD final `e740b7c00879d78d2e40f06fa4b3e43f07d8ad48`, integrado como `30f084814e2de3b5a2ed1bfbfbf377fece5424b2`. Actions #267 aprobó 825 pruebas, JavaScript y todos los Chrome desktop/móvil; Mifel mostró una cuenta compartida, julio/agosto fuera de orden, dos originales abribles y móvil. Review Codex del mismo SHA sin hallazgos. El primer run #266 detectó que el modo no se enviaba al fixture; corregido, respondido y resuelto.
-- Siguiente: cubrir los perfiles restantes sin smoke Chrome de dos períodos (prioridad: Fondeadora por componente Bóveda/Apartados, después DiDi/BanCoppel y SuperTasas). No ampliar cripto excepcional antes de terminar la organización institucional; issue #24 sigue abierto para pendientes cripto.
+- Incremento en curso desde main `56f862ed9817680846fb758fbc0adeb67f4957a1`, rama `codex/fondeadora-period-coverage-smoke`: agrega un período adicional sintético para el mismo Apartado, mantiene saldo/identidad con Decimal y exige citas de bruto/ISR; añade aceptación de cobertura Chrome desktop/móvil. Validación pendiente.
+- Siguiente, si Mifel/Fondeadora quedan validados: cubrir DiDi/BanCoppel y SuperTasas en Chrome antes de ampliar excepciones cripto; issue #24 sigue abierto.
 
 
 ## Histórico conservado

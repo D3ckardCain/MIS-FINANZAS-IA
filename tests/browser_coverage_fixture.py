@@ -17,11 +17,59 @@ from tests.test_book_alpaca import content as alpaca_content
 from tests.test_book_nu import content as nu_content, review as nu_review
 from tests.test_book_hey import content as hey_content
 from tests.test_book_mifel import content as mifel_content
+from tests.test_fondeadora_vault import statement as fondeadora_statement, review_for as fondeadora_review_for
+from finanzas.fondeadora_vault import _source_lines
+from tests.test_openbank import synthetic_pdf
+
+def fondeadora_february():
+    head = """Fondea Technologies S.A. de C.V. S.F.P.
+Estado de inversión Apartado a 30 dias
+Febrero 1-Febrero 28, 2026 (28 días)
+CLABE interbancaria 111111111111111111
+Referencia de producto REF-BOVEDA-001
+MXN
+Capital inicial $104.00
+Rendimiento bruto total $5.00
+ISR retenido total $1.00
+Capital final $108.00
+"""
+    rows = """Fecha Descripción Importe
+28/02/2026 Rendimiento bruto $5.00
+28/02/2026 ISR retenido $1.00
+"""
+    return synthetic_pdf([head, rows])
+
+
+def fondeadora_february_review(doc, data):
+    source = _source_lines(doc, data)
+    def evidence(fragment, amount):
+        for page_number, lines in enumerate(source, 1):
+            for line_number, line in enumerate(lines, 1):
+                if fragment.casefold() in line.casefold():
+                    return {"amount": amount, "quote": line.strip(),
+                            "locator": f"pagina {page_number}, linea {line_number}"}
+        raise AssertionError("Fixture Fondeadora sin evidencia: " + fragment)
+    return {
+        "intent": "investment_statement", "product_name": "Apartado a 30 dias",
+        "account_reference": "REF-BOVEDA-001", "period_start": "2026-02-01",
+        "period_end": "2026-02-28", "ownership_confirmed": True, "complete_review": True,
+        "opening": evidence("Capital inicial", "104.00"),
+        "closing": evidence("Capital final", "108.00"),
+        "interest_total": evidence("Rendimiento bruto total", "5.00"),
+        "withholding_total": evidence("ISR retenido total", "1.00"),
+        "rows": [
+            {"kind": "interest", "effective_date": "2026-02-28",
+             **evidence("28/02/2026 Rendimiento bruto", "5.00")},
+            {"kind": "withholding", "effective_date": "2026-02-28",
+             **evidence("28/02/2026 ISR retenido", "1.00")},
+        ],
+    }
+
 
 work = tempfile.TemporaryDirectory(prefix="coverage-fixture-")
 path = Path(work.name) / "coverage.sqlite3"
 mode = sys.argv[1] if len(sys.argv) > 1 else ""
-if mode in ("plata", "openbank", "doopla", "fintual", "cetesdirecto", "yotepresto", "kapital", "alpaca", "nu", "hey", "mifel"):
+if mode in ("plata", "openbank", "doopla", "fintual", "cetesdirecto", "yotepresto", "kapital", "alpaca", "nu", "hey", "mifel", "fondeadora"):
     if mode == "plata":
         periods = (
             (plata_content(), "Plata abril 2026 ficticio.pdf"),
@@ -58,6 +106,11 @@ if mode in ("plata", "openbank", "doopla", "fintual", "cetesdirecto", "yoteprest
             (kapital_content(month=8), "Kapital agosto 2026 ficticio.pdf"),
             (kapital_content(month=7), "Kapital julio 2026 ficticio.pdf"),
         )
+    elif mode == "fondeadora":
+        periods = (
+            (fondeadora_february(), "Fondeadora Apartado febrero 2026 ficticio.pdf"),
+            (fondeadora_statement(), "Fondeadora Apartado enero 2026 ficticio.pdf"),
+        )
     elif mode == "mifel":
         periods = (
             (mifel_content(august=True), "Mifel agosto 2026 ficticio.pdf"),
@@ -83,6 +136,10 @@ if mode in ("plata", "openbank", "doopla", "fintual", "cetesdirecto", "yoteprest
             doc = inbox.upload(data, filename)
             opening = ("29.84" if "febrero" in filename else "10.00") if mode == "yotepresto" else None
             options = {"cash_opening_confirmation": opening} if opening is not None else {}
+            if mode == "fondeadora":
+                review = (fondeadora_february_review(doc, data) if "febrero" in filename else
+                          fondeadora_review_for(doc, data))
+                options["fondeadora_investment_review"] = review
             nu_allocation = nu_review(doc, next_period="febrero" in filename) if mode == "nu" else None
             if nu_allocation is not None:
                 options["operation_review"] = nu_allocation
@@ -92,6 +149,8 @@ if mode in ("plata", "openbank", "doopla", "fintual", "cetesdirecto", "yoteprest
             confirm_options = {"cash_opening_confirmation": plan.get("cash_opening_confirmation")} if mode == "yotepresto" else {}
             if nu_allocation is not None:
                 confirm_options["operation_review"] = nu_allocation
+            if mode == "fondeadora":
+                confirm_options["fondeadora_investment_review"] = options["fondeadora_investment_review"]
             book.confirm(doc["id"], revision=plan["revision"], plan_hash=plan["plan_hash"], **confirm_options)
 server = make_server(path, 0)
 print("TEST_URL=http://127.0.0.1:%s" % server.server_port, flush=True)
