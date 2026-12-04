@@ -63,6 +63,24 @@ Ene 06  Apartado a 30 días  -$50.00
 
 
 class FondeadoraTests(unittest.TestCase):
+    def test_explicit_commission_is_classified_and_must_match_published_total(self):
+        pages=statement(explained=True)
+        pages[0]=pages[0].replace('Depósitos $100.00','Depósitos $105.00').replace(
+            'Comisiones totales $0.00','Comisiones totales $5.00')
+        pages[1]=pages[1].replace('$0.00  $100.00  $100.00','$0.00  $105.00  $105.00').replace(
+            '$100.00  $0.00  $0.00','$100.00  $0.00  $5.00')
+        pages[1]=pages[1].replace('2/2\n','04/01/2026  Comisión por servicio  $5.00  $0.00  $0.00\n2/2\n')
+        accepted=FondeadoraReader().read_pages(pages,'fee')
+        self.assertTrue(accepted.reconciled,(accepted.issues,accepted.detail_issues))
+        self.assertEqual(accepted.entries[-1].category,'commission')
+        self.assertEqual(FondeadoraReader().read_pages(
+            [pages[0],pages[1].replace('Comisión por servicio','Transferencia a Comisión Federal de Electricidad')],
+            'recipient').entries[-1].category,'transfer_unmatched')
+        pages[0]=pages[0].replace('Comisiones totales $5.00','Comisiones totales $6.00')
+        rejected=FondeadoraReader().read_pages(pages,'fee-mismatch')
+        self.assertFalse(rejected.reconciled)
+        self.assertTrue(any('Comisiones' in issue for issue in rejected.issues))
+
     def test_internal_transfer_not_explained_by_summary_remains_pending(self):
         r = FondeadoraReader().read_pages(statement(), "synthetic")
         self.assertTrue(r.detail_reconciled, r.detail_issues)

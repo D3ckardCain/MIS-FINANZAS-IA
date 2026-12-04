@@ -115,6 +115,8 @@ class FondeadoraPreview:
 
 def category(description):
     text = compact(description)
+    if text.startswith(("comisionpor", "comisionde", "cargoporcomision", "cargodecomision")):
+        return "commission"
     if text.startswith("traspasoentrecuentasfondea"):
         return "internal_transfer"
     if text.startswith("apartadoa"):
@@ -257,6 +259,8 @@ class FondeadoraReader:
                 check("Cargos del detalle frente a conceptos del resumen no coinciden",
                       _sum((summary.withdrawals_or_spending, summary.purchases, summary.commissions, summary.withholding)),
                       _sum(e.debit for e in entries if e.debit is not None), issues)
+                check("Comisiones del detalle frente al total publicado no coinciden", summary.commissions,
+                      _sum(e.debit for e in entries if e.category == "commission" and e.debit is not None), issues)
         elif movement_table:
             check("Depósitos del reporte no coinciden con entradas identificadas", summary.deposits,
                   _sum(e.credit for e in entries if e.category == "deposit_unmatched" and e.credit is not None), issues)

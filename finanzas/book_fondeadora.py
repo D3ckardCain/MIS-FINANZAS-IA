@@ -25,8 +25,9 @@ def prepare(book,doc,content,*,currency_confirmation=None,investment_review=None
         plan['issues'].append('El reporte no acredita apertura/cierre ni rendimiento/ISR: se conserva como evidencia, sin convertir campos ausentes en cero.');return plan,()
     if not preview.reconciled:
         plan['issues'].extend(dict.fromkeys(preview.issues+preview.detail_issues));return plan,()
-    if any(getattr(summary,key) is None or getattr(summary,key)!=0 for key in ('interest','withholding','commissions','purchases')):
-        plan['issues'].append('Interés, ISR, comisiones o compras requieren mapeo de filas específico; este formato operativo admite esos conceptos solo con cero publicado.');return plan,()
+    if summary.commissions is None or summary.commissions<0 or any(
+        getattr(summary,key) is None or getattr(summary,key)!=0 for key in ('interest','withholding','purchases')):
+        plan['issues'].append('Interés, ISR y compras requieren mapeo específico; las comisiones requieren total publicado no negativo y detalle exacto.');return plan,()
     if preview.currency_markers and set(preview.currency_markers)!={'MXN'}:
         plan['issues'].append('Moneda distinta o contradictoria: la revisión manual no puede sobrescribir la moneda publicada.');return plan,()
     if currency_confirmation not in (None,'MXN'):
@@ -49,12 +50,18 @@ def prepare(book,doc,content,*,currency_confirmation=None,investment_review=None
         previous=row.effective_date
         if row.debit is None or row.credit is None or (row.debit>0)==(row.credit>0):
             plan['issues'].append('Cargo/abono sin sentido único: '+locator);continue
-        if row.category not in ('deposit_unmatched','transfer_unmatched','internal_transfer','term_transfer'):
-            plan['issues'].append('Concepto Fondeadora sin normalización: '+locator);continue
         outgoing=row.debit>0
+        if row.category=='commission':
+            if not outgoing or row.credit!=0:
+                plan['issues'].append('Comisión Fondeadora debe estar acreditada como cargo separado: '+locator);continue
+            kind=Kind.FEE;value=row.debit;origin=None
+        elif row.category in ('deposit_unmatched','transfer_unmatched','internal_transfer','term_transfer'):
+            kind=Kind.WITHDRAWAL if outgoing else Kind.CONTRIBUTION
+            value=row.debit if outgoing else row.credit;origin=Origin.UNKNOWN
+        else:
+            plan['issues'].append('Concepto Fondeadora sin normalización: '+locator);continue
         movement=Movement(movement_id('fondeadora',account,'document:'+identifier+':'+locator),account,'MXN',row.effective_date,
-            Kind.WITHDRAWAL if outgoing else Kind.CONTRIBUTION,row.debit if outgoing else row.credit,
-            Evidence(identifier,locator),Origin.UNKNOWN)
+            kind,value,Evidence(identifier,locator),origin)
         movements.append(movement)
         record=plain(movement)|dict(lane='debit',category=row.category,description=row.description)
         plan['movements'].append(record)
@@ -67,7 +74,8 @@ def prepare(book,doc,content,*,currency_confirmation=None,investment_review=None
     for label,reported,calculated in (
         ('Cierre',summary.final,_sum((summary.initial,*(m.signed_amount for m in movements)))),
         ('Depósitos',summary.deposits,_sum(m.amount for m in movements if m.kind==Kind.CONTRIBUTION)),
-        ('Retiros',summary.withdrawals_or_spending,_sum(m.amount for m in movements if m.kind==Kind.WITHDRAWAL))):
+        ('Retiros',summary.withdrawals_or_spending,_sum(m.amount for m in movements if m.kind==Kind.WITHDRAWAL)),
+        ('Comisiones',summary.commissions,_sum(m.amount for m in movements if m.kind==Kind.FEE))):
         if reported!=calculated:plan['issues'].append(label+' Fondeadora no coincide tras normalizar; no se ajusta el saldo.')
     plan['reported_terms']={key:plain(getattr(summary,key)) for key in ('annual_rate_reported','gat_nominal','gat_real')}
     plan['issuer_printed']=preview.issuer_printed
