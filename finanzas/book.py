@@ -5,7 +5,7 @@ permite incorporar meses fuera de orden sin duplicar aperturas ni inventar
 movimientos durante huecos de cobertura.
 """
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -169,7 +169,7 @@ class FinancialBook:
         if doc['result']['institution']=='bancoppel' and doc['result']['format']=='pdf':
             from .book_bancoppel import prepare
             return prepare(self,doc,content)
-        if doc['result']['institution']=='mifel' and doc['result']['format']=='pdf':
+        if doc['result']['institution']=='mifel' and doc['result']['format'] in ('pdf','image'):
             return self._mifel_plan(doc,content)
         identifier=doc['id']
         plan=dict(document_id=identifier, revision=doc['revision'], status='blocked', can_confirm=False,
@@ -256,16 +256,54 @@ class FinancialBook:
         return plan,tuple(movements)
 
     def _mifel_plan(self, doc, content):
-        from .mifel import MifelReader
+        from .mifel import MifelReader, split_image_ocr_pages
         identifier=doc['id']
         plan=dict(document_id=identifier,institution='mifel',revision=doc['revision'],status='blocked',can_confirm=False,
                   issues=[],warnings=[],periods=[],movements=[],transfers=[],payment_groups=[])
+        is_image=doc['result'].get('format')=='image'
+        ocr_lines=[];second_page_start=0
+        if is_image:
+            source=doc['result'].get('ocr') or {}
+            ocr_lines=source.get('lines') or []
+            plan['source_format']='image_ocr'
+            if not ocr_lines:
+                plan['issues'].append('La imagen no conserva líneas OCR revisables; no se interpreta como estado vacío.')
+                return plan,()
+            if source.get('document_id')!=identifier or sha256(content).hexdigest()!=identifier:
+                plan['issues'].append('La evidencia OCR Mifel no corresponde al original cargado.')
+                return plan,()
+            plan['ocr_evidence']={'original_id':identifier,'image_format':source.get('image_format'),
+                'original_size':source.get('original_size'),'working_size':source.get('working_size'),
+                'orientation_applied':source.get('orientation_applied'),'languages':source.get('languages'),
+                'issues':source.get('issues',[]),'lines':ocr_lines}
+            if source.get('issues'):
+                plan['issues'].extend(source['issues'])
+            for line in ocr_lines:
+                try:confidence=Decimal(str(line['confidence']))
+                except (KeyError,InvalidOperation,TypeError):
+                    plan['issues'].append('Falta confianza verificable en una línea OCR.');continue
+                if not confidence.is_finite() or confidence<Decimal('85'):
+                    plan['issues'].append('Confianza OCR insuficiente en '+str(line.get('id','línea desconocida'))+'.')
+            if plan['issues']:
+                plan['issues']=list(dict.fromkeys(plan['issues']))
+                return plan,()
         # Las dos pestañas describen una misma cuenta remunerada, no dos cuentas.
         for lane in ('debit','investments'):
             view=doc['result']['views'].get(lane,{})
-            if view.get('status')!='extracted' or view.get('mode')!='specialized':
-                plan['issues'].append('Mifel requiere ambas vistas específicas de la cuenta compartida.');return plan,()
-        try: preview=MifelReader('investments').read_pdf(content)
+            required_mode='ocr' if is_image else 'specialized'
+            if view.get('status')!='extracted' or view.get('mode')!=required_mode:
+                plan['issues'].append('Mifel requiere ambas vistas completas de la cuenta compartida.');return plan,()
+            if is_image and not view.get('reconciled'):
+                details=[issue for issue in view.get('issues',[]) if 'OCR no autoriza importación' not in issue]
+                plan['issues'].extend(details or ['Una vista OCR Mifel no concilia con el estado completo.'])
+        if plan['issues']:
+            plan['issues']=list(dict.fromkeys(plan['issues']))
+            return plan,()
+        try:
+            if is_image:
+                image_pages,second_page_start=split_image_ocr_pages([line.get('text','') for line in ocr_lines])
+                preview=MifelReader('investments').read_pages(image_pages,identifier,ocr=True)
+            else:preview=MifelReader('investments').read_pdf(content)
         except ValueError as error:
             plan['issues'].append(str(error));return plan,()
         if not preview.reconciled:
@@ -280,8 +318,38 @@ class FinancialBook:
         plan['periods'].append(period)
         self._check_period(plan,period)
         movements=[];zero_interest=[]
+        ocr_by_line={index:line for index,line in enumerate(ocr_lines,1)}
+        def source_line_number(page,line):
+            if page==1:return line
+            if page==2:return second_page_start+line
+            return None
+        def ocr_line_for(page,line):
+            number=source_line_number(page,line)
+            return (number,ocr_by_line.get(number)) if number is not None else (None,None)
+        def ocr_payload(line):
+            return {key:line.get(key) for key in ('id','text','confidence','box')} if line else None
+        if is_image:
+            def published_line(label,values):
+                tokens=[format(value,'f') for value in values]
+                matches=[(number,line) for number,line in ocr_by_line.items()
+                    if label in line.get('text','').casefold() and all(token in line.get('text','') for token in tokens)]
+                return matches[0][1] if len(matches)==1 else None
+            checks=(
+                ('saldo_inicial','saldo inicial',(preview.summary.initial,)),
+                ('saldo_corte','saldo a fecha de corte',(preview.summary.final,)),
+                ('retiros_y_depositos','suma de retiros y depósitos',(preview.summary.withdrawals,preview.summary.credits)),
+                ('interes_e_isr_publicados','cuenta a la vista',(preview.summary.gross_interest,preview.summary.withholding)))
+            plan['summary_ocr_evidence']={}
+            for key,label,values in checks:
+                line=published_line(label,values)
+                if line is None:
+                    plan['issues'].append('Evidencia OCR ausente o ambigua para '+label+' Mifel.')
+                else:plan['summary_ocr_evidence'][key]=ocr_payload(line)
         for row in preview.entries:
-            locator=f'pagina {row.page}, linea {row.line}'
+            source_number,source_line=ocr_line_for(row.page,row.line) if is_image else (None,None)
+            locator=f'imagen OCR, linea {source_number}' if is_image else f'pagina {row.page}, linea {row.line}'
+            if is_image and source_line is None:
+                plan['issues'].append('Falta vínculo entre movimiento Mifel y línea OCR '+locator+'.');continue
             origin=None
             if row.category=='interest_paid': kind=Kind.INTEREST;value=row.credit
             elif row.category=='withholding': kind=Kind.WITHHOLDING;value=row.debit
@@ -294,7 +362,9 @@ class FinancialBook:
             if value is None:
                 plan['issues'].append('Importe Mifel sin columna acreditada: '+locator);continue
             if value==0 and kind==Kind.INTEREST:
-                zero_interest.append(dict(reference=row.reference,effective_date=str(row.effective_date),locator=locator))
+                observation=dict(reference=row.reference,effective_date=str(row.effective_date),locator=locator)
+                if is_image:observation['ocr_evidence']=ocr_payload(source_line)
+                zero_interest.append(observation)
                 continue
             if value==0 and kind!=Kind.WITHHOLDING:
                 plan['issues'].append('Transferencia Mifel de importe cero requiere revisión: '+locator);continue
@@ -303,16 +373,32 @@ class FinancialBook:
             movement=Movement(movement_id('mifel',account,reference),account,preview.summary.unit,row.effective_date,
                 kind,value,Evidence(identifier,locator),origin)
             movements.append(movement)
-            plan['movements'].append(plain(movement)|dict(lane='investments',shared_account=True,
+            movement_plan=plain(movement)|dict(lane='investments',shared_account=True,
                 reference=row.reference,description=row.description_printed,
-                accrual_start=plain(row.accrual_start),accrual_end=plain(row.accrual_end)))
+                accrual_start=plain(row.accrual_start),accrual_end=plain(row.accrual_end))
+            if is_image:movement_plan['ocr_evidence']=ocr_payload(source_line)
+            plan['movements'].append(movement_plan)
         if not any(m.kind==Kind.WITHHOLDING for m in movements) and preview.summary.withholding==0:
             zero=Movement(movement_id('mifel',account,'period:'+period['start']+':'+period['end']+':isr-summary'),
                 account,preview.summary.unit,preview.period_end,Kind.WITHHOLDING,Decimal('0'),
                 Evidence(identifier,'resumen cuenta remunerada: ISR retenido'))
             movements.append(zero)
-            plan['movements'].append(plain(zero)|dict(lane='investments',shared_account=True,description='ISR cero publicado en resumen'))
-        plan['payment_groups']=plain(preview.income_groups)
+            zero_plan=plain(zero)|dict(lane='investments',shared_account=True,description='ISR cero publicado en resumen')
+            if is_image:
+                evidence=plan.get('summary_ocr_evidence',{}).get('interes_e_isr_publicados')
+                if evidence:zero_plan['ocr_evidence']=evidence
+            plan['movements'].append(zero_plan)
+        plan['payment_groups']=[]
+        for group in preview.income_groups:
+            group_plan=plain(group)
+            if is_image:
+                linked=[]
+                for page,line in group.source_lines:
+                    number,source_line=ocr_line_for(page,line)
+                    if source_line is None:plan['issues'].append('Falta evidencia OCR para grupo de rendimiento Mifel.')
+                    else:linked.append(ocr_payload(source_line))
+                group_plan['ocr_evidence']=linked
+            plan['payment_groups'].append(group_plan)
         plan['zero_interest_observations']=zero_interest
         plan['reported_terms']={key:plain(getattr(preview.summary,key)) for key in
             ('annual_rate_reported','gat_nominal','gat_real','average_balance')}

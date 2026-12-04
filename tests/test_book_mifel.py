@@ -1,13 +1,18 @@
 """Mifel al ledger: una cuenta compartida, cobro/ISR/rangos distintos."""
 from datetime import date
 from decimal import Decimal
+from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 import tempfile
 import unittest
+import re
 from unittest.mock import patch
+from PIL import Image, ImageDraw, ImageFont
 
 from finanzas.book import FinancialBook
 from finanzas.intake import Inbox
+from finanzas.imaging import ImageEvidence, OcrLine
 from finanzas.ledger import Kind, Origin
 from tests import test_intake
 from tests.test_book import content as openbank_content
@@ -33,6 +38,33 @@ def content(*, august=False, transfers=False, zero=False, zero_interest=False, e
     return synthetic_pdf(texts)
 
 
+def image_content(*, low_confidence=False, omit_section=False, variant=0):
+    source='\n'.join(statement())
+    lines=[re.sub(r'\s{2,}','  ',line.replace('–','-')) for line in source.splitlines() if line.strip()]
+    if omit_section:
+        lines=[line for line in lines if 'Rendimientos y valuación de productos' not in line]
+    width=4800;line_height=58;height=max(1200,40+len(lines)*line_height)
+    image=Image.new('RGB',(width,height),'white');draw=ImageDraw.Draw(image)
+    font=None
+    for candidate in ('DejaVuSans.ttf','C:/Windows/Fonts/arial.ttf','C:/Windows/Fonts/consola.ttf'):
+        try:font=ImageFont.truetype(candidate,36);break
+        except OSError:continue
+    if font is None:font=ImageFont.load_default()
+    for index,line in enumerate(lines):draw.text((24,8+index*line_height),line,font=font,fill='black')
+    if variant:draw.point((width-variant-2,height-2),fill='black')
+    output=BytesIO();image.save(output,format='PNG');data=output.getvalue();identifier=sha256(data).hexdigest()
+    confidence=Decimal('40') if low_confidence else Decimal('99')
+    evidence=ImageEvidence(identifier,(width,height),(width,height),False,'PNG','eng',
+        tuple(OcrLine(f'{identifier}-{index}',line,confidence,(24,8+index*line_height,4300,42))
+              for index,line in enumerate(lines,1)),
+        ('Baja confianza OCR: línea sintética',) if low_confidence else ())
+    class FixedImageEngine:
+        def read(self,content):
+            if sha256(content).hexdigest()!=identifier:raise AssertionError('El original de prueba cambió')
+            return evidence
+    return data,FixedImageEngine()
+
+
 class MifelBookTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
@@ -42,6 +74,11 @@ class MifelBookTests(unittest.TestCase):
 
     def upload(self,data):
         with Inbox(self.path) as inbox:return inbox.upload(data,'ejemplo-ficticio.pdf')
+
+    def upload_image(self,**options):
+        data,engine=image_content(**options)
+        with Inbox(self.path) as inbox:
+            return inbox.upload(data,'Mifel estado ficticio.png',institution='mifel',engine=engine)
 
     def confirm(self,doc=None):
         doc=doc or self.doc;plan=self.book.preview(doc['id'])
@@ -155,6 +192,66 @@ class MifelBookTests(unittest.TestCase):
         self.assertEqual(self.book.store.load_ledger().movements,())
         self.assertEqual(self.book.store.review_history(self.doc['id']),())
         self.confirm()
+
+    def test_complete_image_keeps_row_and_summary_ocr_evidence_and_reopens_idempotently(self):
+        doc=self.upload_image();plan=self.book.preview(doc['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.assertEqual(plan['source_format'],'image_ocr')
+        self.assertEqual(set(plan['summary_ocr_evidence']),{
+            'saldo_inicial','saldo_corte','retiros_y_depositos','interes_e_isr_publicados'})
+        self.assertTrue(all(move['ocr_evidence']['text'] for move in plan['movements']))
+        self.assertEqual(len(plan['payment_groups'][0]['ocr_evidence']),2)
+        self.confirm(doc)
+        retry=self.book.confirm(doc['id'],revision=plan['revision'],plan_hash=plan['plan_hash'])
+        self.assertTrue(retry['duplicate'])
+        ledger=self.book.store.load_ledger()
+        self.assertEqual(ledger.interest_received('MXN'),Decimal('3.00'))
+        self.assertEqual(ledger.withholding_recorded('MXN'),Decimal('0.30'))
+        self.assertEqual(ledger.external_contributions('MXN'),0)
+        with FinancialBook(self.path) as reopened:
+            saved=reopened.confirmed_plan(doc['id'])
+            self.assertEqual(saved['ocr_evidence'],plan['ocr_evidence'])
+            self.assertEqual(saved['movements'][0]['ocr_evidence'],plan['movements'][0]['ocr_evidence'])
+            self.assertEqual(len(reopened.summary()['accounts']),1)
+
+    def test_real_local_ocr_confirms_complete_fictional_image(self):
+        data,_=image_content()
+        with Inbox(self.path) as inbox:
+            doc=inbox.upload(data,'Mifel estado completo ficticio.png',institution='mifel')
+        plan=self.book.preview(doc['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.assertEqual(plan['source_format'],'image_ocr')
+        self.assertGreaterEqual(len(plan['ocr_evidence']['lines']),30)
+        result=self.confirm(doc)
+        self.assertFalse(result['duplicate'])
+        self.assertEqual(len(self.book.store.load_ledger().movements),2)
+
+    def test_incomplete_or_low_confidence_image_stays_pending_without_ledger_writes(self):
+        for options in ({'omit_section':True},{'low_confidence':True}):
+            with self.subTest(options=options):
+                doc=self.upload_image(**options);plan=self.book.preview(doc['id'])
+                self.assertFalse(plan['can_confirm'])
+                self.assertTrue(plan['issues'])
+                self.assertEqual(self.book.store.load_ledger().movements,())
+        self.assertEqual(self.book.summary()['documents'],0)
+
+    def test_image_period_conflict_blocks_second_original(self):
+        self.confirm(self.upload_image())
+        doc=self.upload_image(variant=1);plan=self.book.preview(doc['id'])
+        self.assertFalse(plan['can_confirm'])
+        self.assertTrue(any('superpuesto' in issue for issue in plan['issues']),plan['issues'])
+        self.assertEqual(self.book.summary()['documents'],1)
+
+    def test_image_confirmation_rolls_back_and_retries_as_one_batch(self):
+        doc=self.upload_image();original=self.book.store.record_many
+        def fail(movements):
+            original(movements);raise ValueError('Fallo de prueba tras guardar movimientos OCR')
+        with patch.object(self.book.store,'record_many',side_effect=fail):
+            with self.assertRaises(ValueError):self.confirm(doc)
+        self.assertEqual(self.book.summary()['documents'],0)
+        self.assertEqual(self.book.store.load_ledger().movements,())
+        self.assertEqual(self.book.store.review_history(doc['id']),())
+        self.confirm(doc)
 
     def test_openbank_and_mifel_coexist_without_account_or_institution_collisions(self):
         self.confirm();self.confirm(self.upload(openbank_content()))

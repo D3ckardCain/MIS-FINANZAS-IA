@@ -11,10 +11,36 @@ from .ledger import _sum
 from .readers import ReaderError, fold, periods
 
 _AMT=r"(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}"
-_ROW=re.compile(r"^[ \t]*(\d{2}/\d{2}/\d{4})[ \t]+([A-Z][A-Z0-9]*-\d+)[ \t]+",re.M)
+_ROW=re.compile(r"^[ \t]*(\d{2}/\d{2}/\d{4})[ \t]+([A-Z][A-Z0-9]*-\d+)[ \t]+",re.M|re.I)
 
 
 def amount(text):return Decimal(text.replace(",",""))
+
+
+def _image_label(text,key):
+    target=re.sub(r"[^a-z0-9]+"," ",fold(key)).strip()
+    matches=[]
+    for line in text.splitlines():
+        normalized=re.sub(r"[^a-z0-9]+"," ",fold(line)).strip()
+        if not normalized.startswith(target):continue
+        values=re.findall(_AMT,line)
+        if len(values)==1:matches.append(values[0])
+        elif values:raise ReaderError("Resumen Mifel incompleto o ambiguo: "+key)
+    if len(matches)!=1:raise ReaderError("Resumen Mifel incompleto o ambiguo: "+key)
+    return amount(matches[0])
+
+
+def split_image_ocr_pages(lines):
+    """Reconstruct the two published Mifel sections from one complete OCR image."""
+    lines=tuple(line for line in lines if isinstance(line,str) and line.strip())
+    markers=[index for index,line in enumerate(lines)
+             if "rendimientos y valuacion de productos" in fold(line)]
+    if len(markers)!=1:
+        raise ReaderError("Imagen Mifel: se requiere el estado completo con una sola sección de rendimientos")
+    split=markers[0]
+    if split==0 or split>=len(lines)-1:
+        raise ReaderError("Imagen Mifel incompleta: resumen o detalle de movimientos ausente")
+    return ("\n".join(lines[:split]),"\n".join(lines[split:])),split
 
 
 def label(text,key,percent=False):
@@ -132,45 +158,72 @@ class MifelReader:
         except PyPdfError as error:raise ReaderError("PDF Mifel no legible") from error
         return self.read_pages(pages,sha256(content).hexdigest(),raw_pages=raw)
 
-    def read_pages(self,pages,identifier,*,raw_pages=None):
+    def read_pages(self,pages,identifier,*,raw_pages=None,ocr=False):
         pages=tuple(pages);raw_pages=tuple(raw_pages) if raw_pages is not None else pages
         text="\n".join(pages)
         if not pages or "banca mifel" not in fold(text) or "pesos mexicanos" not in fold(text):
             raise ReaderError("Identidad Mifel/MXN ausente")
         if len(pages)!=len(raw_pages):raise ReaderError("Extracciones Mifel no compatibles")
         ranges=periods(raw_pages[0])
-        accounts=set(re.findall(r"Detalles de la Cuenta a la vista\s+(\d+)",text))
+        accounts=set(re.findall(r"Detalles de la Cuenta a la vista\s+(\d+)",text,re.I))
         if len(ranges)!=1 or len(accounts)!=1:raise ReaderError("Cuenta/período Mifel ausente o ambiguo")
         start,end=ranges[0];fingerprint=sha256(("mifel:"+accounts.pop()).encode()).hexdigest()
         first=pages[0];issues=[];details=[];differences=[]
         other_keys=("Inversiones","Fondos de inversión","Pendiente de liquidar – compras","Pendiente de liquidar – ventas","Mesa de dinero","Efectivo en Mesa de dinero")
-        other=tuple((key,label(first,key)) for key in other_keys)
+        summary_label=lambda key: _image_label(first,key) if ocr else label(first,key)
+        other=tuple((key,summary_label(key)) for key in other_keys)
         if any(v!=0 for key,v in other):issues.append("Otros productos con posición requieren lector específico; no duplicar la cuenta remunerada")
-        yield_blocks=[p.split("Rendimientos y valuación de productos",1)[1].split("Detalles de la Cuenta a la vista",1)[0]
-                      for p in pages if "Rendimientos y valuación de productos" in p]
+        if ocr:
+            yield_blocks=[]
+            for page in pages:
+                page_lines=page.splitlines()
+                starts=[index for index,line in enumerate(page_lines)
+                        if "rendimientos y valuacion de productos" in fold(line)]
+                for begin in starts:
+                    ends=[index for index in range(begin+1,len(page_lines))
+                          if "detalles de la cuenta a la vista" in fold(page_lines[index])]
+                    if len(ends)==1:yield_blocks.append("\n".join(page_lines[begin+1:ends[0]]))
+        else:
+            yield_blocks=[p.split("Rendimientos y valuación de productos",1)[1].split("Detalles de la Cuenta a la vista",1)[0]
+                          for p in pages if "Rendimientos y valuación de productos" in p]
         if len(yield_blocks)!=1:raise ReaderError("Tabla de rendimiento Mifel ausente o ambigua")
-        yields=[line for line in yield_blocks[0].splitlines() if line.strip().startswith("Cuenta a la vista")]
+        yields=[line for line in yield_blocks[0].splitlines() if fold(line).strip().startswith("cuenta a la vista")]
         if len(yields)!=1:raise ReaderError("Rendimiento de cuenta remunerada no reconocido")
         yield_values=re.findall(_AMT,yields[0])
         if len(yield_values)!=2:raise ReaderError("Columnas de interés/ISR Mifel no reconocidas")
-        opening=re.findall(r"Saldo inicial\s+("+_AMT+r")",text)
-        closing=re.findall(r"Saldo a fecha de corte\s+("+_AMT+r")",text)
-        sums=re.findall(r"Suma de retiros y depósitos\s+("+_AMT+r")\s+("+_AMT+r")",text)
+        if ocr:
+            def image_values(key,count):
+                target=re.sub(r"[^a-z0-9]+"," ",fold(key)).strip();found=[]
+                for line in text.splitlines():
+                    normalized=re.sub(r"[^a-z0-9]+"," ",fold(line)).strip()
+                    values=re.findall(_AMT,line)
+                    if normalized.startswith(target) and len(values)==count:found.append(values)
+                return found
+            opening=[values[0] for values in image_values("Saldo inicial",1)]
+            closing=[values[0] for values in image_values("Saldo a fecha de corte",1)]
+            sums=image_values("Suma de retiros y depósitos",2)
+        else:
+            opening=re.findall(r"Saldo inicial\s+("+_AMT+r")",text)
+            closing=re.findall(r"Saldo a fecha de corte\s+("+_AMT+r")",text)
+            sums=re.findall(r"Suma de retiros y depósitos\s+("+_AMT+r")\s+("+_AMT+r")",text)
         if len(opening)!=1 or len(closing)!=1 or len(sums)!=1:raise ReaderError("Saldos/totales del detalle Mifel incompletos")
         summary=MifelSummary(amount(opening[0]),amount(closing[0]),amount(sums[0][1]),amount(sums[0][0]),
-            label(first,"Interés aplicable o rendimiento"),amount(yield_values[1]),label(first,"Tasa anual",True),
-            label(first,"GAT nominal antes de impuestos",True),label(first,"GAT Real antes de impuestos",True),
-            label(first,"Saldo promedio diario"),label(first,"Comisiones efectivamente cobradas"),label(first,"IVA"),
-            label(first,"Posición total al inicio del mes"),label(first,"Posición total al cierre del mes"),other)
+            summary_label("Interés aplicable o rendimiento"),amount(yield_values[1]),summary_label("Tasa anual"),
+            summary_label("GAT nominal antes de impuestos"),summary_label("GAT Real antes de impuestos"),
+            summary_label("Saldo promedio diario"),summary_label("Comisiones efectivamente cobradas"),summary_label("IVA"),
+            summary_label("Posición total al inicio del mes"),summary_label("Posición total al cierre del mes"),other)
         lines=[];active=False;stopped=False;column=None
         for pno,page in enumerate(pages,1):
             for lno,line in enumerate(page.splitlines(),1):
-                if "Detalles de la Cuenta a la vista" in line:active=True
-                if active and "Suma de retiros y depósitos" in line:active=False;stopped=True
+                normalized=fold(line) if ocr else line
+                if ("detalles de la cuenta a la vista" in normalized if ocr else "Detalles de la Cuenta a la vista" in line):active=True
+                if active and ("suma de retiros y depositos" in normalized if ocr else "Suma de retiros y depósitos" in line):active=False;stopped=True
                 if not active:continue
-                if "Fecha" in line and "Retiros" in line and "Depósitos" in line and "Saldo" in line:
+                header=(all(token in normalized for token in ("fecha","retiros","depositos","saldo")) if ocr
+                        else all(token in line for token in ("Fecha","Retiros","Depósitos","Saldo")))
+                if header:
                     if column is not None:raise ReaderError("Encabezados operativos Mifel repetidos: revisar estructura")
-                    column=(line.index("Depósitos"),line.index("Saldo"))
+                    column=(0,0) if ocr else (line.index("Depósitos"),line.index("Saldo"))
                 lines.append((line,pno,lno))
         if column is None or not stopped:raise ReaderError("Sección de movimientos Mifel incompleta")
         body="\n".join(line for line,p,l in lines);offsets=[];offset=0
@@ -185,14 +238,22 @@ class MifelReader:
             values=list(re.finditer(_AMT,line))
             if len(values)!=2:details.append("Importe/saldo de movimiento Mifel no reconocidos");continue
             value,balance=values
-            if (balance.start()+balance.end())/2<column[1]:details.append("Saldo fuera de su columna Mifel");continue
+            if not ocr and (balance.start()+balance.end())/2<column[1]:details.append("Saldo fuera de su columna Mifel");continue
             when=datetime.strptime(m[1],"%d/%m/%Y").date();reference=m[2]
             if not start<=when<=end:details.append("Fecha de movimiento Mifel fuera del período")
             description=line[m.end()-start_line:value.start()].strip();normal=fold(description)
             kind=("interest_paid" if normal.startswith("pago intereses:") else
                   "withholding" if normal.startswith("isr retenido para") else
                   "transfer_unmatched" if normal.startswith("transferencia spei") else "unknown")
-            is_debit=(value.start()+value.end())/2<column[0]
+            if ocr:
+                if kind=="interest_paid":is_debit=False
+                elif kind=="withholding":is_debit=True
+                elif kind=="transfer_unmatched" and "recibida" in normal:is_debit=False
+                elif kind=="transfer_unmatched" and "enviada" in normal:is_debit=True
+                else:
+                    details.append("Dirección de movimiento Mifel no explícita en la imagen OCR")
+                    continue
+            else:is_debit=(value.start()+value.end())/2<column[0]
             debit,credit=(amount(value[0]),None) if is_debit else (None,amount(value[0]))
             if kind=="unknown":details.append("Concepto Mifel pendiente de mapear")
             if (kind=="interest_paid" and is_debit) or (kind=="withholding" and not is_debit):details.append("Tipo y columna de interés/ISR Mifel contradictorios")
