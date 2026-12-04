@@ -13,11 +13,12 @@ from tests.test_book_fintual import content as fintual_content
 from tests.test_book_cetesdirecto import content as cetes_content
 from tests.test_book_yotepresto import content as yotepresto_content
 from tests.test_book_kapital import content as kapital_content
+from tests.test_book_alpaca import content as alpaca_content
 
 work = tempfile.TemporaryDirectory(prefix="coverage-fixture-")
 path = Path(work.name) / "coverage.sqlite3"
 mode = sys.argv[1] if len(sys.argv) > 1 else ""
-if mode in ("plata", "openbank", "doopla", "fintual", "cetesdirecto", "yotepresto", "kapital"):
+if mode in ("plata", "openbank", "doopla", "fintual", "cetesdirecto", "yotepresto", "kapital", "alpaca"):
     if mode == "plata":
         periods = (
             (plata_content(), "Plata abril 2026 ficticio.pdf"),
@@ -49,10 +50,15 @@ if mode in ("plata", "openbank", "doopla", "fintual", "cetesdirecto", "yoteprest
             (yotepresto_content(next_period=True), "YoTePresto febrero 2026 ficticio.pdf"),
             (yotepresto_content(), "YoTePresto enero 2026 ficticio.pdf"),
         )
-    else:
+    elif mode == "kapital":
         periods = (
             (kapital_content(month=8), "Kapital agosto 2026 ficticio.pdf"),
             (kapital_content(month=7), "Kapital julio 2026 ficticio.pdf"),
+        )
+    else:
+        periods = (
+            (alpaca_content(next_period=True), "Fintual USD Alpaca febrero 2026 ficticio.pdf"),
+            (alpaca_content(), "Fintual USD Alpaca enero 2026 ficticio.pdf"),
         )
     with Inbox(path) as inbox, FinancialBook(path) as book:
         for data, filename in periods:
