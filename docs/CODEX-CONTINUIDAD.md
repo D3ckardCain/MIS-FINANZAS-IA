@@ -14,6 +14,7 @@
 - El issue #24 permanece abierto para pendientes cripto: puentes/conversiones, diferencias contradictorias o sin evidencia, redes/activos no modelados y fees cruzadas incompletas. Mantener primero la prioridad de carga y organización institucional.
 - Tras PR #44, Openbank, Doopla, Fintual MXN/USD, CETESdirecto, YoTePresto y Kapital tienen cobertura sintética Chrome de dos períodos/evidencias en los perfiles descritos abajo. Pendiente: auditar el inventario institucional actual y escoger el siguiente hueco real antes de ampliar excepciones cripto.
 - No se probó `iniciar.bat` ni se sincronizó el checkout divergente en esta actualización; la validación de este incremento fue remota. No afirmar estado de arranque local.
+- Incremento en curso desde main `1a80353520cdb4d5a98d93dcb0897742a666f15a`: rama `codex/nu-period-coverage-smoke` añade cobertura sintética Nu por período (Cuenta + agregado Cajitas), original abrible, escritorio/móvil e inventario actualizado. Actions/suite/Chrome y revisión del SHA final aún pendientes; no se declara aprobado.
 
 
 ## Histórico conservado
