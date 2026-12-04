@@ -51,6 +51,8 @@ PDF y OCR operan localmente con las dependencias existentes. Las imágenes conse
 
 La moneda de la cuenta se conserva desconocida si no está publicada explícitamente. La etiqueta del rendimiento en pesos mexicanos no basta para acreditar la moneda del producto; el plan permite revisión MXN por documento y bloquea monedas contradictorias.
 
-## Validación local de reinversión explícita
+## Reinversión: controles de correspondencia y evidencia
 
-Con datos sintéticos: suite completa 809/809; pruebas SuperTasas 23/23 en la revisión final. Chrome real cubre selección retrasada, consulta de evidencia, confirmación atómica, neutralidad del principal y escritorio/móvil. La suite completa se ejecutó en la copia local de desarrollo; Actions del PR debe validar también su HEAD final.
+La devolución debe coincidir exactamente en Decimal con el principal del contrato que vence y con la nueva apertura. Cada contrato previo, devolución, apertura y nuevo contrato solo puede participar en una correspondencia; si varias patas compiten por el mismo componente, no se propone ninguna. Las observaciones guardadas con la misma identidad de contrato se evalúan juntas; discrepancias en principal, moneda o forma de vencimiento mantienen la renovación pendiente.
+
+Validación con datos sintéticos: suite completa 812/812 y pruebas SuperTasas 26/26. Chrome real cubre selección retrasada, consulta de evidencia, confirmación atómica, neutralidad del principal y escritorio/móvil. La revisión remota para el SHA final queda pendiente después de corregir los hallazgos.

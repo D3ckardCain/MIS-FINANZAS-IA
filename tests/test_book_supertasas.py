@@ -50,6 +50,38 @@ class SuperTasasBookTests(unittest.TestCase):
         return self.book.confirm(doc['id'],revision=plan['revision'],plan_hash=plan['plan_hash'],
             currency_confirmation=plan.get('currency_confirmation'),password=kwargs.get('password'))
 
+    def confirm_matured_contract(self,book,path,principal='50.00'):
+        old=source()
+        old=old.replace('50.00 364 2026-01-06 2027-01-05 5.00 .00 5.00 55.00 10.00 % 10.00%* 6.00%*',
+            f'{principal} 364 2025-02-06 2026-02-05 10.00 .00 10.00 {principal} 10.00 % 10.00%* 6.00%*')
+        with Inbox(path) as inbox:doc=inbox.upload(content(old),'contrato-previo-ficticio.pdf')
+        plan=book.preview(doc['id']);self.assertTrue(plan['can_confirm'],plan['issues'])
+        book.confirm(doc['id'],revision=plan['revision'],plan_hash=plan['plan_hash'])
+        return doc
+
+    def next_maturity_statement(self,*,duplicate_return=False):
+        text=source().replace('01 al 31 de Enero','01 al 28 de Febrero')
+        text=text.replace(row('2026-01-05','ABONO STP','1001',deposit='20',balance='120'),
+            row('2026-02-05','PAGOINVERSION.CAPITAL','2001',deposit='50',balance='121'))
+        text=text.replace(row('2026-01-06','APERTURAINVERSION','1002',charge='50',balance='70'),
+            row('2026-02-05','APERTURAINVERSION','2002',charge='50',balance='71'))
+        if duplicate_return:
+            original=row('2026-02-05','PAGOINVERSION.CAPITAL','2001',deposit='50',balance='121')
+            extra=row('2026-02-05','PAGOINVERSION.CAPITAL','2004',deposit='50',balance='171')
+            text=text.replace(original,original+'\n'+extra)
+            text=text.replace(row('2026-02-05','APERTURAINVERSION','2002',charge='50',balance='71'),
+                row('2026-02-05','APERTURAINVERSION','2002',charge='50',balance='121'))
+            text=text.replace(row('2026-01-30','PAGORENDIMIENTO CTA.GRAVADO','1003',deposit='1',balance='71'),
+                row('2026-02-27','PAGORENDIMIENTO CTA.GRAVADO','2003',deposit='1',balance='122'))
+            text=text.replace('Saldo Final 71.00','Saldo Final 122.00').replace('(+) Abonos 21.00','(+) Abonos 101.00')
+        else:
+            text=text.replace(row('2026-01-30','PAGORENDIMIENTO CTA.GRAVADO','1003',deposit='1',balance='71'),
+                row('2026-02-27','PAGORENDIMIENTO CTA.GRAVADO','2003',deposit='1',balance='72'))
+            text=text.replace('Saldo Final 71.00','Saldo Final 72.00').replace('(+) Abonos 21.00','(+) Abonos 51.00')
+        text=text.replace('Saldo Inicial 100.00','Saldo Inicial 71.00')
+        text=text.replace('2026-01-06 2027-01-05','2026-02-05 2027-02-04').replace('5.00 .00 5.00 55.00','5.00 .00 5.00 50.00')
+        return text
+
     def test_one_cash_account_and_dated_term_snapshots_not_summed(self):
         plan=self.confirm();ledger=self.book.store.load_ledger()
         self.assertEqual(len(plan['periods']),1);self.assertEqual(plan['periods'][0]['lane'],'debit')
@@ -182,6 +214,41 @@ class SuperTasasBookTests(unittest.TestCase):
         text=text.replace('2026-01-06 2027-01-05','2026-02-05 2027-02-04').replace('5.00 .00 5.00 55.00','5.00 .00 5.00 50.00')
         with Inbox(path) as inbox:next_doc=inbox.upload(content(text),'ambiguous-renewal.pdf')
         plan=book.preview(next_doc['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.assertEqual(plan['reinvestment_proposals'],[])
+        self.assertTrue(all(m['origin']=='pendiente' for m in plan['movements'] if m.get('category') in ('principal_return','term_opening')))
+
+    def test_previous_principal_must_equal_returned_and_reopened_principal(self):
+        path=Path(self.tmp.name)/'fresh-principal-mismatch.sqlite3';book=FinancialBook(path);self.addCleanup(book.close)
+        self.confirm_matured_contract(book,path,principal='100.00')
+        with Inbox(path) as inbox:doc=inbox.upload(content(self.next_maturity_statement()),'maturity-mismatch.pdf')
+        plan=book.preview(doc['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.assertEqual(plan['reinvestment_proposals'],[])
+        self.assertTrue(all(m['origin']=='pendiente' for m in plan['movements'] if m.get('category') in ('principal_return','term_opening')))
+
+    def test_one_opening_cannot_be_reused_for_two_same_day_returns(self):
+        path=Path(self.tmp.name)/'fresh-duplicate-returns.sqlite3';book=FinancialBook(path);self.addCleanup(book.close)
+        self.confirm_matured_contract(book,path)
+        with Inbox(path) as inbox:doc=inbox.upload(content(self.next_maturity_statement(duplicate_return=True)),'duplicate-returns.pdf')
+        plan=book.preview(doc['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.assertEqual(plan['reinvestment_proposals'],[])
+        self.assertTrue(all(m['origin']=='pendiente' for m in plan['movements'] if m.get('category') in ('principal_return','term_opening')))
+
+    def test_later_contradictory_snapshot_blocks_reinvestment(self):
+        import json
+        path=Path(self.tmp.name)/'fresh-contradictory-snapshot.sqlite3';book=FinancialBook(path);self.addCleanup(book.close)
+        prior=self.confirm_matured_contract(book,path)
+        stored,=book.db.execute('SELECT plan_json FROM book_batches WHERE document_id=?',(prior['id'],)).fetchone()
+        saved=json.loads(stored);contradictory=dict(saved['term_snapshots'][0])
+        contradictory.update(as_of='2026-01-20',maturity_amount_form='principal_plus_net',source_line=999,
+            source_locator='pagina 1, linea 999')
+        saved['term_snapshots'].append(contradictory)
+        book.db.execute('UPDATE book_batches SET plan_json=? WHERE document_id=?',(json.dumps(saved,sort_keys=True),prior['id']))
+        book.db.commit()
+        with Inbox(path) as inbox:doc=inbox.upload(content(self.next_maturity_statement()),'contradictory-renewal.pdf')
+        plan=book.preview(doc['id'])
         self.assertTrue(plan['can_confirm'],plan['issues'])
         self.assertEqual(plan['reinvestment_proposals'],[])
         self.assertTrue(all(m['origin']=='pendiente' for m in plan['movements'] if m.get('category') in ('principal_return','term_opening')))

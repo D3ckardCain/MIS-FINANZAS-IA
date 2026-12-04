@@ -1,5 +1,7 @@
 """SuperTasas: efectivo pagado; posiciones a plazo como evidencia sin duplicación."""
+from collections import Counter
 from dataclasses import replace
+from decimal import Decimal, InvalidOperation
 from .book import _hash
 from .intake import plain
 from .ledger import Evidence, Kind, Movement, Origin, _sum
@@ -91,26 +93,66 @@ def prepare(book,doc,content,*,currency_confirmation=None,password=None,operatio
     for stored, in book.db.execute('SELECT b.plan_json FROM book_batches b JOIN book_periods p USING(document_id) WHERE p.account=?', (account,)):
         try: existing.extend(json.loads(stored).get('term_snapshots',[]))
         except (TypeError,ValueError): continue
+    def decimal_matches(value, expected):
+        try: return Decimal(str(value))==expected
+        except (InvalidOperation, TypeError, ValueError): return False
+
     proposals=[]
+    candidates=[]
     for returned in (row for row in preview.rows if row.category=='principal_return'):
-        old_by_key={item.get('snapshot_key'):item for item in existing if item.get('snapshot_key')
-             and item.get('terms_effective_to')==str(returned.effective_date)
-             and item.get('principal') is not None and item.get('unit')=='MXN'
-             and item.get('maturity_amount_form')=='principal_only'}
-        old=list(old_by_key.values())
+        by_key={}
+        for item in existing:
+            key=item.get('snapshot_key')
+            if key and item.get('terms_effective_to')==str(returned.effective_date):
+                by_key.setdefault(key,[]).append(item)
+        old=[]
+        contradictory=False
+        for key,observations in by_key.items():
+            if not any(item.get('unit')=='MXN' and decimal_matches(item.get('principal'),returned.deposit)
+                       for item in observations):
+                continue
+            # La identidad es estable por contrato: una observación posterior contradictoria
+            # invalida la anterior, aunque la anterior publicara solo principal.
+            try: principals={Decimal(str(item.get('principal'))) for item in observations}
+            except (InvalidOperation, TypeError, ValueError): principals=set()
+            forms={item.get('maturity_amount_form') for item in observations}
+            units={item.get('unit') for item in observations}
+            if len(principals)!=1 or forms!={'principal_only'} or units!={'MXN'}:
+                contradictory=True
+                continue
+            old.append(max(observations,key=lambda item:str(item.get('as_of') or '')))
+        if contradictory: continue
+        old=[item for item in old if decimal_matches(item.get('principal'),returned.deposit)]
         opened=[row for row in preview.rows if row.category=='term_opening' and row.effective_date==returned.effective_date
                 and row.withdrawal==returned.deposit]
         new=[contract for contract in preview.contracts if contract.opened==returned.effective_date
              and contract.principal==returned.deposit and contract.maturity_amount_form=='principal_only']
         if len(old)!=1 or len(opened)!=1 or len(new)!=1: continue
-        old_snapshot=old[0]
+        candidates.append((returned,old[0],opened[0],new[0]))
+
+    # Una devolución, un contrato previo, una apertura y un contrato nuevo solo pueden
+    # participar en una propuesta. Los grupos ambiguos permanecen sin vincular.
+    usage=Counter()
+    for returned,old_snapshot,opening,new_contract in candidates:
+        usage[('previous',old_snapshot.get('snapshot_key'))]+=1
+        usage[('return',returned.page,returned.line)]+=1
+        usage[('opening',opening.page,opening.line)]+=1
+        usage[('next',new_contract.snapshot_key)]+=1
+    for returned,old_snapshot,opening,new_contract in candidates:
+        if any(usage[key]!=1 for key in (
+            ('previous',old_snapshot.get('snapshot_key')),
+            ('return',returned.page,returned.line),
+            ('opening',opening.page,opening.line),
+            ('next',new_contract.snapshot_key),
+        )):
+            continue
         proposal=dict(previous_snapshot_key=old_snapshot.get('snapshot_key'),previous_document_id=old_snapshot.get('source_document'),
-            previous_locator=old_snapshot.get('source_locator'),next_snapshot_key=new[0].snapshot_key,
+            previous_locator=old_snapshot.get('source_locator'),next_snapshot_key=new_contract.snapshot_key,
             effective_date=str(returned.effective_date),principal=str(returned.deposit),unit='MXN',
             principal_return=dict(document_id=identifier,page=returned.page,line=returned.line,reference=returned.reference),
-            new_opening=dict(document_id=identifier,page=opened[0].page,line=opened[0].line,reference=opened[0].reference),
+            new_opening=dict(document_id=identifier,page=opening.page,line=opening.line,reference=opening.reference),
             previous_contract=dict(opened=old_snapshot.get('opened'),maturity=old_snapshot.get('maturity'),principal=old_snapshot.get('principal')),
-            next_contract=dict(opened=str(new[0].opened),maturity=str(new[0].maturity),principal=str(new[0].principal)),
+            next_contract=dict(opened=str(new_contract.opened),maturity=str(new_contract.maturity),principal=str(new_contract.principal)),
             rule='vencimiento anterior solo principal == devolución == nueva apertura del mismo día; sin asignar intereses/ISR')
         proposal['proposal_id']=_hash(['supertasas-reinvestment',proposal]);proposal['status']='candidate_requires_review'
         proposals.append(proposal)
