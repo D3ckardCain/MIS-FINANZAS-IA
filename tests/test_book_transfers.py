@@ -217,6 +217,7 @@ class TransferBookTests(unittest.TestCase):
         data=self.book.transfer_overview()
         out=next(row for row in data["outgoing"] if row["institution"]=="fintual")
         self.assertEqual(out["kind"],Kind.WITHDRAWAL.value)
+        self.assertEqual(out["description"],"Te depositamos")
         self.assertEqual(out["origin"],Origin.UNKNOWN)
         pair=next(match for match in data["matches"] if match["outgoing_id"]==out["id"])
         self.assertEqual(data["links"],[])
