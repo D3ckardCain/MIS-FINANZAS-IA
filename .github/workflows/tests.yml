@@ -67,6 +67,8 @@ jobs:
           node tests/browser_coverage_smoke.js
           echo 'Chrome smoke: cobertura real Plata por período'
           node tests/browser_coverage_smoke.js plata
+          echo 'Chrome: cobertura real Openbank por período'
+          node tests/browser_coverage_smoke.js openbank
           echo 'Chrome smoke: tasas históricas'
           node --check tests/browser_rate_conditions_smoke.js
           node tests/browser_rate_conditions_smoke.js
