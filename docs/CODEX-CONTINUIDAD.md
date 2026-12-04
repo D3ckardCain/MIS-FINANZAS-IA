@@ -1,5 +1,18 @@
 # Continuidad MIS FINANZAS-IA — 2026-12-03
 
+## Verificación posterior a PR #27 — 2026-12-03
+
+- GitHub `main` está integrado en `f09d676457e4b94d014c52a3ca451ee2b0699bfc`. PR #27, HEAD `8cbfedfa23decf487519a3edb800494c5d6fde8b`, eliminó el enlace automático de parejas Plata por coincidencia de fecha/importe: ambas patas quedan pendientes hasta selección manual, evidencia de las dos y declaración de propiedad en el conciliador común. Parejas ambiguas o sin contraparte identificable bloquean el lote.
+- Actions #182 aprobó el HEAD del PR; revisión Codex de ese mismo SHA terminó sin hallazgos ni hilos abiertos. Actions #183 aprobó el commit integrado, con suite completa, JavaScript, Chrome y capturas sintéticas.
+- Pruebas locales del cambio: Plata + conciliador, 28/28; `node --check finanzas/web/app.js`; humo de navegador escritorio/móvil. La suite local tuvo un reset transitorio de loopback (818/819); la prueba afectada pasó aislada y Actions aprobó el SHA del PR y el commit integrado.
+- Checkout principal preservado en `867533a5cc7959da86119884c7c11fde3cc4d47c`, con modificaciones documentales locales y copias/ZIPs `_codex-*` sin rastrear; la referencia local `origin/main` también está desactualizada. No se sincronizó ni se tocaron ramas/cambios personales. Se conserva `codex/recovery-checkout-20261202`.
+- El PR #2 es el PR cerrado de reinversión SuperTasas, no el pendiente cripto. El seguimiento cripto vigente es el issue #24, abierto. Dos anotaciones colocadas por error en PR #2 fueron editadas para corregir su destino; el resultado de Plata quedó registrado en PR #27.
+- Plata admite únicamente conceptos normalizados y comisiones compatibles con el mapeo actual. Comisiones/IVA no nulos y conceptos no soportados continúan bloqueados.
+
+## Siguiente paso
+
+Auditar el inventario institucional contra el código y las pruebas actuales de `main`, corregir sus filas obsoletas y escoger el siguiente hueco institucional concreto antes de ampliar excepciones cripto. No desarrollar sobre el checkout divergente; cualquier incremento nuevo debe partir del SHA actual de `origin/main`.
+
 Repositorio: https://github.com/D3ckardCain/MIS-FINANZAS-IA
 
 ## Estado local y remoto
