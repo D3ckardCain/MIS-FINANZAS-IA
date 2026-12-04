@@ -31,6 +31,14 @@ Las dos formas de «capital al vencimiento» observadas se conservan: principal 
 
 Una posición publicada como vigente cuyo vencimiento ya llegó al corte se mantiene visible y señala la inconsistencia. No se borra automáticamente ni se cuenta como inversión vigente confirmada.
 
+## Reinversión de principal revisada
+
+La aplicación puede proponer una renovación en el siguiente estado cuando el contrato previo confirmado publicaba vencimiento de principal solo, y coinciden exactamente fecha de vencimiento, devolución de principal y nueva apertura. El nuevo contrato debe publicarse como principal solo. La interfaz muestra los dos contratos, ambos documentos y localizadores; se requiere marcar y aplicar la revisión antes de preparar el plan final. La selección queda dentro del hash del plan y el vínculo se confirma junto con todo el documento, con idempotencia y rollback.
+
+El vínculo afecta únicamente a la devolución de principal y a la nueva apertura. La evolución mantiene el principal neutral frente al capital externo. El snapshot nuevo marca el principal reinvertido como confirmado; rendimiento de plazo e ISR no se infieren ni se agregan. Sin selección, las patas permanecen pendientes aunque sus fechas e importes coincidan.
+
+No se ofrecen renovaciones que agreguen rendimiento al principal, retengan ISR en el vencimiento, usen importes parciales o tengan más de una pata/contrato compatible. Esos documentos quedan con capital sin origen conciliado; cobros de plazo con bruto/ISR desconocidos ya permanecen bloqueados.
+
 ## Revisión entre documentos
 
 `review_supertasas(previews)` deduplica huellas binarias, exige una cuenta y rechaza versiones solapadas. La `snapshot_key` deriva de cuenta, fechas y principal: identifica una observación comparable, no un número de contrato económico emitido por la institución. Cambios de condiciones se señalan; variaciones de GAT permanecen como datos publicados de cada mes.
