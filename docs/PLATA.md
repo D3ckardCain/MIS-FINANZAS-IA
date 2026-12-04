@@ -15,6 +15,7 @@ El catálogo mantiene entrada PDF/imagen. La imagen usa OCR local y revisión de
 ## Interpretación
 
 - Conserva período interior, fecha de operación y fecha de cargo por separado. Una fila fuera del período permanece en la vista documental y bloquea la conciliación temporal, sin cambiar su fecha.
+- Si falta «Otros cargos», el campo permanece desconocido y no se usa como cero en la ecuación de campos publicados. El producto aún puede conciliarse con sus filas completas y saldo; si falta en el total, la composición global y el tratamiento del ISR quedan pendientes.
 - Separa resumen global, cuenta y ahorro. Depósitos y rendimientos pueden estar combinados en el resumen: el interés del detalle no se suma por segunda vez.
 - Distingue cargos de cuenta, retención ISR e interés bruto. Comprueba si el ISR informativo global ya está incluido en otros cargos; una base inexplicable queda pendiente. Retención no equivale a impuesto anual definitivo.
 - Conserva tasa anual, saldo promedio y GAT nominal/real publicados. No calcula condiciones históricas ausentes ni sustituye valores por ofertas actuales.
