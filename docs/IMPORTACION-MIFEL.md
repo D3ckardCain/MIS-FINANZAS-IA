@@ -37,8 +37,14 @@ El ISR explícito cero se conserva como cero documentado. Un pago de interés ex
 
 El libro distingue instituciones y cuentas por su identidad. Mifel puede coexistir con Openbank en la misma base sin fusionar cuentas, ingresos o retenciones. Las cantidades consultadas corresponden a los períodos importados, no a toda la historia ni al saldo de mercado actual.
 
+## SPEI y revisión manual
+
+El retiro SPEI de Mifel conserva su origen pendiente al importarse. Puede enlazarse manualmente con una aportación compatible de otra cuenta si se seleccionan ambas patas, se revisan las evidencias de los dos estados y se declara la propiedad. El plan conserva la referencia publicada por Mifel, es versionado e idempotente; al confirmar no crea capital externo ni cambia las fechas.
+
+La aceptación Chrome escritorio/móvil usa un estado Mifel y una contraparte Openbank ficticios, confirma el enlace, reabre el libro y abre ambas evidencias. En Windows PowerShell: `$env:FINANZAS_TEST_PYTHON = ".venv\\Scripts\\python.exe"; node tests/browser_transfers_smoke.js mifel`. En Linux/macOS: `FINANZAS_TEST_PYTHON=.venv/bin/python node tests/browser_transfers_smoke.js mifel`.
+
 ## Pendiente
 
-Relacionar SPEI con otras instituciones, acreditar origen de capital, resolver correcciones/solapamientos y extender confirmación a otros productos/imágenes. No se infiere reinversión por mantener el interés en la cuenta, ni se calcula el ISR definitivo del SAT.
+Contrapartes no seleccionadas o ambiguas, correcciones/solapamientos y otros formatos/productos/imágenes permanecen pendientes. No se infiere reinversión por mantener el interés en la cuenta ni se calcula el ISR definitivo del SAT.
 
 No hay nuevas dependencias ni llamadas externas: se conserva operación local/offline y sin pagos obligatorios. Pruebas con documentos ficticios; el PDF compartido sirve para validar la generación del plan, sin confirmar movimientos personales.
