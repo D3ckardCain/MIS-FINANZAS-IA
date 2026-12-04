@@ -38,4 +38,5 @@ Python 3.11.9; Tesseract local 5.5.5/Leptonica 1.87.0, idiomas `eng`/`spa` dentr
 
 ## Siguiente incremento
 
-En curso en rama remota `codex/rate-conditions-visual-validation`, creada desde `f77ff8fc775e7c52aae1740007c9598c0d10eb3c`: validar en Chrome escritorio/móvil la lectura de la ficha histórica de tasas SuperTasas. El árbol se trabaja en `_codex-rate-ui-work/`, sin modificar la copia de recuperación ni el checkout. No añadir tasas sin fuente oficial fechada ni aplicarlas automáticamente a cuentas. Mantener puentes, conversiones y discrepancias cripto pendientes.
+PR #33 incorporó la conciliación manual SPEI de Fondeadora con selección, evidencia y propiedad explícitas; la lógica tiene regresiones de backend y el CI corre Chrome, pero aún falta aceptación de navegador específica de ese flujo en escritorio y móvil. Siguiente trabajo: añadirla con fixtures ficticios, verificando selección de ambas patas, parejas internas ya revisadas, bloqueo de Apartados como contraparte, confirmación y reapertura. No ampliar puentes/conversiones cripto mientras se completa la cobertura institucional.
+

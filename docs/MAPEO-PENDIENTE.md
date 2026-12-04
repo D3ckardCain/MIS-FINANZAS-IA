@@ -1,6 +1,6 @@
 # Inventario de importación económica posterior a la extracción
 
-Revisado contra `finanzas/readers.py`, el despacho de `FinancialBook._plan`, los adaptadores indicados y sus pruebas en `main` `9971d4ca1c581d24edeabc07ad1a07cfb77f2029`. El despacho identifica qué tiene un camino de importación; las pruebas sintéticas verifican los comportamientos nombrados, no todos los estados reales ni todos los formatos posibles. Extracción, revisión documental e importación conciliada son etapas distintas.
+Revisado contra `finanzas/readers.py`, el despacho de `FinancialBook._plan`, los adaptadores indicados y sus pruebas en `main` `4b4c3b85b07a3b46a135eccdce24e5b0af68cc61`. El despacho identifica qué tiene un camino de importación; las pruebas sintéticas verifican los comportamientos nombrados, no todos los estados reales ni todos los formatos posibles. Extracción, revisión documental e importación conciliada son etapas distintas.
 
 | Perfil/producto | Camino al libro y pruebas existentes | Cobertura económica confirmada en el código | Pendiente verificado/documentado |
 | --- | --- | --- | --- |
