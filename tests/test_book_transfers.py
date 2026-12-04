@@ -9,11 +9,12 @@ import json
 from unittest.mock import patch
 
 from finanzas.book import FinancialBook
-from finanzas.book_transfers import eligible
+from finanzas.book_transfers import eligible,_eligible_fondeadora_internal_pair
 from finanzas.intake import Inbox,plain
 from finanzas.ledger import Evidence,Kind,Origin
 from tests.test_book_bancoppel import content as bancoppel
 from tests.test_book_mifel import content as mifel_content
+from tests.test_fondeadora import statement as fondeadora_statement
 from tests.test_funds_equities import fund_pages
 from tests.test_book_fintual import content as fintual_content
 from tests.test_kapital import current as kapital_current
@@ -57,6 +58,18 @@ class TransferBookTests(unittest.TestCase):
         self.assertIsNone(next(row for row in data['incoming'] if row['id']==self.inc)['reference'])
         for flag in (False,None,'true',1):
             self.assertFalse(self.book.transfer_plan(self.out,self.inc,ownership_confirmed=flag)['can_confirm'])
+
+    def test_internal_fondeadora_exception_preserves_existing_eligibility_guards(self):
+        out=replace(self.book.store._current()[self.out][1],account='fondeadora:operativa')
+        inc=replace(self.book.store._current()[self.inc][1],account='fondeadora:boveda')
+        out_record=plain(out)|dict(category='internal_transfer',description='Traspaso entre cuentas')
+        in_record=plain(inc)|dict(category='principal_in',description='Capital aportado')
+        self.assertTrue(_eligible_fondeadora_internal_pair(out,out_record,inc,in_record))
+        linked=replace(out,origin=Origin.OWN_TRANSFER,transfer_id='vinculo-previo')
+        self.assertFalse(_eligible_fondeadora_internal_pair(linked,out_record,inc,in_record))
+        wrong_evidence=in_record|dict(evidence=plain(inc.evidence)|dict(locator='otra línea'))
+        self.assertFalse(_eligible_fondeadora_internal_pair(out,out_record,inc,wrong_evidence))
+
 
     def test_selected_bancoppel_reference_and_both_evidence_are_bound_to_plan(self):
         plan=self.book.transfer_plan(self.out,self.inc,ownership_confirmed=True)
@@ -266,6 +279,54 @@ class TransferBookTests(unittest.TestCase):
         self.assertEqual(legs[out["id"]].amount,legs[inc["id"]].amount)
         self.assertEqual(self.book.store.load_ledger().external_contributions("MXN"),0)
         self.assertEqual(len(self.book.transfer_overview()["links"]),1)
+
+
+    def test_fondeadora_spei_requires_manual_review_before_link_to_openbank(self):
+        pages=fondeadora_statement(explained=True)
+        pages[0]+="\nMXN\n"
+        pages[1]=pages[1].replace("Traspaso entre cuentas FONDEA","Transferencia SPEI enviada")
+        source=self.import_(synthetic_pdf(pages))
+        self.import_(destination(account="0007654321",amount="100.00"))
+        data=self.book.transfer_overview()
+        out=next(row for row in data["outgoing"] if row["institution"]=="fondeadora")
+        self.assertEqual(out["category"],"transfer_unmatched")
+        self.assertEqual(out["description"],"Transferencia SPEI enviada")
+        self.assertEqual(out["origin"],Origin.UNKNOWN)
+        pair=next(match for match in data["matches"] if match["outgoing_id"]==out["id"])
+        self.assertEqual(data["links"],[])
+        inc=next(row for row in data["incoming"] if row["id"]==pair["incoming_id"])
+        self.assertEqual(inc["institution"],"openbank")
+        self.assertEqual(inc["amount"],"100.00")
+        plan=self.book.transfer_plan(out["id"],inc["id"],ownership_confirmed=True)
+        self.assertTrue(plan["can_confirm"],plan["issues"])
+        self.assertEqual(plan["outgoing_source"]["category"],"transfer_unmatched")
+        self.assertEqual(plan["outgoing_source"]["evidence"],plan["outgoing"]["evidence"])
+        self.assertEqual(plan["incoming_source"]["evidence"],plan["incoming"]["evidence"])
+        result=self.book.confirm_transfer(out["id"],inc["id"],ownership_confirmed=True,plan_hash=plan["plan_hash"])
+        self.assertEqual(result["status"],"linked")
+        legs={m.id:m for m in self.book.store.load_ledger().movements}
+        self.assertEqual(legs[out["id"]].origin,Origin.OWN_TRANSFER)
+        self.assertEqual(legs[inc["id"]].origin,Origin.OWN_TRANSFER)
+        self.assertEqual(legs[out["id"]].amount,legs[inc["id"]].amount)
+        self.assertEqual(self.book.store.load_ledger().external_contributions("MXN"),0)
+        self.assertEqual(len(self.book.transfer_overview()["links"]),1)
+
+
+    def test_fondeadora_apartado_transfer_evidence_cannot_be_linked_as_external_leg(self):
+        pages=fondeadora_statement(explained=True)
+        pages[0]+="\nMXN\n"
+        source=self.import_(synthetic_pdf(pages))
+        self.import_(destination(account="0007654321",amount="100.00"))
+        confirmed=self.book.confirmed_plan(source["document_id"])
+        self.assertEqual(len(confirmed["investment_transfer_evidence"]),1)
+        internal=next(m for m in confirmed["movements"] if m["category"]=="internal_transfer")
+        data=self.book.transfer_overview()
+        self.assertFalse(any(row["id"]==internal["id"] for row in data["outgoing"]))
+        inc=next(row for row in data["incoming"] if row["institution"]=="openbank" and row["amount"]=="100.00")
+        rejected=self.book.transfer_plan(internal["id"],inc["id"],ownership_confirmed=True)
+        self.assertFalse(rejected["can_confirm"])
+        self.assertTrue(any("no elegible" in issue for issue in rejected["issues"]),rejected["issues"])
+        self.assertEqual(self.book.transfer_overview()["links"],[])
 
 
 class TransferHttpTests(unittest.TestCase):

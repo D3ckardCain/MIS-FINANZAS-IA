@@ -9,7 +9,7 @@ from .ledger import Kind,Origin
 from .readers import fold
 
 _ALLOWED={'transfer','transfer_return','transfer_unmatched','deposit_unmatched','deposit','withdrawal','cash_in','cash_out','funds_added','spei_in','spei_out','own_transfer_in','own_transfer_out'}
-_DENIED={'purchase','sale','repayment','loan','loan_funding','payment','principal','security_proceeds'}
+_DENIED={'purchase','sale','repayment','loan','loan_funding','payment','principal','security_proceeds','internal_transfer','term_transfer'}
 
 
 def eligible(m,record):
@@ -21,8 +21,32 @@ def eligible(m,record):
     category=record.get('category')
     if category in ('principal_in','principal_out'):
         expected=Kind.CONTRIBUTION.value if category=='principal_in' else Kind.WITHDRAWAL.value
-        return record.get('institution')=='fondeadora' and m.kind.value==expected
+        return m.account.split(':')[0]=='fondeadora' and m.kind.value==expected
     return category in _ALLOWED or bool(re.search(r'\b(spei|transferencia|traspaso)\b',text))
+
+
+def _fondeadora_internal_pair(out,out_record,inc,in_record):
+    return (out.account.split(':')[0]=='fondeadora' and inc.account.split(':')[0]=='fondeadora'
+        and ((out_record.get('category')=='internal_transfer' and in_record.get('category')=='principal_in'
+              and out.kind==Kind.WITHDRAWAL and inc.kind==Kind.CONTRIBUTION)
+          or (out_record.get('category')=='principal_out' and in_record.get('category')=='internal_transfer'
+              and out.kind==Kind.WITHDRAWAL and inc.kind==Kind.CONTRIBUTION)))
+
+
+def _eligible_fondeadora_internal_pair(out,out_record,inc,in_record):
+    if not _fondeadora_internal_pair(out,out_record,inc,in_record):return False
+    outgoing_record=out_record|dict(category='transfer_unmatched') if out_record.get('category')=='internal_transfer' else out_record
+    incoming_record=in_record|dict(category='transfer_unmatched') if in_record.get('category')=='internal_transfer' else in_record
+    return eligible(out,outgoing_record) and eligible(inc,incoming_record)
+
+
+def _fondeadora_internal_candidate(m,record):
+    return (m.origin==Origin.UNKNOWN and m.kind in (Kind.CONTRIBUTION,Kind.WITHDRAWAL) and not m.transfer_id
+        and record and record.get('kind')==m.kind.value and record.get('account')==m.account
+        and record.get('unit')==m.unit and record.get('evidence')==plain(m.evidence)
+        and m.account.split(':')[0]=='fondeadora' and record.get('category')=='internal_transfer'
+        and record.get('component')!='principal'
+        and not re.search(r'\\b(compra|venta|prestamo|amortizacion|dividendo|interes)\\b',fold(record.get('description',''))))
 
 
 def _same_source(m,expected):
@@ -37,13 +61,29 @@ def _overview(book):
     records=_records(book);current=book.store._current()
     candidates=[]
     for identifier,(version,m) in current.items():
-        if eligible(m,records.get(identifier)):
+        record=records.get(identifier)
+        if eligible(m,record):
             candidates.append(plain(m)|dict(version=version,institution='fintual' if m.account.split(':')[0]=='alpaca' else m.account.split(':')[0],
-                description=records[identifier].get('description',''),reference=records[identifier].get('reference')))
+                description=record.get('description',''),reference=record.get('reference'),category=record.get('category')))
+    internal=[]
+    for identifier,(version,m) in current.items():
+        record=records.get(identifier)
+        if not _fondeadora_internal_candidate(m,record):continue
+        paired=any((_fondeadora_internal_pair(m,record,other,records.get(other_id,{}))
+            or _fondeadora_internal_pair(other,records.get(other_id,{}),m,record))
+            and m.account!=other.account and m.unit==other.unit and m.amount==other.amount
+            and eligible(other,records.get(other_id))
+            for other_id,(_,other) in current.items() if other_id!=identifier)
+        if paired:
+            internal.append(plain(m)|dict(version=version,institution='fondeadora',
+                description=record.get('description',''),reference=record.get('reference'),category=record.get('category')))
+    candidates.extend(internal)
     outgoing=[r for r in candidates if r['kind']==Kind.WITHDRAWAL.value]
     incoming=[r for r in candidates if r['kind']==Kind.CONTRIBUTION.value]
     matches=[dict(outgoing_id=a['id'],incoming_id=b['id']) for a in outgoing for b in incoming
-             if a['account']!=b['account'] and a['unit']==b['unit'] and current[a['id']][1].amount==current[b['id']][1].amount]
+             if a['account']!=b['account'] and a['unit']==b['unit'] and current[a['id']][1].amount==current[b['id']][1].amount
+             and (a.get('category')!='internal_transfer' and b.get('category')!='internal_transfer'
+                  or _fondeadora_internal_pair(current[a['id']][1],records.get(a['id'],{}),current[b['id']][1],records.get(b['id'],{})))]
     links=[]
     for (payload,) in book.db.execute('SELECT plan_json FROM book_transfer_links ORDER BY rowid DESC'):
         p=json.loads(payload);a=current.get(p['outgoing']['id']);b=current.get(p['incoming']['id'])
@@ -74,7 +114,7 @@ def _plan(book,outgoing_id,incoming_id,ownership_confirmed):
     original=json.loads(linked[0]) if linked else None
     if linked and not p['issues'] and out.origin==inc.origin==Origin.OWN_TRANSFER and out.transfer_id==inc.transfer_id==p['transfer_id'] and _same_source(out,original['outgoing']) and _same_source(inc,original['incoming']):
         return p|dict(status='linked',duplicate=True)
-    if not eligible(out,records.get(outgoing_id)) or not eligible(inc,records.get(incoming_id)):
+    if (not eligible(out,records.get(outgoing_id)) or not eligible(inc,records.get(incoming_id))) and not _eligible_fondeadora_internal_pair(out,out_record,inc,in_record):
         p['issues'].append('Movimiento no elegible o ya vinculado; compras, cobros de préstamos y orígenes conocidos no se reclasifican.')
     if ownership_confirmed is not True:p['issues'].append('Falta verificar con ambas evidencias que las cuentas y el dinero son propios.')
     p['state_hash']=book._state_hash()
