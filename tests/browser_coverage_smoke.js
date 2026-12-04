@@ -15,7 +15,7 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));const timeout=(p,ms=30000)=>Pro
    const panelText=await ev('document.querySelector(".coverage-panel").textContent');assert.match(panelText,/Plata/);assert.match(panelText,/2026-04-01/);assert.match(panelText,/2026-05-31/);
    assert.equal(await ev('document.querySelectorAll(".coverage-account").length'),2);
    assert.equal(await ev('document.querySelectorAll(".coverage-source").length'),4);
-   assert.ok(await ev('[...document.querySelectorAll(".coverage-account")].every(x=>x.textContent.includes("2 período(s) confirmado(s)"))));
+   assert.equal(await ev('[...document.querySelectorAll(".coverage-account")].filter(x=>x.textContent.includes("2026-04-01")&&x.textContent.includes("2026-05-31")).length'),2);
    const sources=await ev('[...document.querySelectorAll(".coverage-source")].map(x=>x.textContent).join("|")');assert.match(sources,/Plata abril 2026 ficticio.pdf/);assert.match(sources,/Plata mayo 2026 ficticio.pdf/);
    await ev('document.querySelector(".coverage-source").click()');await until('document.querySelector("#detail-name")&&document.querySelector("#detail-name").textContent==="Plata abril 2026 ficticio.pdf"');await until('busy===false');
    await ev('document.querySelector("#book-nav").click()');await until('busy===false&&!document.querySelector("#book").hidden&&document.querySelector(".coverage-panel")');
