@@ -26,7 +26,7 @@ def eligible(m,record):
 
 
 def _fondeadora_internal_pair(out,out_record,inc,in_record):
-    return (out_record.get('institution')=='fondeadora' and in_record.get('institution')=='fondeadora'
+    return (out.account.split(':')[0]=='fondeadora' and inc.account.split(':')[0]=='fondeadora'
         and ((out_record.get('category')=='internal_transfer' and in_record.get('category')=='principal_in'
               and out.kind==Kind.WITHDRAWAL and inc.kind==Kind.CONTRIBUTION)
           or (out_record.get('category')=='principal_out' and in_record.get('category')=='internal_transfer'
@@ -37,7 +37,7 @@ def _fondeadora_internal_candidate(m,record):
     return (m.origin==Origin.UNKNOWN and m.kind in (Kind.CONTRIBUTION,Kind.WITHDRAWAL) and not m.transfer_id
         and record and record.get('kind')==m.kind.value and record.get('account')==m.account
         and record.get('unit')==m.unit and record.get('evidence')==plain(m.evidence)
-        and record.get('institution')=='fondeadora' and record.get('category')=='internal_transfer'
+        and m.account.split(':')[0]=='fondeadora' and record.get('category')=='internal_transfer'
         and record.get('component')!='principal'
         and not re.search(r'\\b(compra|venta|prestamo|amortizacion|dividendo|interes)\\b',fold(record.get('description',''))))
 
