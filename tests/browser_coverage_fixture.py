@@ -14,11 +14,12 @@ from tests.test_book_cetesdirecto import content as cetes_content
 from tests.test_book_yotepresto import content as yotepresto_content
 from tests.test_book_kapital import content as kapital_content
 from tests.test_book_alpaca import content as alpaca_content
+from tests.test_book_nu import content as nu_content, review as nu_review
 
 work = tempfile.TemporaryDirectory(prefix="coverage-fixture-")
 path = Path(work.name) / "coverage.sqlite3"
 mode = sys.argv[1] if len(sys.argv) > 1 else ""
-if mode in ("plata", "openbank", "doopla", "fintual", "cetesdirecto", "yotepresto", "kapital", "alpaca"):
+if mode in ("plata", "openbank", "doopla", "fintual", "cetesdirecto", "yotepresto", "kapital", "alpaca", "nu"):
     if mode == "plata":
         periods = (
             (plata_content(), "Plata abril 2026 ficticio.pdf"),
@@ -55,6 +56,11 @@ if mode in ("plata", "openbank", "doopla", "fintual", "cetesdirecto", "yoteprest
             (kapital_content(month=8), "Kapital agosto 2026 ficticio.pdf"),
             (kapital_content(month=7), "Kapital julio 2026 ficticio.pdf"),
         )
+    elif mode == "nu":
+        periods = (
+            (nu_content(next_period=True), "Nu febrero 2026 ficticio.pdf"),
+            (nu_content(), "Nu enero 2026 ficticio.pdf"),
+        )
     else:
         periods = (
             (alpaca_content(next_period=True), "Fintual USD Alpaca febrero 2026 ficticio.pdf"),
@@ -65,10 +71,15 @@ if mode in ("plata", "openbank", "doopla", "fintual", "cetesdirecto", "yoteprest
             doc = inbox.upload(data, filename)
             opening = ("29.84" if "febrero" in filename else "10.00") if mode == "yotepresto" else None
             options = {"cash_opening_confirmation": opening} if opening is not None else {}
+            nu_allocation = nu_review(doc, next_period="febrero" in filename) if mode == "nu" else None
+            if nu_allocation is not None:
+                options["operation_review"] = nu_allocation
             plan = book.preview(doc["id"], **options)
             if not plan["can_confirm"]:
                 raise RuntimeError("Fixture no confirmable (%s): %r" % (filename, plan["issues"]))
             confirm_options = {"cash_opening_confirmation": plan.get("cash_opening_confirmation")} if mode == "yotepresto" else {}
+            if nu_allocation is not None:
+                confirm_options["operation_review"] = nu_allocation
             book.confirm(doc["id"], revision=plan["revision"], plan_hash=plan["plan_hash"], **confirm_options)
 server = make_server(path, 0)
 print("TEST_URL=http://127.0.0.1:%s" % server.server_port, flush=True)
