@@ -69,7 +69,8 @@ def _overview(book):
     for identifier,(version,m) in current.items():
         record=records.get(identifier)
         if not _fondeadora_internal_candidate(m,record):continue
-        paired=any(_fondeadora_internal_pair(m,record,other,records.get(other_id,{}))
+        paired=any((_fondeadora_internal_pair(m,record,other,records.get(other_id,{}))
+            or _fondeadora_internal_pair(other,records.get(other_id,{}),m,record))
             and m.account!=other.account and m.unit==other.unit and m.amount==other.amount
             and eligible(other,records.get(other_id))
             for other_id,(_,other) in current.items() if other_id!=identifier)
