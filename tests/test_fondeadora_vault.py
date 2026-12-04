@@ -831,6 +831,11 @@ Capital final $104.00
         op_in=next(row["id"] for row in rows if row.get("lane")=="debit" and row["kind"]==Kind.CONTRIBUTION.value and row["amount"]=="100.00")
         vault_in=next(row["id"] for row in rows if row.get("category")=="principal_in")
         vault_out=next(row["id"] for row in rows if row.get("category")=="principal_out")
+        overview=self.book.transfer_overview()
+        self.assertIn({"outgoing_id":op_out,"incoming_id":vault_in},overview["matches"])
+        self.assertIn({"outgoing_id":vault_out,"incoming_id":op_in},overview["matches"])
+        self.assertTrue(any(row["id"]==op_out for row in overview["outgoing"]))
+        self.assertTrue(any(row["id"]==vault_in for row in overview["incoming"]))
         for out_id,in_id in ((op_out,vault_in),(vault_out,op_in)):
             self.assertFalse(self.book.transfer_plan(out_id,in_id,ownership_confirmed=False)["can_confirm"])
             plan=self.book.transfer_plan(out_id,in_id,ownership_confirmed=True)
