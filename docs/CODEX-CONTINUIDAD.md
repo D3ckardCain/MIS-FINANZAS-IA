@@ -19,6 +19,9 @@
 - Siguiente: auditar perfiles/documentos institucionales aún no cubiertos por pruebas Chrome de dos períodos. No ampliar casos cripto ni layouts excepcionales antes de completar esa priorización. El issue #24 sigue abierto para puentes/conversiones, diferencias contradictorias/sin evidencia y fees/redes no modeladas.
 
 
+- PR #46 integró Hey como `04a94b3f13c815b04e9df6d328332ce0b8c192e2`. Actions #261 aprobó su HEAD exacto `e8c27aeffa02635d4c1001800df09e4e68961d26` (825 pruebas, JS, todos los Chrome desktop/móvil); revisión sin hallazgos ni hilos. El workflow push #262 se canceló al entrar commits documentales consecutivos bajo la política de concurrencia; las validaciones PR del HEAD están aprobadas.
+- Incremento actual desde `main` `23dd711a7c530fe00fa9a01ca4ac4370083352d8`, rama `codex/mifel-period-coverage-smoke`: smoke Chrome sintético Mifel para dos períodos fuera de orden, cuenta compartida única, fuentes abribles y vista móvil. Suite/Actions/revisión pendientes.
+
 ## Histórico conservado
 
 Los apartados siguientes son snapshots anteriores a los merges descritos arriba; se mantienen como registro, no como estado actual.

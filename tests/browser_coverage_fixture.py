@@ -16,11 +16,12 @@ from tests.test_book_kapital import content as kapital_content
 from tests.test_book_alpaca import content as alpaca_content
 from tests.test_book_nu import content as nu_content, review as nu_review
 from tests.test_book_hey import content as hey_content
+from tests.test_book_mifel import content as mifel_content
 
 work = tempfile.TemporaryDirectory(prefix="coverage-fixture-")
 path = Path(work.name) / "coverage.sqlite3"
 mode = sys.argv[1] if len(sys.argv) > 1 else ""
-if mode in ("plata", "openbank", "doopla", "fintual", "cetesdirecto", "yotepresto", "kapital", "alpaca", "nu", "hey"):
+if mode in ("plata", "openbank", "doopla", "fintual", "cetesdirecto", "yotepresto", "kapital", "alpaca", "nu", "hey", "mifel"):
     if mode == "plata":
         periods = (
             (plata_content(), "Plata abril 2026 ficticio.pdf"),
@@ -56,6 +57,11 @@ if mode in ("plata", "openbank", "doopla", "fintual", "cetesdirecto", "yoteprest
         periods = (
             (kapital_content(month=8), "Kapital agosto 2026 ficticio.pdf"),
             (kapital_content(month=7), "Kapital julio 2026 ficticio.pdf"),
+        )
+    elif mode == "mifel":
+        periods = (
+            (mifel_content(august=True), "Mifel agosto 2026 ficticio.pdf"),
+            (mifel_content(), "Mifel julio 2026 ficticio.pdf"),
         )
     elif mode == "hey":
         periods = (
