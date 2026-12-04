@@ -163,7 +163,7 @@ class TransferBookTests(unittest.TestCase):
 
     def test_kapital_spei_requires_manual_review_and_links_to_openbank(self):
         from tests.test_openbank import synthetic_pdf
-        pages=kapital_current(7)
+        pages=kapital_current(1)
         first=pages[0]
         header=next(line for line in first.splitlines() if "DÍA" in line and "FOLIO" in line and "DEPÓSITOS" in line)
         tail_marker="\nTotal\nINVERSIÓN A PLAZO\n"
@@ -172,12 +172,12 @@ class TransferBookTests(unittest.TestCase):
         def cashrow(day,reference,description,*,credit="",debit="",balance):
             return (f"{day}  {reference}  {description}".ljust(116)+credit.rjust(18)+debit.rjust(20)+balance.rjust(20))
         rows=[
-            cashrow(15,"880001","ENVIO SPEI",debit="25.00",balance="-25.00"),
-            cashrow(31,"100002","COMISIÓN POR TIMBRADO FISCAL",debit="0.01",balance="25.01-"),
-            cashrow(31,"100002","DESCUENTO POR TIMBRADO FISCAL",credit="0.01",balance="25.00-"),
+            cashrow(5,"880001","ENVIO SPEI",debit="25.00",balance="75.00"),
+            cashrow(31,"100002","COMISIÓN POR TIMBRADO FISCAL",debit="0.01",balance="74.99"),
+            cashrow(31,"100002","DESCUENTO POR TIMBRADO FISCAL",credit="0.01",balance="75.00"),
         ]
         first=prefix+header+"\n"+"\n".join(rows)+tail_marker+tail
-        first=first.replace("- Retiros 0.01 MN","- Retiros 25.01 MN").replace("Saldo Final 0.00","Saldo Final -25.00")
+        first=first.replace("Saldo Inicial 0.00 MN","Saldo Inicial 100.00 MN").replace("- Retiros 0.01 MN","- Retiros 25.01 MN").replace("Saldo Final 0.00","Saldo Final 75.00")
         source=self.import_(synthetic_pdf([first,*pages[1:]]))
         self.import_(destination(amount="25.00"))
         data=self.book.transfer_overview()
