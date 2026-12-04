@@ -49,6 +49,8 @@ jobs:
           node tests/browser_transfers_smoke.js
           echo 'Chrome smoke: traspasos DiDi'
           node tests/browser_transfers_smoke.js didi
+          echo 'Chrome smoke: SPEI Fondeadora'
+          node tests/browser_transfers_smoke.js fondeadora
           echo 'Chrome smoke: cripto'
           node --check tests/browser_crypto_smoke.js
           node tests/browser_crypto_smoke.js

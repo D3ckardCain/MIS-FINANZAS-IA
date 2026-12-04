@@ -33,3 +33,14 @@ Once pruebas nuevas con documentos ficticios verifican candidatos sin asignació
 ## Validación publicada
 
 [688 pruebas y flujos Chrome aprobados](https://github.com/D3ckardCain/MIS-FINANZAS-IA/actions/runs/42330762816). Capturas ficticias revisadas en escritorio y móvil. Los datos de prueba no corresponden a movimientos del titular.
+
+
+## Fondeadora y reproducción
+
+El SPEI operativo de Fondeadora puede elegirse manualmente junto con la aportación compatible de otra cuenta, después de revisar ambas evidencias y declarar la propiedad. El flujo conserva los movimientos originales, liga el principal propio sin sumarlo como aportación externa y muestra las evidencias tras confirmar y reabrir. Bóveda/Apartados no se admiten como contraparte externa solo por coincidencia; sus relaciones internas requieren evidencia y selección compatibles. Los casos no soportados o sin evidencia suficiente siguen pendientes.
+
+La aceptación de navegador usa exclusivamente estados ficticios y prueba escritorio, móvil, selección, confirmación y persistencia al recargar:
+
+- Windows PowerShell: `$env:FINANZAS_TEST_PYTHON = ".venv\Scripts\python.exe"; node tests/browser_transfers_smoke.js fondeadora`
+- Linux/macOS: `FINANZAS_TEST_PYTHON=.venv/bin/python node tests/browser_transfers_smoke.js fondeadora`
+- Actions ejecuta el mismo comando con Chrome headless y fixture sintético, sin servicios de pago ni documentos personales.
