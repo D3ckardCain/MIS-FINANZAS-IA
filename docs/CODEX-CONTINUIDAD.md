@@ -38,7 +38,7 @@ Python 3.11.9; Tesseract local 5.5.5/Leptonica 1.87.0, idiomas `eng`/`spa` dentr
 
 ## Estado y siguiente incremento
 
-`main` está en `49b91e0a23e3dc5a5840abd43ce2bde4241fc354`; PR #35 integró la aceptación Chrome escritorio/móvil de SPEI operativo Fondeadora↔Openbank con evidencia, propiedad declarada, confirmación neutral, reapertura y apertura verificada de ambos originales ficticios. Actions #224 aprobó suite, JavaScript, Chrome y capturas; los tres hilos quedaron resueltos.
+`main` está en `97cfd645316916112e3c53084f3537976e7a227d`. PR #35 integró aceptación Chrome de SPEI operativo Fondeadora↔Openbank y PR #36 cobertura Plata con dos productos, dos períodos y evidencia accesible. Actions #224 y #228 aprobaron suite, JavaScript, Chrome y capturas en sus HEAD exactos; sus hilos quedaron resueltos.
 
-La rama `codex/plata-period-coverage-browser` añade aceptación Chrome con dos estados Plata ficticios consecutivos: dos cuentas/productos, dos períodos confirmados, cuatro evidencias fuente y apertura del documento desde la cobertura, en escritorio y móvil. Layouts adicionales y comisiones/IVA no nulos siguen pendientes; se conserva el issue #24 abierto para puentes/conversiones y discrepancias cripto sin evidencia. El checkout local y las ramas de recuperación quedan intactos.
+La rama `codex/mifel-spei-browser-acceptance` añade aceptación Chrome de SPEI Mifel↔Openbank con selección/evidencia/propiedad, confirmación neutral, reapertura y vista móvil. Layouts adicionales y contrapartes ambiguas siguen pendientes. El issue #24 permanece abierto para puentes/conversiones y diferencias cripto sin evidencia. Checkout y ramas de recuperación local quedan intactos.
 
