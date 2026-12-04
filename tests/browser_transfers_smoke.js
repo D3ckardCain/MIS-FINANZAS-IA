@@ -3,10 +3,10 @@
 const {spawn,spawnSync}=require('node:child_process');
 const fs=require('node:fs');const os=require('node:os');const path=require('node:path');
 const assert=require('node:assert/strict');
-const mode=['didi','fondeadora'].includes(process.argv[2])?process.argv[2]:'bancoppel';
-const institutionLabel=mode==='didi'?'DiDi':mode==='fondeadora'?'Fondeadora':'BanCoppel';
-const outgoingEvidence=mode==='didi'?'CBS000003':mode==='fondeadora'?'Transferencia SPEI enviada':'BC-20251220-0001';
-const sourceFilename=mode==='didi'?'DiDi ficticio.pdf':mode==='fondeadora'?'Fondeadora SPEI ficticio.pdf':'BanCoppel ficticio.pdf';
+const mode=['didi','fondeadora','mifel'].includes(process.argv[2])?process.argv[2]:'bancoppel';
+const institutionLabel=mode==='didi'?'DiDi':mode==='fondeadora'?'Fondeadora':mode==='mifel'?'Mifel':'BanCoppel';
+const outgoingEvidence=mode==='didi'?'CBS000003':mode==='fondeadora'?'Transferencia SPEI enviada':mode==='mifel'?'TRANSFERENCIA SPEI ENVIADA':'BC-20251220-0001';
+const sourceFilename=mode==='didi'?'DiDi ficticio.pdf':mode==='fondeadora'?'Fondeadora SPEI ficticio.pdf':mode==='mifel'?'Mifel SPEI ficticio.pdf':'BanCoppel ficticio.pdf';
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(Error('Tiempo de espera agotado')),ms).unref())]);
 (async()=>{
