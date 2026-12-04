@@ -13,6 +13,7 @@ from finanzas.book_transfers import eligible
 from finanzas.intake import Inbox,plain
 from finanzas.ledger import Evidence,Kind,Origin
 from tests.test_book_bancoppel import content as bancoppel
+from tests.test_kapital import current as kapital_current
 from tests.test_openbank import page,table_row,synthetic_pdf
 from tests import test_intake
 
@@ -158,6 +159,48 @@ class TransferBookTests(unittest.TestCase):
         self.assertEqual(self.book.transfer_overview()['links'][0]['status'],'needs_review')
         self.assertFalse(self.book.transfer_plan(self.out,self.inc,ownership_confirmed=True)['can_confirm'])
         self.assertTrue(any(r['changed_movement_ids'] for a in self.book.evolution()['accounts'] for r in a['history']))
+
+
+    def test_kapital_spei_requires_manual_review_and_links_to_openbank(self):
+        from tests.test_openbank import synthetic_pdf
+        pages=kapital_current(1)
+        first=pages[0]
+        header=next(line for line in first.splitlines() if "DÍA" in line and "FOLIO" in line and "DEPÓSITOS" in line)
+        tail_marker="\nTotal\nINVERSIÓN A PLAZO\n"
+        prefix,rest=first.split(header+"\n",1)
+        _,tail=rest.split(tail_marker,1)
+        def cashrow(day,reference,description,*,credit="",debit="",balance):
+            return (f"{day}  {reference}  {description}".ljust(116)+credit.rjust(18)+debit.rjust(20)+balance.rjust(20))
+        rows=[
+            cashrow(5,"880001","ENVIO SPEI",debit="20.00",balance="80.00"),
+            cashrow(31,"100002","COMISIÓN POR TIMBRADO FISCAL",debit="0.01",balance="79.99"),
+            cashrow(31,"100002","DESCUENTO POR TIMBRADO FISCAL",credit="0.01",balance="80.00"),
+        ]
+        first=prefix+header+"\n"+"\n".join(rows)+tail_marker+tail
+        first=first.replace("Saldo Inicial 0.00 MN","Saldo Inicial 100.00 MN").replace("- Retiros 0.01 MN","- Retiros 20.01 MN").replace("Saldo Final 0.00","Saldo Final 80.00")
+        source=self.import_(synthetic_pdf([first,*pages[1:]]))
+        data=self.book.transfer_overview()
+        out=next(row for row in data["outgoing"] if row["institution"]=="kapital")
+        self.assertEqual(out["reference"],"880001")
+        self.assertEqual(out["origin"],Origin.UNKNOWN)
+        pair=next(match for match in data["matches"] if match["outgoing_id"]==out["id"])
+        self.assertEqual(len(data["matches"]),2)  # Dos retiros posibles: ninguno se elige automáticamente.
+        self.assertEqual(data["links"],[])
+        inc=next(row for row in data["incoming"] if row["id"]==pair["incoming_id"])
+        self.assertEqual(inc["institution"],"openbank")
+        plan=self.book.transfer_plan(out["id"],inc["id"],ownership_confirmed=True)
+        self.assertTrue(plan["can_confirm"],plan["issues"])
+        self.assertEqual(plan["outgoing_source"]["reference"],"880001")
+        self.assertEqual(plan["outgoing_source"]["evidence"],plan["outgoing"]["evidence"])
+        result=self.book.confirm_transfer(out["id"],inc["id"],ownership_confirmed=True,plan_hash=plan["plan_hash"])
+        self.assertEqual(result["status"],"linked")
+        legs={m.id:m for m in self.book.store.load_ledger().movements}
+        self.assertEqual(legs[out["id"]].origin,Origin.OWN_TRANSFER)
+        self.assertEqual(legs[inc["id"]].origin,Origin.OWN_TRANSFER)
+        self.assertEqual(legs[out["id"]].effective_date,legs[inc["id"]].effective_date)
+        self.assertEqual(legs[out["id"]].signed_amount+legs[inc["id"]].signed_amount,0)
+        self.assertEqual(self.book.store.load_ledger().external_contributions("MXN"),0)
+        self.assertEqual(len(self.book.transfer_overview()["links"]),1)
 
 
 class TransferHttpTests(unittest.TestCase):
