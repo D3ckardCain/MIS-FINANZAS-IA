@@ -12,7 +12,7 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));const timeout=(p,ms=30000)=>Pro
   await cmd('Runtime.enable');await cmd('Page.enable');await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});await cmd('Page.navigate',{url});await until('typeof state!=="undefined"&&!!state?.token');
   if(process.argv[2]==='plata'){
    await ev('document.querySelector("#book-nav").click()');await until('!document.querySelector("#book").hidden&&document.querySelector(".coverage-panel")');
-   const panelText=await ev('document.querySelector(".coverage-panel").textContent');assert.match(panelText,/Plata/);
+   const panelText=await ev('document.querySelector(".coverage-panel").textContent');assert.match(panelText,/Plata/);assert.match(panelText,/2026-04-01/);assert.match(panelText,/2026-05-31/);
    assert.equal(await ev('document.querySelectorAll(".coverage-account").length'),2);
    assert.equal(await ev('document.querySelectorAll(".coverage-source").length'),4);
    assert.ok(await ev('[...document.querySelectorAll(".coverage-account")].every(x=>x.textContent.includes("2 período(s) confirmado(s)"))));
