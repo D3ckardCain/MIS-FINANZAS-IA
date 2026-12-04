@@ -2,10 +2,10 @@
 
 ## Estado vigente al iniciar el siguiente incremento
 
-- GitHub `main` avanzó mediante fast-forward al squash `e602e662f96a895a20c235610617e350812f8b59`, integración del PR #55. Actions #285 y la revisión Codex del HEAD `c8c2f349a09ad621e93e518a7283d0b83516ecb9` aprobaron suite, JavaScript, Chrome y capturas Nu; el hallazgo de tabla quedó corregido y resuelto.
-- El issue #56 sigue abierto para conectar Plata-imagen al plan financiero. Rama de trabajo aislada desde ese `main`: `codex/plata-image-import-20261204`. El incremento conserva ambos productos, controles del agregado y evidencia OCR; imagen parcial o OCR no confiable se mantiene pendiente.
-- El checkout principal y la rama de auditoría/documentación no se modificaron. Los ensayos locales usan el venv ya existente del proyecto, Tesseract 5.5.5/Leptonica 1.87.0 y modelos `eng`/`spa`; nada se añade a Git desde `.venv`.
-
+- GitHub `main` quedó en `f5dec70c095f725dddd1305417459f22d3367061` tras integrar PR #57. Su HEAD `91712a33f953076a8145622bc4a01e4b21d60c35` tuvo Actions #289 aprobados (836 pruebas, JavaScript y Chrome desktop/móvil) y revisión Codex sin hallazgos; issue #56 quedó resuelto.
+- Plata admite imagen completa de Bóveda y Apartados con OCR local, evidencia por fila/original, revisión, conciliación del agregado, confirmación atómica, idempotencia y auditoría versionada. Imágenes incompletas, OCR bajo umbral e identidad o totales ambiguos siguen pendientes; otras instituciones no confirman movimientos desde imagen y PDF escaneado multipágina sigue sin soporte.
+- PR #58 propone actualizar esta continuidad y `docs/MAPEO-PENDIENTE.md`; HEAD `84ffd2b427815331cdd60fec8ad6211be5ef84cf`, revisión Codex aprobada sin hallazgos ni hilos; Actions #291 continúa en ejecución al corte. La copia de trabajo está en `codex/plata-image-status-20261204`; el checkout principal y recuperación se conservan intactos.
+- Siguiente paso: auditar lectores/adaptadores y fixtures sintéticos de las instituciones que aún no confirman carga financiera desde imagen, priorizar la opción de menor ambigüedad y proponer un incremento separado. Issue cripto #24 permanece abierto con puentes, conversiones, fees/evidencia incompletas y otras diferencias no soportadas.
 ## Snapshot previo a PR #55 (histórico)
 
 - GitHub `main` está en `3ce737093925b5c796187ff8ee69e0766468ceac`, integración por squash del PR #54. Actions #282 y Codex Review aprobaron el HEAD exacto `6dcf648d7546fccaf64997816a84030c02d1f7cd`; los dos hallazgos de clasificación por subcadena y omisión de IVA del resumen quedaron corregidos y resueltos. Issue #53 cerrado; issue #24 sigue abierto para excepciones cripto.
