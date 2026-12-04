@@ -831,6 +831,12 @@ Capital final $104.00
         op_in=next(row["id"] for row in rows if row.get("lane")=="debit" and row["kind"]==Kind.CONTRIBUTION.value and row["amount"]=="100.00")
         vault_in=next(row["id"] for row in rows if row.get("category")=="principal_in")
         vault_out=next(row["id"] for row in rows if row.get("category")=="principal_out")
+        # Fixture adicional para la dirección entrante: una línea operativa clasificada como traspaso interno.
+        op_in_document=self.book.store._current()[op_in][1].evidence.document_id
+        (payload,)=self.book.db.execute("SELECT plan_json FROM book_batches WHERE document_id=?",(op_in_document,)).fetchone()
+        batch=json.loads(payload)
+        next(row for row in batch["movements"] if row["id"]==op_in).update(category="internal_transfer",description="Traspaso entre cuentas FONDEA")
+        self.book.db.execute("UPDATE book_batches SET plan_json=? WHERE document_id=?",(json.dumps(batch,ensure_ascii=False),op_in_document))
         overview=self.book.transfer_overview()
         self.assertIn({"outgoing_id":op_out,"incoming_id":vault_in},overview["matches"])
         self.assertIn({"outgoing_id":vault_out,"incoming_id":op_in},overview["matches"])
