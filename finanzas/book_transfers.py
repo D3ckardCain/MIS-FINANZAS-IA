@@ -106,7 +106,7 @@ def _plan(book,outgoing_id,incoming_id,ownership_confirmed):
     original=json.loads(linked[0]) if linked else None
     if linked and not p['issues'] and out.origin==inc.origin==Origin.OWN_TRANSFER and out.transfer_id==inc.transfer_id==p['transfer_id'] and _same_source(out,original['outgoing']) and _same_source(inc,original['incoming']):
         return p|dict(status='linked',duplicate=True)
-    if not eligible(out,records.get(outgoing_id)) or not eligible(inc,records.get(incoming_id)):
+    if (not eligible(out,records.get(outgoing_id)) or not eligible(inc,records.get(incoming_id))) and not _fondeadora_internal_pair(out,out_record,inc,in_record):
         p['issues'].append('Movimiento no elegible o ya vinculado; compras, cobros de préstamos y orígenes conocidos no se reclasifican.')
     if ownership_confirmed is not True:p['issues'].append('Falta verificar con ambas evidencias que las cuentas y el dinero son propios.')
     p['state_hash']=book._state_hash()
