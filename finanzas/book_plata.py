@@ -17,6 +17,7 @@ def prepare(book,doc,content):
     if is_image:
         source=doc['result'].get('ocr') or {}
         ocr_lines=source.get('lines') or []
+        plan['source_format']='image_ocr'
         if not ocr_lines:
             plan['issues'].append('La imagen no conserva líneas OCR revisables; no se interpreta como estado vacío.')
             return plan,()
@@ -25,6 +26,10 @@ def prepare(book,doc,content):
             return plan,()
         if source.get('issues'):
             plan['issues'].extend(source['issues'])
+        plan['ocr_evidence']={'original_id':doc['id'],'image_format':source.get('image_format'),
+            'original_size':source.get('original_size'),'working_size':source.get('working_size'),
+            'orientation_applied':source.get('orientation_applied'),'languages':source.get('languages'),
+            'issues':source.get('issues',[]),'lines':ocr_lines}
         for line in ocr_lines:
             try:confidence=Decimal(str(line['confidence']))
             except (KeyError,InvalidOperation,TypeError):
@@ -44,11 +49,6 @@ def prepare(book,doc,content):
     except ValueError as error:
         plan['issues'].append(str(error));return plan,()
     if is_image:
-        plan['source_format']='image_ocr'
-        plan['ocr_evidence']={'original_id':doc['id'],'image_format':source.get('image_format'),
-            'original_size':source.get('original_size'),'working_size':source.get('working_size'),
-            'orientation_applied':source.get('orientation_applied'),'languages':source.get('languages'),
-            'issues':source.get('issues',[]),'lines':ocr_lines}
         ocr_by_line={index:line for index,line in enumerate(ocr_lines,1)}
         def summary_line(lane,label,amount):
             title='plata cuenta clabe' if lane=='debit' else 'ahorro flexible clabe'
