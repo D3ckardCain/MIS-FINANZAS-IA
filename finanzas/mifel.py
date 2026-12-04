@@ -12,6 +12,7 @@ from .readers import ReaderError, fold, periods
 
 _AMT=r"(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}"
 _SIGNED_AMT=r"-?"+_AMT
+_RATE_AMT=r"-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
 _ROW=re.compile(r"^[ \t]*(\d{2}/\d{2}/\d{4})[ \t]+([A-Z][A-Z0-9]*-\d+)[ \t]+",re.M|re.I)
 
 
@@ -29,7 +30,7 @@ def _image_label(text,key,*,signed=False):
     for line in text.splitlines():
         normalized=re.sub(r"[^a-z0-9]+"," ",fold(line)).strip()
         if not normalized.startswith(target):continue
-        values=re.findall(_SIGNED_AMT if signed else _AMT,line)
+        values=re.findall(_RATE_AMT if signed else _AMT,line)
         if len(values)==1:matches.append(values[0])
         elif values:raise ReaderError("Resumen Mifel incompleto o ambiguo: "+key)
     if len(matches)!=1:raise ReaderError("Resumen Mifel incompleto o ambiguo: "+key)

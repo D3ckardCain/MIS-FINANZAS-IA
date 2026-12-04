@@ -245,6 +245,13 @@ class MifelBookTests(unittest.TestCase):
         self.assertTrue(plan['can_confirm'],plan['issues'])
         self.assertEqual(plan['reported_terms']['gat_real'],'-6.14')
 
+    def test_ocr_real_gat_keeps_published_decimal_precision(self):
+        doc=self.upload_image(replacements=(
+            ('GAT Real antes de impuestos 6.14%','GAT Real antes de impuestos 6.1450%'),))
+        plan=self.book.preview(doc['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.assertEqual(plan['reported_terms']['gat_real'],'6.1450')
+
     def test_incomplete_or_low_confidence_image_stays_pending_without_ledger_writes(self):
         for options in ({'omit_section':True},{'low_confidence':True}):
             with self.subTest(options=options):
