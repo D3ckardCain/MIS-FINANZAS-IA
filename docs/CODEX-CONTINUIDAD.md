@@ -4,6 +4,8 @@ Repositorio: https://github.com/D3ckardCain/MIS-FINANZAS-IA
 
 ## Estado local y remoto
 
+- GitHub `main` está en `f77ff8fc775e7c52aae1740007c9598c0d10eb3c` tras integrar PR #22. Las refs locales `main`/`origin/main` siguen en `867533a5cc7959da86119884c7c11fde3cc4d47c`, sin cambios rastreados; el checkout está un commit detrás. Se conservan las copias indicadas abajo y `_codex-didi-transfer-work/` con su ZIP.
+- PR #22 integró aceptación manual de traspasos DiDi↔Openbank por squash como `f77ff8fc775e7c52aae1740007c9598c0d10eb3c`. Actions #166 y revisión Codex aprobaron el HEAD exacto `627693d1100113dc61a542ab3ac101c766cf6eb4` sin hallazgos.
 - El checkout local y las refs `main`/`origin/main` están sincronizados en `867533a5cc7959da86119884c7c11fde3cc4d47c`, sin cambios rastreados. PR #21 integró la identidad económica y vínculos manuales de BanCoppel; Actions #164 y revisión Codex aprobaron el HEAD exacto `8477c2bb2a33f8406a3b8ef7c6467110a9131329`. Se conservan `_codex-institution-coverage-summary/`, `_codex-institutional-batch-upload/`, `._codex-fondeadora-vault-apartados/` y `_codex-bancoppel-work/`.
 - PR #18 quedó integrado con squash en `922a0c3c92fde9f61c375f240d5be5d6527bbb52`. Actions #154 aprobó su HEAD exacto `b0cec6d0281ef1c5338c13f6d4672de6d36142ec` con 796 pruebas y Chrome escritorio/móvil; revisión Codex sin problemas importantes. Actions #157 verificó después el commit documental `040f5ffefa0980293f9a6a4387d70eecbde2284c` con 796 pruebas y Chrome escritorio/móvil.
 - Issue #2 sigue abierto. Parejas y tramos cripto básicos, TXID EVM con/sin `0x`, revisión de patas obsoletas, fees en otro activo y pagadores externos tienen decisiones/pruebas integradas; puentes, conversiones y casos no explicados continúan pendientes.
@@ -23,4 +25,4 @@ Python 3.11.9; Tesseract local 5.5.5/Leptonica 1.87.0, idiomas `eng`/`spa` dentr
 
 ## Siguiente incremento
 
-Incremento en curso: probar en DiDi vínculos manuales con otras instituciones usando el conciliador común. No autoasociar por folio, fecha o importe. Mantener puentes, conversiones y discrepancias cripto pendientes.
+En curso en rama remota `codex/rate-conditions-visual-validation`, creada desde `f77ff8fc775e7c52aae1740007c9598c0d10eb3c`: validar en Chrome escritorio/móvil la lectura de la ficha histórica de tasas SuperTasas. El árbol se trabaja en `_codex-rate-ui-work/`, sin modificar la copia de recuperación ni el checkout. No añadir tasas sin fuente oficial fechada ni aplicarlas automáticamente a cuentas. Mantener puentes, conversiones y discrepancias cripto pendientes.
