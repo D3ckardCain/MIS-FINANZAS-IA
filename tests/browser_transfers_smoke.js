@@ -6,6 +6,7 @@ const assert=require('node:assert/strict');
 const mode=['didi','fondeadora'].includes(process.argv[2])?process.argv[2]:'bancoppel';
 const institutionLabel=mode==='didi'?'DiDi':mode==='fondeadora'?'Fondeadora':'BanCoppel';
 const outgoingEvidence=mode==='didi'?'CBS000003':mode==='fondeadora'?'Transferencia SPEI enviada':'BC-20251220-0001';
+const sourceFilename=mode==='didi'?'DiDi ficticio.pdf':mode==='fondeadora'?'Fondeadora SPEI ficticio.pdf':'BanCoppel ficticio.pdf';
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(Error('Tiempo de espera agotado')),ms).unref())]);
 (async()=>{
@@ -54,8 +55,16 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     await evaluate('document.querySelector("#book-nav").click()');await until('document.querySelector(".transfer-panel details")!==null');
     const reopened=await evaluate("fetch('/api/book/transfers').then(r=>r.json())");
     assert.equal(reopened.links.length,1);assert.equal(reopened.links[0].status,'linked');
-    assert.ok(await evaluate(`document.querySelector('.transfer-panel details').textContent.includes(${JSON.stringify(outgoingEvidence)})`),'La evidencia del origen debe seguir disponible tras reabrir');
-    assert.ok(await evaluate("[...document.querySelectorAll('.transfer-panel button')].some(b=>b.textContent==='Abrir evidencia del origen')"));
+    await evaluate("document.querySelector('.transfer-panel details').open=true");
+    await evaluate("[...document.querySelectorAll('.transfer-panel button')].find(b=>b.textContent==='Abrir evidencia del origen').click()");
+    await until("document.querySelector('#detail').hidden===false");
+    assert.equal(await evaluate("document.querySelector('#detail-name').textContent"),sourceFilename);
+    await evaluate('document.querySelector("#book-nav").click()');await until('document.querySelector(".transfer-panel details")!==null');
+    await evaluate("document.querySelector('.transfer-panel details').open=true");
+    await evaluate("[...document.querySelectorAll('.transfer-panel button')].find(b=>b.textContent==='Abrir evidencia del destino').click()");
+    await until("document.querySelector('#detail').hidden===false");
+    assert.equal(await evaluate("document.querySelector('#detail-name').textContent"),'Openbank destino ficticio.pdf');
+    await evaluate('document.querySelector("#book-nav").click()');await until('document.querySelector(".transfer-panel details")!==null');
     fs.mkdirSync('artifacts',{recursive:true});
     fs.writeFileSync('artifacts/traspasos-desktop.png',Buffer.from((await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
     await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await delay(250);
