@@ -154,6 +154,11 @@ class MifelTests(unittest.TestCase):
         for marker in ('Banca Mifel','pesos mexicanos','Detalles de la Cuenta a la vista','Suma de retiros y depósitos'):
             with self.assertRaises(ReaderError):read([p.replace(marker,'Ausente') for p in statement()])
 
+    def test_pdf_rate_with_extra_precision_is_not_silently_truncated(self):
+        source=statement();source[0]=source[0].replace('Tasa anual 10.00%','Tasa anual 10.001%')
+        with self.assertRaises(ReaderError):
+            MifelReader('investments').read_pages(source,'synthetic-pdf',ocr=False)
+
     def test_pdf_catalog_and_private_console(self):
         content=synthetic_pdf(statement())
         r=reader_for('mifel','investments').read_reconciled_pdf(content)

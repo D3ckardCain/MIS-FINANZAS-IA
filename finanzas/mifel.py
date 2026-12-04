@@ -177,8 +177,9 @@ class MifelReader:
         start,end=ranges[0];fingerprint=sha256(("mifel:"+accounts.pop()).encode()).hexdigest()
         first=pages[0];issues=[];details=[];differences=[]
         other_keys=("Inversiones","Fondos de inversión","Pendiente de liquidar – compras","Pendiente de liquidar – ventas","Mesa de dinero","Efectivo en Mesa de dinero")
-        signed_labels={'Tasa anual','GAT nominal antes de impuestos','GAT Real antes de impuestos','Saldo promedio diario'}
-        summary_label=lambda key: _image_label(first,key,signed=key in signed_labels) if ocr else label(first,key)
+        rate_labels={'Tasa anual','GAT nominal antes de impuestos','GAT Real antes de impuestos'}
+        signed_labels=rate_labels|{'Saldo promedio diario'}
+        summary_label=lambda key: _image_label(first,key,signed=key in signed_labels) if ocr else label(first,key,percent=key in rate_labels)
         other=tuple((key,summary_label(key)) for key in other_keys)
         if any(v!=0 for key,v in other):issues.append("Otros productos con posición requieren lector específico; no duplicar la cuenta remunerada")
         if ocr:
