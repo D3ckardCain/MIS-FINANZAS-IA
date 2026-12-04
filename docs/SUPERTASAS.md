@@ -50,3 +50,7 @@ Se proponen correspondencias de apertura o devolución de principal únicamente 
 PDF y OCR operan localmente con las dependencias existentes. Las imágenes conservan evidencia OCR revisable, sin heredar automáticamente los controles estructurados del PDF. No hay APIs de pago, conexión bancaria ni cálculo SAT. La confirmación financiera es explícita y no se activa por guardar una lectura. Documentos, contraseñas e informes financieros del titular no se publican en GitHub.
 
 La moneda de la cuenta se conserva desconocida si no está publicada explícitamente. La etiqueta del rendimiento en pesos mexicanos no basta para acreditar la moneda del producto; el plan permite revisión MXN por documento y bloquea monedas contradictorias.
+
+## Validación local de reinversión explícita
+
+Con datos sintéticos: suite completa 809/809; pruebas SuperTasas 23/23 en la revisión final. Chrome real cubre selección retrasada, consulta de evidencia, confirmación atómica, neutralidad del principal y escritorio/móvil. La suite completa se ejecutó en la copia local de desarrollo; Actions del PR debe validar también su HEAD final.
