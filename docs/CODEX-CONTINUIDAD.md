@@ -38,5 +38,5 @@ Python 3.11.9; Tesseract local 5.5.5/Leptonica 1.87.0, idiomas `eng`/`spa` dentr
 
 ## Siguiente incremento
 
-PR #33 incorporó la conciliación manual SPEI de Fondeadora con selección, evidencia y propiedad explícitas; la lógica tiene regresiones de backend y el CI corre Chrome, pero aún falta aceptación de navegador específica de ese flujo en escritorio y móvil. Siguiente trabajo: añadirla con fixtures ficticios, verificando selección de ambas patas, parejas internas ya revisadas, bloqueo de Apartados como contraparte, confirmación y reapertura. No ampliar puentes/conversiones cripto mientras se completa la cobertura institucional.
+PR #33 incorporó la conciliación manual SPEI de Fondeadora con selección, evidencia y propiedad explícitas; la lógica tiene regresiones de backend y el CI corre Chrome, pero aún falta aceptación de navegador específica de ese flujo en escritorio y móvil. Siguiente trabajo: añadir aceptación Chrome escritorio/móvil con fixtures ficticios para selección manual de ambas patas SPEI, revisión de evidencia/propiedad, confirmación neutral e idempotente y reapertura; conservar las regresiones backend que excluyen Apartados como contrapartida externa y limitan los pares internos a evidencia/cuentas compatibles. No ampliar puentes/conversiones cripto mientras se completa la cobertura institucional.
 
