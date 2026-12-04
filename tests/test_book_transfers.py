@@ -172,19 +172,19 @@ class TransferBookTests(unittest.TestCase):
         def cashrow(day,reference,description,*,credit="",debit="",balance):
             return (f"{day}  {reference}  {description}".ljust(116)+credit.rjust(18)+debit.rjust(20)+balance.rjust(20))
         rows=[
-            cashrow(5,"880001","ENVIO SPEI",debit="25.00",balance="75.00"),
-            cashrow(31,"100002","COMISIÓN POR TIMBRADO FISCAL",debit="0.01",balance="74.99"),
-            cashrow(31,"100002","DESCUENTO POR TIMBRADO FISCAL",credit="0.01",balance="75.00"),
+            cashrow(5,"880001","ENVIO SPEI",debit="20.00",balance="80.00"),
+            cashrow(31,"100002","COMISIÓN POR TIMBRADO FISCAL",debit="0.01",balance="79.99"),
+            cashrow(31,"100002","DESCUENTO POR TIMBRADO FISCAL",credit="0.01",balance="80.00"),
         ]
         first=prefix+header+"\n"+"\n".join(rows)+tail_marker+tail
-        first=first.replace("Saldo Inicial 0.00 MN","Saldo Inicial 100.00 MN").replace("- Retiros 0.01 MN","- Retiros 25.01 MN").replace("Saldo Final 0.00","Saldo Final 75.00")
+        first=first.replace("Saldo Inicial 0.00 MN","Saldo Inicial 100.00 MN").replace("- Retiros 0.01 MN","- Retiros 20.01 MN").replace("Saldo Final 0.00","Saldo Final 80.00")
         source=self.import_(synthetic_pdf([first,*pages[1:]]))
-        self.import_(destination(amount="25.00"))
         data=self.book.transfer_overview()
         out=next(row for row in data["outgoing"] if row["institution"]=="kapital")
         self.assertEqual(out["reference"],"880001")
         self.assertEqual(out["origin"],Origin.UNKNOWN)
         pair=next(match for match in data["matches"] if match["outgoing_id"]==out["id"])
+        self.assertEqual(len(data["matches"]),2)  # Dos retiros posibles: ninguno se elige automáticamente.
         self.assertEqual(data["links"],[])
         inc=next(row for row in data["incoming"] if row["id"]==pair["incoming_id"])
         self.assertEqual(inc["institution"],"openbank")
