@@ -9,7 +9,7 @@ from .storage import movement_id
 def prepare(book,doc,content):
     identifier=doc['id']
     plan=dict(document_id=identifier,institution='plata',revision=doc['revision'],status='blocked',can_confirm=False,
-              issues=[],warnings=[],periods=[],movements=[],transfers=[])
+              issues=[],warnings=[],periods=[],movements=[],transfers=[],transfer_candidates=[])
     for lane in ('debit','investments'):
         view=doc['result']['views'].get(lane,{})
         if view.get('status')!='extracted' or view.get('mode')!='specialized':
@@ -18,15 +18,16 @@ def prepare(book,doc,content):
     except ValueError as error:
         plan['issues'].append(str(error));return plan,()
     plan['issues'].extend(preview.aggregate_issues)
-    linked={}
+    candidate_evidence=set()
     for pair in preview.transfer_candidates:
-        transfer=_hash([identifier,'plata-own-transfer',pair.source_evidence,pair.destination_evidence])
-        if pair.source_evidence in linked or pair.destination_evidence in linked:
-            plan['issues'].append('Una evidencia Plata participa en más de un traspaso.');continue
-        linked[pair.source_evidence]=linked[pair.destination_evidence]=transfer
-        plan['transfers'].append(dict(id=transfer,source_evidence=pair.source_evidence,
-            destination_evidence=pair.destination_evidence,amount=str(pair.amount),
-            cashback_origin_candidate=pair.cashback_origin_candidate))
+        source=next(row for row in preview.debit.rows if row.evidence_id==pair.source_evidence)
+        destination=next(row for row in preview.investments.rows if row.evidence_id==pair.destination_evidence)
+        candidate_evidence.update((pair.source_evidence,pair.destination_evidence))
+        plan['transfer_candidates'].append(dict(status=pair.status,amount=str(pair.amount),
+            source=dict(product='Plata Cuenta',operation_date=str(source.operation_date),posting_date=str(source.posting_date),
+                description=source.description,amount=str(source.amount),locator=f'pagina {source.page}, linea {source.line}'),
+            destination=dict(product='Ahorro Flexible',operation_date=str(destination.operation_date),posting_date=str(destination.posting_date),
+                description=destination.description,amount=str(destination.amount),locator=f'pagina {destination.page}, linea {destination.line}')))
     movements=[];terms={}
     for lane,product in (('debit',preview.debit),('investments',preview.investments)):
         summary=product.summary
@@ -49,10 +50,10 @@ def prepare(book,doc,content):
             elif row.category=='isr_withholding':kind=Kind.WITHHOLDING;origin=None
             elif row.category=='cashback_contribution':origin=Origin.CASHBACK
             elif row.category in ('own_transfer_out','own_transfer_in'):
-                transfer=linked.get(row.evidence_id)
-                if not transfer:
+                if row.evidence_id not in candidate_evidence:
                     plan['issues'].append('Traspaso propio Plata sin pareja única: '+lane+', '+locator);continue
-                origin=Origin.OWN_TRANSFER
+                # Igualdad de fecha/importe solo sugiere una pareja; el usuario debe
+                # revisar ambas evidencias y declarar propiedad en el conciliador común.
             elif row.category not in ('spei_in','spei_out'):
                 plan['issues'].append('Concepto Plata sin normalización: '+locator);continue
             if row.amount==0 and kind!=Kind.WITHHOLDING:
@@ -85,7 +86,7 @@ def prepare(book,doc,content):
     plan['annex_pages']=plain(preview.annex_pages)
     plan['warnings'].extend([
         'Débito y ahorro son productos distintos: se guardan dos cuentas; el total Plata solo sirve de control, sin generar una tercera cuenta.',
-        'Cashback es aportación con origen cashback. Su traspaso a ahorro reduce débito y aporta a ahorro, sin capital externo adicional.',
+        'Cashback es aportación con origen cashback. Las parejas de traspaso son candidatas: ambas patas conservan origen pendiente hasta vincularlas manualmente después de revisar las dos evidencias y declarar propiedad.',
         'Interés e ISR se registran desde las filas; depósitos/rendimientos combinados, ISR informativo global y anexo fiscal no generan movimientos adicionales.',
         'La fecha efectiva usa el cargo publicado, conservando también operación y período. Filas posteriores al corte bloquean todo el lote; no se cambian de fecha.',
         'Los SPEI conservan origen pendiente. Referencias ausentes siguen desconocidas y las evidencias se identifican por documento/página/línea, sin deduplicar por importe.',

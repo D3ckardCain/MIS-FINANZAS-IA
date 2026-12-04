@@ -680,6 +680,7 @@ function showPlan(plan) {
     ...(plan.history_checks?{history_checks:plan.history_checks}:{}),
     ...(plan.cancellation_links?{cancellation_links:plan.cancellation_links}:{}),
     ...(plan.payment_groups?{payment_groups:plan.payment_groups}:{}),
+    ...(plan.transfer_candidates?.length?{transfer_candidates:plan.transfer_candidates}:{}),
     ...(plan.investment_transfer_evidence?{investment_transfer_evidence:plan.investment_transfer_evidence}:{})},panel);
   $('confirm').hidden=!plan.can_confirm;$('confirm').disabled=!plan.can_confirm;
 }

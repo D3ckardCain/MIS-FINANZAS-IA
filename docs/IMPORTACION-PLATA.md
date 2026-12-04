@@ -6,7 +6,7 @@ La aplicación prepara automáticamente el plan de ambos productos al abrir un P
 | --- | --- |
 | Cuenta y ahorro con CLABE diferentes | Dos cuentas y dos períodos; el agregado sirve únicamente de control |
 | Cashback abonado | Aportación con origen cashback, una sola vez |
-| Transferencia explícita entre cuentas propias con pareja única | Reducción en débito y aportación en ahorro, enlazadas y neutrales en el total |
+| Pareja explícita candidata entre débito y ahorro | Se muestran ambas filas y evidencias; al importar quedan como movimientos con origen pendiente, sin vínculo automático |
 | SPEI sin contrapartida acreditada | Aportación/reducción con origen pendiente, sin presumir capital externo |
 | Rendimiento del detalle | Interés bruto, separado del capital aunque el resumen combine depósitos e intereses |
 | ISR del detalle | Retención registrada una vez; el ISR global informativo no genera otro cargo |
@@ -19,7 +19,7 @@ La aplicación prepara automáticamente el plan de ambos productos al abrir un P
 
 La fecha efectiva del movimiento es la fecha de cargo publicada; operación y cargo se conservan por separado. Si cualquiera queda fuera del período, el documento completo permanece bloqueado, aunque sus sumas cuadren. No se cambia la fecha al lunes o al día del corte, ni se importa solo el producto que sí pasa los controles.
 
-Se exige conciliación de ambos productos y agregado, moneda MXN/tipo de cambio uno, identidad consistente, secuencia cronológica y coincidencia de cierre, depósitos/rendimientos, interés e ISR después de normalizar. Una base agregada de ISR inexplicable, una transferencia propia sin pareja única o conceptos desconocidos bloquean la confirmación. Comisiones/IVA no nulos requieren todavía mapeo específico.
+Se exige conciliación de ambos productos y agregado, moneda MXN/tipo de cambio uno, identidad consistente, secuencia cronológica y coincidencia de cierre, depósitos/rendimientos, interés e ISR después de normalizar. Una base agregada de ISR inexplicable, una transferencia propia sin pareja única o conceptos desconocidos bloquean la confirmación. Las parejas candidatas no se enlazan por coincidencia: después de importar las dos patas, el panel **Traspasos entre tus cuentas** exige seleccionar ambas evidencias y declarar propiedad antes de vincularlas. El vínculo se guarda atómicamente e idempotentemente; sin esa confirmación, ambas patas conservan origen pendiente y no se cuentan como capital externo. Comisiones/IVA no nulos requieren todavía mapeo específico.
 
 Las referencias con guion siguen desconocidas. Cada fila conserva evidencia por documento/página/línea; dos operaciones iguales legítimas permanecen distintas. Entre PDFs se bloquean períodos superpuestos y diferencias de continuidad, sin asumir identidad económica por importe. Se admiten meses fuera de orden; los huecos permanecen visibles.
 

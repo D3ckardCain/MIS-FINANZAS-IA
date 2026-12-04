@@ -8,7 +8,7 @@ from .intake import plain
 from .ledger import Kind,Origin
 from .readers import fold
 
-_ALLOWED={'transfer','transfer_return','transfer_unmatched','deposit_unmatched','deposit','withdrawal','cash_in','cash_out','funds_added','spei_in','spei_out'}
+_ALLOWED={'transfer','transfer_return','transfer_unmatched','deposit_unmatched','deposit','withdrawal','cash_in','cash_out','funds_added','spei_in','spei_out','own_transfer_in','own_transfer_out'}
 _DENIED={'purchase','sale','repayment','loan','loan_funding','payment','principal','security_proceeds'}
 
 
