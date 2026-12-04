@@ -30,7 +30,7 @@ El interés/ISR futuro de pagarés se mantiene separado del pagado. Los campos n
 
 ## Controles
 
-- Se requieren ambas lecturas específicas y conciliación completa de efectivo y pagarés. Una diferencia contractual bloquea todo el lote, aunque el efectivo cuadre.
+- Se requieren ambas lecturas específicas y conciliación completa de efectivo y pagarés. Una diferencia contractual bloquea todo el lote, aunque el efectivo cuadre. Un envío SPEI conserva origen pendiente: puede vincularse en **Traspasos entre tus cuentas** solo tras seleccionar la reducción y la aportación, revisar ambas evidencias y declarar propiedad; la referencia/fecha/importe nunca enlaza automáticamente.
 - Se contrastan saldos por fila, depósitos/retiros y cierre, además del interés/ISR pagado y las comisiones netas después de normalizar. No se fabrican ajustes ni se borran filas compensadas.
 - Un folio con categorías diferentes puede ser válido; una categoría repetida para el mismo folio queda bloqueada, conservando evidencia. Fechas, columnas e importes deben ser compatibles.
 - Interés/ISR no nulos de cheques, comisiones del formato anterior, conceptos nuevos o pagos parciales requieren mapeo específico. El formato nuevo admite el timbrado y su descuento reconocidos.
