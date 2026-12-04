@@ -252,6 +252,19 @@ class MifelBookTests(unittest.TestCase):
         self.assertTrue(plan['can_confirm'],plan['issues'])
         self.assertEqual(plan['reported_terms']['gat_real'],'6.1450')
 
+    def test_ocr_average_balance_keeps_published_negative_sign(self):
+        doc=self.upload_image(replacements=(
+            ('Saldo promedio diario 100.00','Saldo promedio diario -100.00'),))
+        plan=self.book.preview(doc['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.assertEqual(plan['reported_terms']['average_balance'],'-100.00')
+
+    def test_ocr_account_yield_label_is_case_insensitive(self):
+        doc=self.upload_image(replacements=(
+            ('Cuenta a la vista  3.00  0.30','Cuenta a la Vista  3.00  0.30'),))
+        plan=self.book.preview(doc['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+
     def test_incomplete_or_low_confidence_image_stays_pending_without_ledger_writes(self):
         for options in ({'omit_section':True},{'low_confidence':True}):
             with self.subTest(options=options):

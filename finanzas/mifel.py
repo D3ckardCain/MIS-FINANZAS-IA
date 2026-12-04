@@ -177,7 +177,7 @@ class MifelReader:
         start,end=ranges[0];fingerprint=sha256(("mifel:"+accounts.pop()).encode()).hexdigest()
         first=pages[0];issues=[];details=[];differences=[]
         other_keys=("Inversiones","Fondos de inversión","Pendiente de liquidar – compras","Pendiente de liquidar – ventas","Mesa de dinero","Efectivo en Mesa de dinero")
-        signed_labels={'Tasa anual','GAT nominal antes de impuestos','GAT Real antes de impuestos'}
+        signed_labels={'Tasa anual','GAT nominal antes de impuestos','GAT Real antes de impuestos','Saldo promedio diario'}
         summary_label=lambda key: _image_label(first,key,signed=key in signed_labels) if ocr else label(first,key)
         other=tuple((key,summary_label(key)) for key in other_keys)
         if any(v!=0 for key,v in other):issues.append("Otros productos con posición requieren lector específico; no duplicar la cuenta remunerada")
@@ -296,7 +296,7 @@ class MifelReader:
         check("Interés Mifel del resumen frente a detalle no coincide",summary.gross_interest,gross,issues)
         check("Interés Mifel de tabla de productos no coincide",amount(yield_values[0]),gross,issues)
         check("ISR Mifel informado frente a detalle no coincide",summary.withholding,tax,issues)
-        check("Cuenta a la vista frente al cierre del detalle no coincide",label(first,"Cuenta a la vista"),summary.final,issues)
+        check("Cuenta a la vista frente al cierre del detalle no coincide",summary_label("Cuenta a la vista"),summary.final,issues)
         check("Posición inicial requiere otros componentes",summary.portfolio_initial_reported,summary.initial,issues)
         check("Posición final frente a componentes no coincide",summary.portfolio_final_reported,_sum((summary.final,*(v for key,v in other))),issues)
         if summary.commissions_reported!=0 or summary.vat_reported!=0:issues.append("Comisiones/IVA no nulos requieren mapeo de sus filas")
