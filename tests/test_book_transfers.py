@@ -13,6 +13,7 @@ from finanzas.book_transfers import eligible
 from finanzas.intake import Inbox,plain
 from finanzas.ledger import Evidence,Kind,Origin
 from tests.test_book_bancoppel import content as bancoppel
+from tests.test_book_mifel import content as mifel_content
 from tests.test_funds_equities import fund_pages
 from tests.test_book_fintual import content as fintual_content
 from tests.test_kapital import current as kapital_current
@@ -236,6 +237,33 @@ class TransferBookTests(unittest.TestCase):
         self.assertEqual(legs[inc["id"]].origin,Origin.OWN_TRANSFER)
         self.assertEqual(legs[out["id"]].amount,legs[inc["id"]].amount)
         self.assertNotEqual(legs[out["id"]].effective_date,legs[inc["id"]].effective_date)
+        self.assertEqual(self.book.store.load_ledger().external_contributions("MXN"),0)
+        self.assertEqual(len(self.book.transfer_overview()["links"]),1)
+
+
+    def test_mifel_spei_requires_manual_review_before_link_to_openbank(self):
+        source=self.import_(mifel_content(transfers=True))
+        self.import_(destination(account="0007654321",amount="50.00"))
+        data=self.book.transfer_overview()
+        out=next(row for row in data["outgoing"] if row["institution"]=="mifel" and row["amount"]=="50.00")
+        self.assertEqual(out["origin"],Origin.UNKNOWN)
+        self.assertEqual(out["description"],"TRANSFERENCIA SPEI ENVIADA")
+        pair=next(match for match in data["matches"] if match["outgoing_id"]==out["id"])
+        self.assertEqual(data["links"],[])
+        inc=next(row for row in data["incoming"] if row["id"]==pair["incoming_id"])
+        self.assertEqual(inc["institution"],"openbank")
+        self.assertEqual(inc["amount"],"50.00")
+        plan=self.book.transfer_plan(out["id"],inc["id"],ownership_confirmed=True)
+        self.assertTrue(plan["can_confirm"],plan["issues"])
+        self.assertEqual(plan["outgoing_source"]["reference"],out["reference"])
+        self.assertEqual(plan["outgoing_source"]["evidence"],plan["outgoing"]["evidence"])
+        self.assertEqual(plan["incoming_source"]["evidence"],plan["incoming"]["evidence"])
+        result=self.book.confirm_transfer(out["id"],inc["id"],ownership_confirmed=True,plan_hash=plan["plan_hash"])
+        self.assertEqual(result["status"],"linked")
+        legs={m.id:m for m in self.book.store.load_ledger().movements}
+        self.assertEqual(legs[out["id"]].origin,Origin.OWN_TRANSFER)
+        self.assertEqual(legs[inc["id"]].origin,Origin.OWN_TRANSFER)
+        self.assertEqual(legs[out["id"]].amount,legs[inc["id"]].amount)
         self.assertEqual(self.book.store.load_ledger().external_contributions("MXN"),0)
         self.assertEqual(len(self.book.transfer_overview()["links"]),1)
 
