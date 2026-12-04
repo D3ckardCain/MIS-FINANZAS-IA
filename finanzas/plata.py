@@ -244,21 +244,25 @@ class PlataReader:
             if any(r.outside_period for r in rr):timing.append('Filas publicadas con operación/cargo fuera del período: conservar fecha y atribución documental por separado')
             if any(a.operation_date>b.operation_date for a,b in zip(rr,rr[1:])):timing.append('Orden de operaciones Plata no cronológico')
             # Test only the fields actually printed for this product.
-            equation=_sum((s.initial,s.deposits_and_income,s.other_charges_printed or Decimal(0),-abs(s.withdrawals_printed),
-                -abs(s.commissions_printed),-abs(s.vat_withheld_printed),-abs(s.isr_withheld_printed)))
-            check('Ecuación de campos publicados del producto Plata no concilia',s.final,equation)
+            if s.other_charges_printed is not None:
+                equation=_sum((s.initial,s.deposits_and_income,s.other_charges_printed,-abs(s.withdrawals_printed),
+                    -abs(s.commissions_printed),-abs(s.vat_withheld_printed),-abs(s.isr_withheld_printed)))
+                check('Ecuación de campos publicados del producto Plata no concilia',s.final,equation)
             products[lane]=PlataProduct(lane,sha256(('plata-clabe:'+clabes[lane]).encode()).hexdigest(),s,rr,tuple(dict.fromkeys(issues)),tuple(dict.fromkeys(timing)))
         agg_issues=[]
         for key in ('initial','final','deposits_and_income'):
             if getattr(aggregate,key)!=_sum(getattr(s,key) for s in summaries.values()):agg_issues.append('Total Plata difiere de suma de productos: '+key)
         if aggregate.isr_withheld_printed!=_sum(s.isr_withheld_printed for s in summaries.values()):agg_issues.append('ISR informativo total difiere de productos')
-        base=_sum((aggregate.initial,aggregate.deposits_and_income,aggregate.other_charges_printed or Decimal(0),
-            -abs(aggregate.withdrawals_printed),-abs(aggregate.commissions_printed),-abs(aggregate.vat_withheld_printed)))
-        with_extra=_sum((base,-abs(aggregate.isr_withheld_printed)))
-        if base==aggregate.final and aggregate.isr_withheld_printed==0:basis='indistinguishable_zero_retention'
-        elif base==aggregate.final:basis='arithmetic_included_in_other_charges'
-        elif with_extra==aggregate.final:basis='additional_to_other_charges'
-        else:basis='unexplained';agg_issues.append('Base del total Plata no conciliada; no ajustar ISR')
+        if aggregate.other_charges_printed is None:
+            basis='unexplained';agg_issues.append('Otros cargos del total Plata no publicados; conciliación pendiente')
+        else:
+            base=_sum((aggregate.initial,aggregate.deposits_and_income,aggregate.other_charges_printed,
+                -abs(aggregate.withdrawals_printed),-abs(aggregate.commissions_printed),-abs(aggregate.vat_withheld_printed)))
+            with_extra=_sum((base,-abs(aggregate.isr_withheld_printed)))
+            if base==aggregate.final and aggregate.isr_withheld_printed==0:basis='indistinguishable_zero_retention'
+            elif base==aggregate.final:basis='arithmetic_included_in_other_charges'
+            elif with_extra==aggregate.final:basis='additional_to_other_charges'
+            else:basis='unexplained';agg_issues.append('Base del total Plata no conciliada; no ajustar ISR')
         transfers=[]
         outgoing=[r for r in rows['debit'] if r.category=='own_transfer_out']
         incoming=[r for r in rows['investments'] if r.category=='own_transfer_in']
