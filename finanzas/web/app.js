@@ -1,6 +1,6 @@
 'use strict';
 const $ = id => document.getElementById(id);
-let state, current, financialPlan, financialPassword = null, selected = null, lane = 'debit', busy = false, heyReinvestmentSelectionVersion = 0, financialPlanSelectionVersion = 0, fondeadoraInvestmentReview = null, fondeadoraReviewSnapshot = null, fondeadoraReviewVersion = 0;
+let state, current, financialPlan, financialPassword = null, selected = null, lane = 'debit', busy = false, heyReinvestmentSelectionVersion = 0, financialPlanSelectionVersion = 0, supertasasReinvestmentSelectionVersion = 0, financialPlanSuperTasasSelectionVersion = 0, fondeadoraInvestmentReview = null, fondeadoraReviewSnapshot = null, fondeadoraReviewVersion = 0;
 const labels = {
   nu_summary_observation:'Resumen global Nu observado',nu_changes_observation:'Cambios documentales por Cajita',nu_freeze_observations:'Congelamientos y liberaciones observados',
   cajitas_aggregate:'Cajitas · agregado',cajita:'Cajita',collateral:'Crédito con garantía',guarantee:'Garantía',
@@ -276,7 +276,7 @@ function renderView() {
 }
 async function openDocument(id) {
   current=await api('/api/documents/'+id);
-  heyReinvestmentSelectionVersion++;financialPlanSelectionVersion=heyReinvestmentSelectionVersion;
+  heyReinvestmentSelectionVersion++;financialPlanSelectionVersion=heyReinvestmentSelectionVersion;supertasasReinvestmentSelectionVersion++;financialPlanSuperTasasSelectionVersion=supertasasReinvestmentSelectionVersion;
   const result=current.result;
   if(['bingx','pionex'].includes(result.institution))lane='investments';
   $('crypto').hidden=true;$('crypto-nav').classList.remove('selected');
@@ -422,6 +422,7 @@ $('save-category').onclick=()=>run(async()=>{
 });
 function showPlan(plan) {
   financialPlan=plan;financialPlanSelectionVersion=heyReinvestmentSelectionVersion;
+  financialPlanSuperTasasSelectionVersion=supertasasReinvestmentSelectionVersion;
   const panel=$('financial-plan');panel.hidden=false;panel.replaceChildren();
   panel.append(el('h2',plan.status==='imported'?'Importación confirmada':plan.can_confirm?'Plan listo para confirmar':'Plan pendiente de resolver'));
   for(const issue of plan.issues)panel.append(el('p',issue,'alert'));
@@ -621,6 +622,37 @@ function showPlan(plan) {
       showPlan(response);
     });group.append(apply);panel.append(group);
   }
+  if(plan.status!=='imported' && plan.reinvestment_proposals?.length) {
+    const group=el('div',undefined,'panel resolution');group.append(el('h2','Revisión de reinversión SuperTasas'));
+    group.append(el('p','Solo se ofrecen vencimientos con principal devuelto igual a la nueva apertura del mismo día, contrato anterior confirmado como solo principal y contrato nuevo publicado. La selección enlaza únicamente esas dos patas; no atribuye interés ni ISR de plazo.','footnote'));
+    const selected=plan.operation_review?.supertasas_reinvestment_ids||[],checks=[];
+    for(const proposal of plan.reinvestment_proposals) {
+      const field=el('fieldset');field.append(el('legend',`Contrato anterior ${proposal.previous_contract.opened} → nuevo ${proposal.next_contract.opened} · ${proposal.effective_date}`));
+      field.append(el('p',`Principal devuelto ${proposal.principal} ${proposal.unit} · nueva apertura ${proposal.principal} ${proposal.unit}`));
+      field.append(el('p',`Contrato anterior: ${proposal.previous_contract.opened}–${proposal.previous_contract.maturity} · evidencia previa ${proposal.previous_document_id}, ${proposal.previous_locator}`,'footnote'));
+      field.append(el('p',`Nueva posición: ${proposal.next_contract.opened}–${proposal.next_contract.maturity}`,'footnote'));
+      const evidence=el('details');evidence.append(el('summary','Ver evidencia de las patas actuales'));
+      evidence.append(el('p',`Devolución: documento ${proposal.principal_return.document_id}, página ${proposal.principal_return.page}, línea ${proposal.principal_return.line}, referencia ${proposal.principal_return.reference}`,'subtitle'));
+      evidence.append(el('p',`Apertura: documento ${proposal.new_opening.document_id}, página ${proposal.new_opening.page}, línea ${proposal.new_opening.line}, referencia ${proposal.new_opening.reference}`,'subtitle'));
+      const source=el('button','Abrir documento original');source.onclick=()=>run(()=>openDocument(current.id));evidence.append(source);field.append(evidence);
+      const caption=el('label',undefined,'opening-review'),check=el('input');check.type='checkbox';check.checked=selected.includes(proposal.proposal_id);
+      check.setAttribute('aria-label',`Confirmar reinversión SuperTasas ${proposal.principal} MXN el ${proposal.effective_date}`);
+      check.addEventListener('change',()=>{supertasasReinvestmentSelectionVersion++;financialPlan=null;$('confirm').hidden=true;$('confirm').disabled=true;});
+      caption.append(check,el('span',` Revisé ambas patas y los contratos (${proposal.status==='confirmed_in_plan'?'seleccionada para el plan':'pendiente de confirmación'}).`));field.append(caption);
+      checks.push({proposal,check});group.append(field);
+    }
+    const apply=el('button','Aplicar revisión de reinversión SuperTasas');apply.onclick=()=>run(async()=>{
+      const ids=checks.filter(item=>item.check.checked).map(item=>item.proposal.proposal_id);
+      const selectionVersion=supertasasReinvestmentSelectionVersion,documentId=current.id,revision=plan.revision;
+      const operation_review={...(plan.operation_review||{}),supertasas_reinvestment_ids:ids};
+      const response=await api('/api/documents/'+documentId+'/plan',{revision,currency_confirmation:plan.currency_confirmation||null,
+        operation_review,password:financialPassword});
+      if(selectionVersion!==supertasasReinvestmentSelectionVersion||current?.id!==documentId||current?.revision!==revision) {
+        message('La selección SuperTasas cambió durante la respuesta; se descartó el plan anterior. Aplica de nuevo la selección visible.');return;
+      }
+      showPlan(response);
+    });group.append(apply);panel.append(group);
+  }
   const product=row=>row.institution==='fondeadora'&&row.product_name?'Bóveda/Apartados · '+row.product_name:row.role==='cajita'?'Cajita · '+row.product_name:row.role==='cajitas_aggregate'?'Cajitas · agregado':row.role==='collateral'?'Crédito con garantía':row.role==='fund_cash'?'Efectivo del portafolio':row.role==='transit'?'Cuenta de paso':row.shared_account?'Cuenta remunerada · ambas vistas':laneLabel(row.lane);
   renderObject({periods:plan.periods.map(p=>({product:product(p),...p})),
     movements:plan.movements.map(m=>({product:product(m),...m,origin:m.origin===null?'No aplica':m.origin})),
@@ -652,30 +684,31 @@ function showPlan(plan) {
   $('confirm').hidden=!plan.can_confirm;$('confirm').disabled=!plan.can_confirm;
 }
 async function requestFinancialPlan(documentId,revision,payload) {
-  if(financialPlanSelectionVersion!==heyReinvestmentSelectionVersion) {
+  if(financialPlanSelectionVersion!==heyReinvestmentSelectionVersion || (current?.result?.institution==='supertasas'&&financialPlanSuperTasasSelectionVersion!==supertasasReinvestmentSelectionVersion)) {
     message('La selección Hey cambió; aplica primero la revisión visible antes de continuar.');return null;
   }
-  const selectionVersion=heyReinvestmentSelectionVersion,documentRevision=revision??current?.revision;
+  const selectionVersion=heyReinvestmentSelectionVersion,superSelectionVersion=supertasasReinvestmentSelectionVersion,documentRevision=revision??current?.revision;
   const response=await api('/api/documents/'+documentId+'/plan',payload);
-  if(selectionVersion!==heyReinvestmentSelectionVersion || current?.id!==documentId || current?.revision!==documentRevision) {
+  if(selectionVersion!==heyReinvestmentSelectionVersion || superSelectionVersion!==supertasasReinvestmentSelectionVersion || current?.id!==documentId || current?.revision!==documentRevision) {
     message('La selección de reinversión cambió durante la respuesta; el plan anterior se descartó. Prepara otra vez la selección visible.');return null;
   }
   showPlan(response);return response;
 }
 $('prepare').onclick=()=>run(async()=>{
-  if(financialPlanSelectionVersion!==heyReinvestmentSelectionVersion) {
+  if(financialPlanSelectionVersion!==heyReinvestmentSelectionVersion || (current?.result?.institution==='supertasas'&&financialPlanSuperTasasSelectionVersion!==supertasasReinvestmentSelectionVersion)) {
     message('La selección Hey cambió; aplica primero la revisión visible antes de preparar el plan.');return;
   }
-  const documentId=current.id,revision=current.revision,selectionVersion=heyReinvestmentSelectionVersion;
+  const documentId=current.id,revision=current.revision,selectionVersion=heyReinvestmentSelectionVersion,superSelectionVersion=supertasasReinvestmentSelectionVersion;
   const response=await api('/api/documents/'+documentId+'/plan',{
     revision,currency_confirmation:financialPlan?.currency_confirmation||null,cash_opening_confirmation:financialPlan?.cash_opening_confirmation||null,operation_review:financialPlan?.operation_review||null,password:financialPassword});
-  if(selectionVersion!==heyReinvestmentSelectionVersion || current?.id!==documentId || current?.revision!==revision) {
+  if(selectionVersion!==heyReinvestmentSelectionVersion || superSelectionVersion!==supertasasReinvestmentSelectionVersion || current?.id!==documentId || current?.revision!==revision) {
     message('La selección de reinversión cambió durante la respuesta; el plan anterior se descartó. Prepara otra vez la selección visible.');return;
   }
   showPlan(response);
 });
 $('confirm').onclick=()=>run(async()=>{
   if(!financialPlan?.can_confirm)return;
+  if(financialPlan.institution==='supertasas'&&financialPlanSuperTasasSelectionVersion!==supertasasReinvestmentSelectionVersion)throw new Error('La selección SuperTasas cambió; prepara de nuevo antes de confirmar.');
   if(financialPlan.product==='Bóveda/Apartados'&&(!fondeadoraReviewSnapshot||fondeadoraReviewSnapshot!==JSON.stringify(readFondeadoraVaultReview())))throw new Error('La revisión del producto cambió; prepara de nuevo el plan antes de confirmar.');
   const plan=await api('/api/documents/'+current.id+'/confirm',{revision:financialPlan.revision,plan_hash:financialPlan.plan_hash,
     currency_confirmation:financialPlan.currency_confirmation||null,cash_opening_confirmation:financialPlan.cash_opening_confirmation||null,operation_review:financialPlan.operation_review||null,fondeadora_investment_review:financialPlan.product==='Bóveda/Apartados'?fondeadoraInvestmentReview:null,password:financialPassword});

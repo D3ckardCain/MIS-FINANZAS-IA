@@ -64,6 +64,9 @@ jobs:
           echo 'Chrome smoke: tasas históricas'
           node --check tests/browser_rate_conditions_smoke.js
           node tests/browser_rate_conditions_smoke.js
+          echo 'Chrome smoke: reinversión explícita SuperTasas'
+          node --check tests/browser_supertasas_reinvestment_smoke.js
+          node tests/browser_supertasas_reinvestment_smoke.js
       - name: Capturas Nu con datos ficticios
         if: always()
         uses: actions/upload-artifact@v7

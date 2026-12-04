@@ -1,4 +1,7 @@
 """SuperTasas: efectivo pagado; posiciones a plazo como evidencia sin duplicación."""
+from collections import Counter
+from dataclasses import replace
+from decimal import Decimal, InvalidOperation
 from .book import _hash
 from .intake import plain
 from .ledger import Evidence, Kind, Movement, Origin, _sum
@@ -7,10 +10,10 @@ from .term_evidence import document_term_observation
 from .supertasas import SuperTasasReader
 
 
-def prepare(book,doc,content,*,currency_confirmation=None,password=None):
+def prepare(book,doc,content,*,currency_confirmation=None,password=None,operation_review=None):
     identifier=doc['id']
     plan=dict(document_id=identifier,institution='supertasas',revision=doc['revision'],status='blocked',can_confirm=False,
-        issues=[],warnings=[],periods=[],movements=[],transfers=[],term_snapshots=[],
+        issues=[],warnings=[],periods=[],movements=[],transfers=[],term_snapshots=[],reinvestment_proposals=[],
         currency_confirmation_required=False,currency_confirmation=None,password_required=False)
     if password is not None and not isinstance(password,str):
         plan['issues'].append('La contraseña debe ser texto.');return plan,()
@@ -28,6 +31,13 @@ def prepare(book,doc,content,*,currency_confirmation=None,password=None):
         as_of=preview.period_end,source_document=identifier,source_page=c.page,source_line=c.line,
         effective_from=c.opened,effective_to=c.maturity) for c in preview.contracts]
     plan['reported_terms']={key:plain(getattr(summary,key)) for key in ('annual_rate_reported','average_balance')}
+    if operation_review is not None and not isinstance(operation_review,dict):
+        plan['issues'].append('La revisión SuperTasas debe contener selecciones explícitas de reinversión.')
+    review=operation_review if isinstance(operation_review,dict) else {}
+    selected=review.get('supertasas_reinvestment_ids',[])
+    if not isinstance(selected,list) or any(not isinstance(item,str) for item in selected) or len(selected)!=len(set(selected)):
+        plan['issues'].append('La selección de reinversiones SuperTasas no tiene el formato esperado.')
+        selected=[]
     plan['warnings'].extend([
         'Se confirma una sola cuenta de efectivo a la vista. Las dos pestañas no duplican su saldo ni generan una transferencia ficticia.',
         'Las posiciones a plazo se guardan como observaciones fechadas en el plan, con capital y proyecciones; no son nuevas cuentas, cobros ni retenciones pagadas.',
@@ -57,6 +67,7 @@ def prepare(book,doc,content,*,currency_confirmation=None,password=None):
         end=str(preview.period_end),initial=str(summary.initial),final=str(summary.final))
     plan['periods'].append(period);book._check_period(plan,period,label='efectivo SuperTasas')
     movements=[]
+    by_locator={}
     for row in preview.rows:
         locator=f'pagina {row.page}, linea {row.line}'
         if row.category=='term_interest':
@@ -76,6 +87,102 @@ def prepare(book,doc,content,*,currency_confirmation=None,password=None):
             kind,value,Evidence(identifier,locator),origin)
         movements.append(movement);plan['movements'].append(plain(movement)|dict(lane='debit',description=row.description,
             category=row.category,reference=row.reference))
+        by_locator[(row.page,row.line)]=movement
+    existing=[]
+    import json
+    for stored, in book.db.execute('SELECT b.plan_json FROM book_batches b JOIN book_periods p USING(document_id) WHERE p.account=?', (account,)):
+        try: existing.extend(json.loads(stored).get('term_snapshots',[]))
+        except (TypeError,ValueError): continue
+    def decimal_matches(value, expected):
+        try: return Decimal(str(value))==expected
+        except (InvalidOperation, TypeError, ValueError): return False
+
+    proposals=[]
+    candidates=[]
+    for returned in (row for row in preview.rows if row.category=='principal_return'):
+        by_key={}
+        for item in existing:
+            key=item.get('snapshot_key')
+            if key and item.get('terms_effective_to')==str(returned.effective_date):
+                by_key.setdefault(key,[]).append(item)
+        old=[]
+        contradictory=False
+        for key,observations in by_key.items():
+            if not any(item.get('unit')=='MXN' and decimal_matches(item.get('principal'),returned.deposit)
+                       for item in observations):
+                continue
+            # La identidad es estable por contrato: una observación posterior contradictoria
+            # invalida la anterior, aunque la anterior publicara solo principal.
+            try: principals={Decimal(str(item.get('principal'))) for item in observations}
+            except (InvalidOperation, TypeError, ValueError): principals=set()
+            forms={item.get('maturity_amount_form') for item in observations}
+            units={item.get('unit') for item in observations}
+            if len(principals)!=1 or forms!={'principal_only'} or units!={'MXN'}:
+                contradictory=True
+                continue
+            old.append(max(observations,key=lambda item:str(item.get('as_of') or '')))
+        if contradictory: continue
+        old=[item for item in old if decimal_matches(item.get('principal'),returned.deposit)]
+        opened=[row for row in preview.rows if row.category=='term_opening' and row.effective_date==returned.effective_date
+                and row.withdrawal==returned.deposit]
+        new=[contract for contract in preview.contracts if contract.opened==returned.effective_date
+             and contract.principal==returned.deposit and contract.maturity_amount_form=='principal_only']
+        if len(old)!=1 or len(opened)!=1 or len(new)!=1: continue
+        candidates.append((returned,old[0],opened[0],new[0]))
+
+    # Una devolución, un contrato previo, una apertura y un contrato nuevo solo pueden
+    # participar en una propuesta. Los grupos ambiguos permanecen sin vincular.
+    usage=Counter()
+    for returned,old_snapshot,opening,new_contract in candidates:
+        usage[('previous',old_snapshot.get('snapshot_key'))]+=1
+        usage[('return',returned.page,returned.line)]+=1
+        usage[('opening',opening.page,opening.line)]+=1
+        usage[('next',new_contract.snapshot_key)]+=1
+    for returned,old_snapshot,opening,new_contract in candidates:
+        if any(usage[key]!=1 for key in (
+            ('previous',old_snapshot.get('snapshot_key')),
+            ('return',returned.page,returned.line),
+            ('opening',opening.page,opening.line),
+            ('next',new_contract.snapshot_key),
+        )):
+            continue
+        proposal=dict(previous_snapshot_key=old_snapshot.get('snapshot_key'),previous_document_id=old_snapshot.get('source_document'),
+            previous_locator=old_snapshot.get('source_locator'),next_snapshot_key=new_contract.snapshot_key,
+            effective_date=str(returned.effective_date),principal=str(returned.deposit),unit='MXN',
+            principal_return=dict(document_id=identifier,page=returned.page,line=returned.line,reference=returned.reference),
+            new_opening=dict(document_id=identifier,page=opening.page,line=opening.line,reference=opening.reference),
+            previous_contract=dict(opened=old_snapshot.get('opened'),maturity=old_snapshot.get('maturity'),principal=old_snapshot.get('principal')),
+            next_contract=dict(opened=str(new_contract.opened),maturity=str(new_contract.maturity),principal=str(new_contract.principal)),
+            rule='vencimiento anterior solo principal == devolución == nueva apertura del mismo día; sin asignar intereses/ISR')
+        proposal['proposal_id']=_hash(['supertasas-reinvestment',proposal]);proposal['status']='candidate_requires_review'
+        proposals.append(proposal)
+    plan['reinvestment_proposals']=proposals
+    known={item['proposal_id'] for item in proposals}
+    if set(selected)-known: plan['issues'].append('La reinversión seleccionada ya no coincide con las propuestas SuperTasas vigentes.')
+    plan['operation_review']={'supertasas_reinvestment_ids':selected}
+    for proposal in proposals:
+        if proposal['proposal_id'] not in selected: continue
+        a=proposal['principal_return'];b=proposal['new_opening']
+        principal_move=by_locator.get((a['page'],a['line']));opening_move=by_locator.get((b['page'],b['line']))
+        if not principal_move or not opening_move or principal_move.amount!=opening_move.amount or principal_move.effective_date!=opening_move.effective_date:
+            plan['issues'].append('La evidencia de devolución y apertura cambió o no coincide exactamente; reinversión pendiente.')
+            continue
+        for original in (principal_move,opening_move):
+            index=next(i for i,item in enumerate(movements) if item.id==original.id)
+            linked=replace(original,origin=Origin.REINVESTMENT,transfer_id=proposal['proposal_id'])
+            movements[index]=linked
+            entry=next(item for item in plan['movements'] if item['id']==original.id)
+            entry.update(origin=linked.origin.value,transfer_id=linked.transfer_id)
+        proposal.update(status='confirmed_in_plan',transfer_id=proposal['proposal_id'])
+        for snapshot in plan['term_snapshots']:
+            if snapshot.get('snapshot_key')==proposal['next_snapshot_key']:
+                snapshot['reinvested_amount']=proposal['principal']
+                snapshot['reinvestment_status']='confirmed_principal_only'
+                snapshot['reinvestment_evidence']=[a,b]
+                snapshot['reinvestment_transfer_id']=proposal['proposal_id']
+        plan['transfers'].append(dict(id=proposal['proposal_id'],source=principal_move.id,destination=opening_move.id,
+            effective_date=proposal['effective_date'],principal=proposal['principal'],unit='MXN',
+            evidence=[a,b],previous_contract=proposal['previous_contract'],next_contract=proposal['next_contract']))
     zero=Movement(movement_id('supertasas',account,'document:'+identifier+':isr-summary'),account,'MXN',preview.period_end,
         Kind.WITHHOLDING,summary.retention,Evidence(identifier,'resumen a la vista: retención ISR cero'))
     movements.append(zero);plan['movements'].append(plain(zero)|dict(lane='debit',description='ISR cero publicado, cuenta a la vista'))

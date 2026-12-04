@@ -50,6 +50,38 @@ class SuperTasasBookTests(unittest.TestCase):
         return self.book.confirm(doc['id'],revision=plan['revision'],plan_hash=plan['plan_hash'],
             currency_confirmation=plan.get('currency_confirmation'),password=kwargs.get('password'))
 
+    def confirm_matured_contract(self,book,path,principal='50.00'):
+        old=source()
+        old=old.replace('50.00 364 2026-01-06 2027-01-05 5.00 .00 5.00 55.00 10.00 % 10.00%* 6.00%*',
+            f'{principal} 364 2025-02-06 2026-02-05 10.00 .00 10.00 {principal} 10.00 % 10.00%* 6.00%*')
+        with Inbox(path) as inbox:doc=inbox.upload(content(old),'contrato-previo-ficticio.pdf')
+        plan=book.preview(doc['id']);self.assertTrue(plan['can_confirm'],plan['issues'])
+        book.confirm(doc['id'],revision=plan['revision'],plan_hash=plan['plan_hash'])
+        return doc
+
+    def next_maturity_statement(self,*,duplicate_return=False):
+        text=source().replace('01 al 31 de Enero','01 al 28 de Febrero')
+        text=text.replace(row('2026-01-05','ABONO STP','1001',deposit='20',balance='120'),
+            row('2026-02-05','PAGOINVERSION.CAPITAL','2001',deposit='50',balance='121'))
+        text=text.replace(row('2026-01-06','APERTURAINVERSION','1002',charge='50',balance='70'),
+            row('2026-02-05','APERTURAINVERSION','2002',charge='50',balance='71'))
+        if duplicate_return:
+            original=row('2026-02-05','PAGOINVERSION.CAPITAL','2001',deposit='50',balance='121')
+            extra=row('2026-02-05','PAGOINVERSION.CAPITAL','2004',deposit='50',balance='171')
+            text=text.replace(original,original+'\n'+extra)
+            text=text.replace(row('2026-02-05','APERTURAINVERSION','2002',charge='50',balance='71'),
+                row('2026-02-05','APERTURAINVERSION','2002',charge='50',balance='121'))
+            text=text.replace(row('2026-01-30','PAGORENDIMIENTO CTA.GRAVADO','1003',deposit='1',balance='71'),
+                row('2026-02-27','PAGORENDIMIENTO CTA.GRAVADO','2003',deposit='1',balance='122'))
+            text=text.replace('Saldo Final 71.00','Saldo Final 122.00').replace('(+) Abonos 21.00','(+) Abonos 101.00')
+        else:
+            text=text.replace(row('2026-01-30','PAGORENDIMIENTO CTA.GRAVADO','1003',deposit='1',balance='71'),
+                row('2026-02-27','PAGORENDIMIENTO CTA.GRAVADO','2003',deposit='1',balance='72'))
+            text=text.replace('Saldo Final 71.00','Saldo Final 72.00').replace('(+) Abonos 21.00','(+) Abonos 51.00')
+        text=text.replace('Saldo Inicial 100.00','Saldo Inicial 71.00')
+        text=text.replace('2026-01-06 2027-01-05','2026-02-05 2027-02-04').replace('5.00 .00 5.00 55.00','5.00 .00 5.00 50.00')
+        return text
+
     def test_one_cash_account_and_dated_term_snapshots_not_summed(self):
         plan=self.confirm();ledger=self.book.store.load_ledger()
         self.assertEqual(len(plan['periods']),1);self.assertEqual(plan['periods'][0]['lane'],'debit')
@@ -82,6 +114,144 @@ class SuperTasasBookTests(unittest.TestCase):
         self.assertEqual(principal['kind'],Kind.WITHDRAWAL.value);self.assertEqual(principal['amount'],'50')
         self.assertTrue(all(m.origin==Origin.UNKNOWN for m in ledger.movements if m.kind in (Kind.CONTRIBUTION,Kind.WITHDRAWAL)))
         self.assertFalse(any(m.origin==Origin.REINVESTMENT for m in ledger.movements))
+
+    def test_explicit_principal_only_maturity_reinvestment_is_exact_and_neutral(self):
+        path=Path(self.tmp.name)/'fresh-reinvestment.sqlite3';book=FinancialBook(path);self.addCleanup(book.close)
+        old_text=source().replace('2026-01-06 2027-01-05','2025-02-06 2026-02-05').replace('5.00 .00 5.00 55.00','5.00 .00 5.00 50.00')
+        with Inbox(path) as inbox:old_doc=inbox.upload(content(old_text),'vencimiento-anterior-ficticio.pdf')
+        old_plan=book.preview(old_doc['id'])
+        self.assertTrue(old_plan['can_confirm'],old_plan['issues'])
+        book.confirm(old_doc['id'],revision=old_plan['revision'],plan_hash=old_plan['plan_hash'])
+        old_snapshot=book.confirmed_plan(old_doc['id'])['term_snapshots'][0]
+        text=source().replace('01 al 31 de Enero','01 al 28 de Febrero')
+        text=text.replace(row('2026-01-05','ABONO STP','1001',deposit='20',balance='120'),row('2026-02-05','PAGOINVERSION.CAPITAL','2001',deposit='50',balance='121'))
+        text=text.replace(row('2026-01-06','APERTURAINVERSION','1002',charge='50',balance='70'),row('2026-02-05','APERTURAINVERSION','2002',charge='50',balance='71'))
+        text=text.replace(row('2026-01-30','PAGORENDIMIENTO CTA.GRAVADO','1003',deposit='1',balance='71'),row('2026-02-27','PAGORENDIMIENTO CTA.GRAVADO','2003',deposit='1',balance='72'))
+        text=text.replace('Saldo Inicial 100.00','Saldo Inicial 71.00').replace('Saldo Final 71.00','Saldo Final 72.00')
+        text=text.replace('(+) Abonos 21.00','(+) Abonos 51.00').replace('(-) Cargos 50.00','(-) Cargos 50.00')
+        text=text.replace('2026-01-06 2027-01-05','2026-02-05 2027-02-04').replace('5.00 .00 5.00 55.00','5.00 .00 5.00 50.00')
+        with Inbox(path) as inbox:doc=inbox.upload(content(text),'reinversion-ficticia.pdf')
+        candidate=book.preview(doc['id'])
+        self.assertEqual(len(candidate['reinvestment_proposals']),1,candidate['issues'])
+        proposal=candidate['reinvestment_proposals'][0]
+        self.assertEqual(proposal['previous_document_id'],old_doc['id'])
+        self.assertEqual(proposal['previous_locator'],old_snapshot['source_locator'])
+        self.assertEqual(proposal['status'],'candidate_requires_review')
+        selected={'supertasas_reinvestment_ids':[proposal['proposal_id']]}
+        plan=book.preview(doc['id'],operation_review=selected)
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        imported=book.confirm(doc['id'],revision=plan['revision'],plan_hash=plan['plan_hash'],operation_review=selected)
+        ledger=book.store.load_ledger()
+        linked=[m for m in ledger.movements if m.origin==Origin.REINVESTMENT]
+        self.assertEqual({m.kind for m in linked},{Kind.CONTRIBUTION,Kind.WITHDRAWAL})
+        self.assertEqual({m.amount for m in linked},{D('50')})
+        self.assertEqual(len({m.transfer_id for m in linked}),1)
+        self.assertEqual(ledger.external_contributions('MXN'),0)
+        self.assertEqual(imported['reinvestment_proposals'][0]['status'],'confirmed_in_plan')
+        self.assertEqual(imported['term_snapshots'][0]['reinvestment_status'],'confirmed_principal_only')
+        self.assertEqual(imported['term_snapshots'][0]['reinvested_amount'],'50')
+        self.assertTrue(book.confirm(doc['id'],revision=plan['revision'],plan_hash='retry')['duplicate'])
+
+    def test_reinvestment_write_failure_rolls_back_everything_and_allows_retry(self):
+        path=Path(self.tmp.name)/'fresh-rollback.sqlite3';book=FinancialBook(path);self.addCleanup(book.close)
+        old_text=source().replace('2026-01-06 2027-01-05','2025-02-06 2026-02-05').replace('5.00 .00 5.00 55.00','5.00 .00 5.00 50.00')
+        with Inbox(path) as inbox:old=inbox.upload(content(old_text),'old.pdf')
+        previous=book.preview(old['id']);book.confirm(old['id'],revision=1,plan_hash=previous['plan_hash'])
+        text=source().replace('01 al 31 de Enero','01 al 28 de Febrero')
+        text=text.replace(row('2026-01-05','ABONO STP','1001',deposit='20',balance='120'),row('2026-02-05','PAGOINVERSION.CAPITAL','2001',deposit='50',balance='121'))
+        text=text.replace(row('2026-01-06','APERTURAINVERSION','1002',charge='50',balance='70'),row('2026-02-05','APERTURAINVERSION','2002',charge='50',balance='71'))
+        text=text.replace(row('2026-01-30','PAGORENDIMIENTO CTA.GRAVADO','1003',deposit='1',balance='71'),row('2026-02-27','PAGORENDIMIENTO CTA.GRAVADO','2003',deposit='1',balance='72'))
+        text=text.replace('Saldo Inicial 100.00','Saldo Inicial 71.00').replace('Saldo Final 71.00','Saldo Final 72.00')
+        text=text.replace('(+) Abonos 21.00','(+) Abonos 51.00').replace('(-) Cargos 50.00','(-) Cargos 50.00')
+        text=text.replace('2026-01-06 2027-01-05','2026-02-05 2027-02-04').replace('5.00 .00 5.00 55.00','5.00 .00 5.00 50.00')
+        with Inbox(path) as inbox:doc=inbox.upload(content(text),'next.pdf')
+        proposal=book.preview(doc['id'])['reinvestment_proposals'][0];choice={'supertasas_reinvestment_ids':[proposal['proposal_id']]}
+        plan=book.preview(doc['id'],operation_review=choice);record=book.store.record_many
+        def fail_after_writes(*args,**kwargs):record(*args,**kwargs);raise RuntimeError('fallo tras escribir reinversión')
+        with patch.object(book.store,'record_many',side_effect=fail_after_writes):
+            with self.assertRaisesRegex(RuntimeError,'fallo tras escribir'):book.confirm(doc['id'],revision=1,plan_hash=plan['plan_hash'],operation_review=choice)
+        self.assertEqual(len(book.store.load_ledger().movements),4)
+        self.assertIsNone(book._existing(doc['id']))
+        retried=book.preview(doc['id'],operation_review=choice)
+        self.assertEqual(retried['plan_hash'],plan['plan_hash'])
+        book.confirm(doc['id'],revision=1,plan_hash=plan['plan_hash'],operation_review=choice)
+        self.assertEqual(len([m for m in book.store.load_ledger().movements if m.origin==Origin.REINVESTMENT]),2)
+
+    def test_reinvestment_requires_manual_selection_and_rejects_obsolete_id(self):
+        path=Path(self.tmp.name)/'fresh-review.sqlite3';book=FinancialBook(path);self.addCleanup(book.close)
+        old_text=source().replace('2026-01-06 2027-01-05','2025-02-06 2026-02-05').replace('5.00 .00 5.00 55.00','5.00 .00 5.00 50.00')
+        with Inbox(path) as inbox:old=inbox.upload(content(old_text),'old.pdf')
+        old_plan=book.preview(old['id']);book.confirm(old['id'],revision=1,plan_hash=old_plan['plan_hash'])
+        text=source().replace('01 al 31 de Enero','01 al 28 de Febrero')
+        text=text.replace(row('2026-01-05','ABONO STP','1001',deposit='20',balance='120'),row('2026-02-05','PAGOINVERSION.CAPITAL','2001',deposit='50',balance='121'))
+        text=text.replace(row('2026-01-06','APERTURAINVERSION','1002',charge='50',balance='70'),row('2026-02-05','APERTURAINVERSION','2002',charge='50',balance='71'))
+        text=text.replace(row('2026-01-30','PAGORENDIMIENTO CTA.GRAVADO','1003',deposit='1',balance='71'),row('2026-02-27','PAGORENDIMIENTO CTA.GRAVADO','2003',deposit='1',balance='72'))
+        text=text.replace('Saldo Inicial 100.00','Saldo Inicial 71.00').replace('Saldo Final 71.00','Saldo Final 72.00')
+        text=text.replace('(+) Abonos 21.00','(+) Abonos 51.00').replace('(-) Cargos 50.00','(-) Cargos 50.00')
+        text=text.replace('2026-01-06 2027-01-05','2026-02-05 2027-02-04').replace('5.00 .00 5.00 55.00','5.00 .00 5.00 50.00')
+        with Inbox(path) as inbox:doc=inbox.upload(content(text),'next.pdf')
+        candidate=book.preview(doc['id']);proposal=candidate['reinvestment_proposals'][0]
+        stale=book.preview(doc['id'],operation_review={'supertasas_reinvestment_ids':['obsolete']})
+        self.assertFalse(stale['can_confirm']);self.assertTrue(any('ya no coincide' in issue for issue in stale['issues']))
+        unlinked=book.confirm(doc['id'],revision=candidate['revision'],plan_hash=candidate['plan_hash'])
+        self.assertEqual(unlinked['reinvestment_proposals'][0]['status'],'candidate_requires_review')
+        self.assertTrue(all(m.origin==Origin.UNKNOWN for m in book.store.load_ledger().movements if m.kind in (Kind.CONTRIBUTION,Kind.WITHDRAWAL)))
+
+    def test_ambiguous_or_nonmatching_maturity_is_not_linked(self):
+        path=Path(self.tmp.name)/'fresh-ambiguity.sqlite3';book=FinancialBook(path);self.addCleanup(book.close)
+        old=source().replace('2026-01-06 2027-01-05','2025-02-06 2026-02-05').replace('5.00 .00 5.00 55.00','5.00 .00 5.00 50.00')
+        prior_line=next(line for line in old.splitlines() if line.startswith('50.00 364'))
+        old=old.replace(prior_line,prior_line+'\n50.00 395 2025-01-06 2026-02-05 5.00 .00 5.00 50.00 10.00 % 10.00%* 6.00%*')
+        with Inbox(path) as inbox:previous=inbox.upload(content(old),'ambiguous-prior-contracts.pdf')
+        prior_plan=book.preview(previous['id']);self.assertTrue(prior_plan['can_confirm'],prior_plan['issues'])
+        book.confirm(previous['id'],revision=1,plan_hash=prior_plan['plan_hash'])
+        text=source().replace('01 al 31 de Enero','01 al 28 de Febrero')
+        text=text.replace(row('2026-01-05','ABONO STP','1001',deposit='20',balance='120'),row('2026-02-05','PAGOINVERSION.CAPITAL','2001',deposit='50',balance='121'))
+        text=text.replace(row('2026-01-06','APERTURAINVERSION','1002',charge='50',balance='70'),row('2026-02-05','APERTURAINVERSION','2002',charge='50',balance='71'))
+        text=text.replace(row('2026-01-30','PAGORENDIMIENTO CTA.GRAVADO','1003',deposit='1',balance='71'),row('2026-02-27','PAGORENDIMIENTO CTA.GRAVADO','2003',deposit='1',balance='72'))
+        text=text.replace('Saldo Inicial 100.00','Saldo Inicial 71.00').replace('Saldo Final 71.00','Saldo Final 72.00')
+        text=text.replace('(+) Abonos 21.00','(+) Abonos 51.00')
+        text=text.replace('2026-01-06 2027-01-05','2026-02-05 2027-02-04').replace('5.00 .00 5.00 55.00','5.00 .00 5.00 50.00')
+        with Inbox(path) as inbox:next_doc=inbox.upload(content(text),'ambiguous-renewal.pdf')
+        plan=book.preview(next_doc['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.assertEqual(plan['reinvestment_proposals'],[])
+        self.assertTrue(all(m['origin']=='pendiente' for m in plan['movements'] if m.get('category') in ('principal_return','term_opening')))
+
+    def test_previous_principal_must_equal_returned_and_reopened_principal(self):
+        path=Path(self.tmp.name)/'fresh-principal-mismatch.sqlite3';book=FinancialBook(path);self.addCleanup(book.close)
+        self.confirm_matured_contract(book,path,principal='100.00')
+        with Inbox(path) as inbox:doc=inbox.upload(content(self.next_maturity_statement()),'maturity-mismatch.pdf')
+        plan=book.preview(doc['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.assertEqual(plan['reinvestment_proposals'],[])
+        self.assertTrue(all(m['origin']=='pendiente' for m in plan['movements'] if m.get('category') in ('principal_return','term_opening')))
+
+    def test_one_opening_cannot_be_reused_for_two_same_day_returns(self):
+        path=Path(self.tmp.name)/'fresh-duplicate-returns.sqlite3';book=FinancialBook(path);self.addCleanup(book.close)
+        self.confirm_matured_contract(book,path)
+        with Inbox(path) as inbox:doc=inbox.upload(content(self.next_maturity_statement(duplicate_return=True)),'duplicate-returns.pdf')
+        plan=book.preview(doc['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.assertEqual(plan['reinvestment_proposals'],[])
+        self.assertTrue(all(m['origin']=='pendiente' for m in plan['movements'] if m.get('category') in ('principal_return','term_opening')))
+
+    def test_later_contradictory_snapshot_blocks_reinvestment(self):
+        import json
+        path=Path(self.tmp.name)/'fresh-contradictory-snapshot.sqlite3';book=FinancialBook(path);self.addCleanup(book.close)
+        prior=self.confirm_matured_contract(book,path)
+        stored,=book.db.execute('SELECT plan_json FROM book_batches WHERE document_id=?',(prior['id'],)).fetchone()
+        saved=json.loads(stored);contradictory=dict(saved['term_snapshots'][0])
+        contradictory.update(as_of='2026-01-20',maturity_amount_form='principal_plus_net',source_line=999,
+            source_locator='pagina 1, linea 999')
+        saved['term_snapshots'].append(contradictory)
+        book.db.execute('UPDATE book_batches SET plan_json=? WHERE document_id=?',(json.dumps(saved,sort_keys=True),prior['id']))
+        book.db.commit()
+        with Inbox(path) as inbox:doc=inbox.upload(content(self.next_maturity_statement()),'contradictory-renewal.pdf')
+        plan=book.preview(doc['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.assertEqual(plan['reinvestment_proposals'],[])
+        self.assertTrue(all(m['origin']=='pendiente' for m in plan['movements'] if m.get('category') in ('principal_return','term_opening')))
 
     def test_returned_principal_is_contribution_not_interest(self):
         self.confirm(self.upload(content(source().replace('ABONO STP','PAGOINVERSION.CAPITAL'))))

@@ -31,6 +31,14 @@ Las dos formas de «capital al vencimiento» observadas se conservan: principal 
 
 Una posición publicada como vigente cuyo vencimiento ya llegó al corte se mantiene visible y señala la inconsistencia. No se borra automáticamente ni se cuenta como inversión vigente confirmada.
 
+## Reinversión de principal revisada
+
+La aplicación puede proponer una renovación en el siguiente estado cuando el contrato previo confirmado publicaba vencimiento de principal solo, y coinciden exactamente fecha de vencimiento, devolución de principal y nueva apertura. El nuevo contrato debe publicarse como principal solo. La interfaz muestra los dos contratos, ambos documentos y localizadores; se requiere marcar y aplicar la revisión antes de preparar el plan final. La selección queda dentro del hash del plan y el vínculo se confirma junto con todo el documento, con idempotencia y rollback.
+
+El vínculo afecta únicamente a la devolución de principal y a la nueva apertura. La evolución mantiene el principal neutral frente al capital externo. El snapshot nuevo marca el principal reinvertido como confirmado; rendimiento de plazo e ISR no se infieren ni se agregan. Sin selección, las patas permanecen pendientes aunque sus fechas e importes coincidan.
+
+No se ofrecen renovaciones que agreguen rendimiento al principal, retengan ISR en el vencimiento, usen importes parciales o tengan más de una pata/contrato compatible. Esos documentos quedan con capital sin origen conciliado; cobros de plazo con bruto/ISR desconocidos ya permanecen bloqueados.
+
 ## Revisión entre documentos
 
 `review_supertasas(previews)` deduplica huellas binarias, exige una cuenta y rechaza versiones solapadas. La `snapshot_key` deriva de cuenta, fechas y principal: identifica una observación comparable, no un número de contrato económico emitido por la institución. Cambios de condiciones se señalan; variaciones de GAT permanecen como datos publicados de cada mes.
@@ -42,3 +50,9 @@ Se proponen correspondencias de apertura o devolución de principal únicamente 
 PDF y OCR operan localmente con las dependencias existentes. Las imágenes conservan evidencia OCR revisable, sin heredar automáticamente los controles estructurados del PDF. No hay APIs de pago, conexión bancaria ni cálculo SAT. La confirmación financiera es explícita y no se activa por guardar una lectura. Documentos, contraseñas e informes financieros del titular no se publican en GitHub.
 
 La moneda de la cuenta se conserva desconocida si no está publicada explícitamente. La etiqueta del rendimiento en pesos mexicanos no basta para acreditar la moneda del producto; el plan permite revisión MXN por documento y bloquea monedas contradictorias.
+
+## Reinversión: controles de correspondencia y evidencia
+
+La devolución debe coincidir exactamente en Decimal con el principal del contrato que vence y con la nueva apertura. Cada contrato previo, devolución, apertura y nuevo contrato solo puede participar en una correspondencia; si varias patas compiten por el mismo componente, no se propone ninguna. Las observaciones guardadas con la misma identidad de contrato se evalúan juntas; discrepancias en principal, moneda o forma de vencimiento mantienen la renovación pendiente.
+
+Validación con datos sintéticos: suite completa 812/812 y pruebas SuperTasas 26/26. Chrome real cubre selección retrasada, consulta de evidencia, confirmación atómica, neutralidad del principal y escritorio/móvil. La revisión remota para el SHA final queda pendiente después de corregir los hallazgos.
