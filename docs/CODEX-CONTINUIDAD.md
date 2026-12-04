@@ -18,7 +18,8 @@
 - PR #46 HEAD `e8c27aeffa02635d4c1001800df09e4e68961d26`, integrado como `04a94b3f13c815b04e9df6d328332ce0b8c192e2`; Actions #261 aprobó 825 pruebas, JS y todos los Chrome desktop/móvil; review sin hallazgos. Push #262 se canceló por concurrencia de commits documentales; no invalida Actions del HEAD del PR.
 - PR #47 Mifel HEAD final `e740b7c00879d78d2e40f06fa4b3e43f07d8ad48`, integrado como `30f084814e2de3b5a2ed1bfbfbf377fece5424b2`. Actions #267 aprobó 825 pruebas, JavaScript y todos los Chrome desktop/móvil; Mifel mostró una cuenta compartida, julio/agosto fuera de orden, dos originales abribles y móvil. Review Codex del mismo SHA sin hallazgos. El primer run #266 detectó que el modo no se enviaba al fixture; corregido, respondido y resuelto.
 - PR #48 Fondeadora integrado en `main` como `36fe9998f02378e2a6b510137f42bb2ac1fcbeb8`; HEAD `2f867f13032b4c4d5bd32ac7f17595825a90a926`. Actions #270 aprobó 825 pruebas, JavaScript y todos los Chrome desktop/móvil. El smoke verificó un Apartado en dos períodos sintéticos fuera de orden, los dos originales abribles y vista móvil; review Codex del mismo SHA sin hallazgos ni hilos.
-- Siguiente hueco institucional: cobertura Chrome de DiDi/BanCoppel y SuperTasas. El issue #24 sigue abierto para pendientes cripto; mantener primero organización institucional.
+- Incremento en curso desde main `64ea04502fe9019526f33206049fdd72a7a94d7f`, rama `codex/didi-period-coverage-smoke`: extiende fixture real DiDi a enero/febrero sintéticos fuera de orden, una cuenta compartida y originales abribles en escritorio/móvil. Validación pendiente.
+- Siguiente, tras validar DiDi: cobertura Chrome BanCoppel y SuperTasas; issue #24 permanece abierto.
 
 
 ## Histórico conservado
