@@ -11,19 +11,25 @@ from .ledger import _sum
 from .readers import ReaderError, fold, periods
 
 _AMT=r"(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}"
+_SIGNED_AMT=r"-?"+_AMT
 _ROW=re.compile(r"^[ \t]*(\d{2}/\d{2}/\d{4})[ \t]+([A-Z][A-Z0-9]*-\d+)[ \t]+",re.M|re.I)
 
 
 def amount(text):return Decimal(text.replace(",",""))
 
 
-def _image_label(text,key):
+def amount_values(text):
+    """Return exact Decimal amount tokens from one OCR line, including separators."""
+    return tuple(amount(value) for value in re.findall(_SIGNED_AMT,text))
+
+
+def _image_label(text,key,*,signed=False):
     target=re.sub(r"[^a-z0-9]+"," ",fold(key)).strip()
     matches=[]
     for line in text.splitlines():
         normalized=re.sub(r"[^a-z0-9]+"," ",fold(line)).strip()
         if not normalized.startswith(target):continue
-        values=re.findall(_AMT,line)
+        values=re.findall(_SIGNED_AMT if signed else _AMT,line)
         if len(values)==1:matches.append(values[0])
         elif values:raise ReaderError("Resumen Mifel incompleto o ambiguo: "+key)
     if len(matches)!=1:raise ReaderError("Resumen Mifel incompleto o ambiguo: "+key)
@@ -170,7 +176,8 @@ class MifelReader:
         start,end=ranges[0];fingerprint=sha256(("mifel:"+accounts.pop()).encode()).hexdigest()
         first=pages[0];issues=[];details=[];differences=[]
         other_keys=("Inversiones","Fondos de inversión","Pendiente de liquidar – compras","Pendiente de liquidar – ventas","Mesa de dinero","Efectivo en Mesa de dinero")
-        summary_label=lambda key: _image_label(first,key) if ocr else label(first,key)
+        signed_labels={'Tasa anual','GAT nominal antes de impuestos','GAT Real antes de impuestos'}
+        summary_label=lambda key: _image_label(first,key,signed=key in signed_labels) if ocr else label(first,key)
         other=tuple((key,summary_label(key)) for key in other_keys)
         if any(v!=0 for key,v in other):issues.append("Otros productos con posición requieren lector específico; no duplicar la cuenta remunerada")
         if ocr:

@@ -38,8 +38,9 @@ def content(*, august=False, transfers=False, zero=False, zero_interest=False, e
     return synthetic_pdf(texts)
 
 
-def image_content(*, low_confidence=False, omit_section=False, variant=0):
+def image_content(*, low_confidence=False, omit_section=False, variant=0, replacements=()):
     source='\n'.join(statement())
+    for old,new in replacements:source=source.replace(old,new)
     lines=[re.sub(r'\s{2,}','  ',line.replace('–','-')) for line in source.splitlines() if line.strip()]
     if omit_section:
         lines=[line for line in lines if 'Rendimientos y valuación de productos' not in line]
@@ -225,6 +226,24 @@ class MifelBookTests(unittest.TestCase):
         result=self.confirm(doc)
         self.assertFalse(result['duplicate'])
         self.assertEqual(len(self.book.store.load_ledger().movements),2)
+
+    def test_ocr_summary_evidence_matches_thousands_as_decimal_and_keeps_original_line(self):
+        doc=self.upload_image(replacements=(
+            ('Posición total al inicio del mes 100.00','Posición total al inicio del mes 1,000.00'),
+            ('Cuenta a la vista 102.70','Cuenta a la vista 1,002.70'),
+            ('Posición total al cierre del mes 102.70','Posición total al cierre del mes 1,002.70'),
+            ('Saldo inicial 100.00','Saldo inicial 1,000.00'),
+            ('99.70','999.70'),('102.70','1,002.70')))
+        plan=self.book.preview(doc['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.assertIn('1,000.00',plan['summary_ocr_evidence']['saldo_inicial']['text'])
+
+    def test_ocr_negative_real_gat_keeps_its_published_sign(self):
+        doc=self.upload_image(replacements=(
+            ('GAT Real antes de impuestos 6.14%','GAT Real antes de impuestos -6.14%'),))
+        plan=self.book.preview(doc['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.assertEqual(plan['reported_terms']['gat_real'],'-6.14')
 
     def test_incomplete_or_low_confidence_image_stays_pending_without_ledger_writes(self):
         for options in ({'omit_section':True},{'low_confidence':True}):

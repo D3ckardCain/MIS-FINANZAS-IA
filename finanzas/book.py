@@ -256,7 +256,7 @@ class FinancialBook:
         return plan,tuple(movements)
 
     def _mifel_plan(self, doc, content):
-        from .mifel import MifelReader, split_image_ocr_pages
+        from .mifel import MifelReader, amount_values, fold, split_image_ocr_pages
         identifier=doc['id']
         plan=dict(document_id=identifier,institution='mifel',revision=doc['revision'],status='blocked',can_confirm=False,
                   issues=[],warnings=[],periods=[],movements=[],transfers=[],payment_groups=[])
@@ -330,9 +330,9 @@ class FinancialBook:
             return {key:line.get(key) for key in ('id','text','confidence','box')} if line else None
         if is_image:
             def published_line(label,values):
-                tokens=[format(value,'f') for value in values]
                 matches=[(number,line) for number,line in ocr_by_line.items()
-                    if label in line.get('text','').casefold() and all(token in line.get('text','') for token in tokens)]
+                    if fold(label) in fold(line.get('text',''))
+                    and amount_values(line.get('text',''))==tuple(values)]
                 return matches[0][1] if len(matches)==1 else None
             checks=(
                 ('saldo_inicial','saldo inicial',(preview.summary.initial,)),
