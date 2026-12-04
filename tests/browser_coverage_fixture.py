@@ -11,11 +11,12 @@ from tests.test_book_plata import content as plata_content
 from tests.test_book_doopla import content as doopla_content
 from tests.test_book_fintual import content as fintual_content
 from tests.test_book_cetesdirecto import content as cetes_content
+from tests.test_book_yotepresto import content as yotepresto_content
 
 work = tempfile.TemporaryDirectory(prefix="coverage-fixture-")
 path = Path(work.name) / "coverage.sqlite3"
 mode = sys.argv[1] if len(sys.argv) > 1 else ""
-if mode in ("plata", "openbank", "doopla", "fintual", "cetesdirecto"):
+if mode in ("plata", "openbank", "doopla", "fintual", "cetesdirecto", "yotepresto"):
     if mode == "plata":
         periods = (
             (plata_content(), "Plata abril 2026 ficticio.pdf"),
@@ -37,18 +38,26 @@ if mode in ("plata", "openbank", "doopla", "fintual", "cetesdirecto"):
             (fintual_content(next_period=True), "Fintual febrero 2026 ficticio.pdf"),
             (fintual_content(), "Fintual enero 2026 ficticio.pdf"),
         )
-    else:
+    elif mode == "cetesdirecto":
         periods = (
             (cetes_content(next_period=True), "CETESdirecto febrero 2026 ficticio.pdf"),
             (cetes_content(), "CETESdirecto enero 2026 ficticio.pdf"),
         )
+    else:
+        periods = (
+            (yotepresto_content(next_period=True), "YoTePresto febrero 2026 ficticio.pdf"),
+            (yotepresto_content(), "YoTePresto enero 2026 ficticio.pdf"),
+        )
     with Inbox(path) as inbox, FinancialBook(path) as book:
         for data, filename in periods:
             doc = inbox.upload(data, filename)
-            plan = book.preview(doc["id"])
+            opening = ("29.84" if "febrero" in filename else "10.00") if mode == "yotepresto" else None
+            options = {"cash_opening_confirmation": opening} if opening is not None else {}
+            plan = book.preview(doc["id"], **options)
             if not plan["can_confirm"]:
                 raise RuntimeError("Fixture no confirmable (%s): %r" % (filename, plan["issues"]))
-            book.confirm(doc["id"], revision=plan["revision"], plan_hash=plan["plan_hash"])
+            confirm_options = {"cash_opening_confirmation": plan.get("cash_opening_confirmation")} if mode == "yotepresto" else {}
+            book.confirm(doc["id"], revision=plan["revision"], plan_hash=plan["plan_hash"], **confirm_options)
 server = make_server(path, 0)
 print("TEST_URL=http://127.0.0.1:%s" % server.server_port, flush=True)
 try:
