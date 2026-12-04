@@ -66,7 +66,7 @@ Nu: integración financiera de agregados implementada con revisión explícita p
 
 ## Tasas históricas y reinversión
 
-Hey y SuperTasas conservan tasas y contratos publicados por fecha; propuestas de renovación no confirman reinversión. El ledger ya separa reinversión explícita vinculada del capital externo. Este incremento uniforma origen/localizador, observación de tasa, estimación proyectada y valores desconocidos para realizado/reinversión. No calcula rendimientos ni incorpora catálogo externo. Siguen pendientes vigencias comerciales, escalones, topes, plazos y elegibilidad por producto desde fuentes oficiales fechadas, además de una revisión visual específica de estos planes.
+Hey y SuperTasas conservan tasas y contratos publicados por fecha; propuestas de renovación no confirman reinversión. El ledger ya separa reinversión explícita vinculada del capital externo. Este incremento uniforma origen/localizador, observación de tasa, estimación proyectada y valores desconocidos para realizado/reinversión. No calcula rendimientos ni incorpora catálogo externo. La ficha SuperTasas tiene validación Chrome de lectura por segmento, vigencia y enlace a fuente en escritorio/móvil. Siguen pendientes vigencias comerciales, escalones, topes, plazos y elegibilidad de otros productos desde fuentes oficiales fechadas.
 
 
 ## Tasas por producto

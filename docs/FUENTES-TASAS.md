@@ -23,3 +23,8 @@ No calcula interés realizado, retenciones, impuestos ni rendimiento futuro. El 
 Fuente oficial: [misma ficha, página 15](https://supertasas.com/costosycomisiones-04-26.pdf#page=15), cálculo al 1 de abril y vigencia del 1 al 30 de abril de 2026. Para persona física mayor de edad residente en México, con cuenta bancaria, identificación oficial y comprobante de domicilio; desde MXN 1, máximo MXN 5,000,000 por cliente. Tasas, plazos y GAT publicados son los de la tabla empresarial anterior. La ficha indica que no prevé comisión del producto, pero su aviso general señala que operaciones por corresponsales financieros pueden generar una comisión adicional. El catálogo muestra esa salvedad sin cuantificarla ni aplicarla automáticamente. Valores antes de impuestos.
 
 La variante personal y la empresarial se almacenan como fichas separadas, aunque publiquen los mismos porcentajes. Página, segmento y tope permanecen separados; la selección requiere coincidencia exacta de producto/segmento. Los requisitos publicados no acreditan elegibilidad ni contratación.
+
+
+## Verificación de presentación local
+
+`tests/browser_rate_conditions_smoke.js` comprueba en Chrome escritorio y móvil que las 12 fichas locales muestren vigencia, segmento y página correcta de la fuente; también comprueba que la vista no desborde en ancho móvil. El test no abre la fuente, consulta servicios externos, calcula rendimientos ni enlaza una ficha a una cuenta.

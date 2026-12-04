@@ -1,3 +1,11 @@
+## 2026-12-03 — Verificación visual de tasas históricas
+
+- PR #22 está integrado en GitHub `main` como `f77ff8fc775e7c52aae1740007c9598c0d10eb3c`; Actions #166 y revisión Codex aprobaron el HEAD exacto `627693d1100113dc61a542ab3ac101c766cf6eb4` sin hallazgos. Las refs locales `main`/`origin/main` permanecen en `867533a5cc7959da86119884c7c11fde3cc4d47c`; no se trabajó sobre esa base divergente.
+- Se añade un smoke de Chrome para la ficha SuperTasas fechada: 12 condiciones, segmentos persona física/moral, vigencia abril de 2026, páginas oficiales 15/16 y ajuste escritorio/móvil sin desbordamiento. El fixture usa una base temporal vacía; ninguna cuenta queda asociada a la tasa.
+- Verificación local: `python -m unittest discover -v` **805/805** con Python 3.11.9 del `.venv`, Tesseract 5.5.5/Leptonica 1.87.0 e idiomas `eng`/`spa`; `tests.test_rate_conditions` **7/7**; Chrome smoke escritorio/móvil aprobado; `node --check` y `py_compile` aprobados. PATH, `TESSDATA_PREFIX` y `FINANZAS_TEST_PYTHON` se establecieron solo durante las pruebas y se restauraron.
+- Límites: solo se valida la presentación de las condiciones oficiales ya guardadas; no se descargan fuentes, recalculan tasas, proyecta rendimiento ni automatiza elegibilidad. Otras vigencias/productos siguen pendientes de fuente oficial fechada. No se publicaron documentos ni capturas personales.
+- Issue #2 permanece abierto; este incremento de tasas no agrega ni resuelve casos cripto.
+
 ## 2026-12-03 — Aceptación de traspasos manuales DiDi
 
 - Base verificada: `main` local y `origin/main` `867533a5cc7959da86119884c7c11fde3cc4d47c`, sincronizados. Copias de recuperación preservadas. Crear rama local falló con `git switch -c codex/didi-transfer-acceptance` → `fatal: cannot lock ref 'refs/heads/codex/didi-transfer-acceptance': Unable to create 'C:/Users/sando/source/repos/MIS-FINANZAS-IA/.git/refs/heads/codex/didi-transfer-acceptance.lock': Permission denied`; no se cambiaron permisos. Rama remota creada por API desde la base verificada; trabajo en copia aislada de archivos rastreados.
