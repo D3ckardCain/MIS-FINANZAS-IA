@@ -73,6 +73,8 @@ jobs:
           node tests/browser_coverage_smoke.js doopla
           echo 'Chrome: cobertura real Fintual por período'
           node tests/browser_coverage_smoke.js fintual
+          echo 'Chrome: cobertura real CETESdirecto por período'
+          node tests/browser_coverage_smoke.js cetesdirecto
           echo 'Chrome smoke: tasas históricas'
           node --check tests/browser_rate_conditions_smoke.js
           node tests/browser_rate_conditions_smoke.js
