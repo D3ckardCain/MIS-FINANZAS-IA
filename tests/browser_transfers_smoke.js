@@ -3,9 +3,9 @@
 const {spawn,spawnSync}=require('node:child_process');
 const fs=require('node:fs');const os=require('node:os');const path=require('node:path');
 const assert=require('node:assert/strict');
-const mode=process.argv[2]==='didi'?'didi':'bancoppel';
-const institutionLabel=mode==='didi'?'DiDi':'BanCoppel';
-const outgoingReference=mode==='didi'?'CBS000003':'BC-20251220-0001';
+const mode=['didi','fondeadora'].includes(process.argv[2])?process.argv[2]:'bancoppel';
+const institutionLabel=mode==='didi'?'DiDi':mode==='fondeadora'?'Fondeadora':'BanCoppel';
+const outgoingEvidence=mode==='didi'?'CBS000003':mode==='fondeadora'?'Transferencia SPEI enviada':'BC-20251220-0001';
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(Error('Tiempo de espera agotado')),ms).unref())]);
 (async()=>{
@@ -33,7 +33,7 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     await cmd('Page.navigate',{url});await until('document.querySelector("#documents .filename")!==null');
     await evaluate('document.querySelector("#book-nav").click()');await until('document.querySelector(".transfer-panel select")!==null');
     await evaluate(`(()=>{const source=document.querySelector('[aria-label="Reducción en cuenta origen"]');const option=[...source.options].find(o=>o.textContent.includes(${JSON.stringify(institutionLabel)}));if(!option)throw Error('No aparece origen '+${JSON.stringify(institutionLabel)});source.value=option.value;source.dispatchEvent(new Event('change'));const target=document.querySelector('[aria-label="Aportación en cuenta destino"]');target.value=target.options[1].value;target.dispatchEvent(new Event('change'));})()`);
-    assert.ok(await evaluate(`document.querySelector('.transfer-panel').textContent.includes(${JSON.stringify(outgoingReference)})`),'La evidencia de origen debe mostrar la referencia publicada');
+    assert.ok(await evaluate(`document.querySelector('.transfer-panel').textContent.includes(${JSON.stringify(outgoingEvidence)})`),'La evidencia de origen debe mostrar la referencia publicada');
     assert.equal(await evaluate(`document.querySelector('[aria-label="Ambas cuentas propias verificadas"]').checked`),false);
     assert.equal(await evaluate("fetch('/api/book/transfers').then(r=>r.json()).then(d=>d.links.length)"),0);
     await evaluate(`(()=>{document.querySelector('[aria-label="Ambas cuentas propias verificadas"]').checked=true;[...document.querySelectorAll('.transfer-panel button')].find(b=>b.textContent==='Preparar vínculo propio').click();})()`);
@@ -49,11 +49,17 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     const accounts=await evaluate("fetch('/api/book/evolution').then(r=>r.json()).then(d=>d.accounts)");
     assert.ok(accounts.every(a=>a.history.every(r=>r.reconciled)));
     assert.equal(accounts.reduce((n,a)=>n+a.history.reduce((s,r)=>s+r.reviewed_origin_ids.length,0),0),2);
+    await cmd('Page.navigate',{url});await until('document.querySelector("#documents .filename")!==null');
+    await evaluate('document.querySelector("#book-nav").click()');await until('document.querySelector(".transfer-panel details")!==null');
+    const reopened=await evaluate("fetch('/api/book/transfers').then(r=>r.json())");
+    assert.equal(reopened.links.length,1);assert.equal(reopened.links[0].status,'linked');
+    assert.ok(await evaluate(`document.querySelector('.transfer-panel details').textContent.includes(${JSON.stringify(outgoingEvidence)})`),'La evidencia del origen debe seguir disponible tras reabrir');
+    assert.ok(await evaluate("[...document.querySelectorAll('.transfer-panel button')].some(b=>b.textContent==='Abrir evidencia del origen')"));
     fs.mkdirSync('artifacts',{recursive:true});
     fs.writeFileSync('artifacts/traspasos-desktop.png',Buffer.from((await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
     await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await delay(250);
     assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'),'Desbordamiento del panel de traspasos en móvil');
     fs.writeFileSync('artifacts/traspasos-mobile.png',Buffer.from((await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
-    assert.deepEqual(errors,[]);console.log(`Traspasos navegador ${institutionLabel}: selección manual, evidencia, confirmación, evolución y móvil aprobados.`);
+    assert.deepEqual(errors,[]);console.log(`Traspasos navegador ${institutionLabel}: selección manual, evidencia, confirmación, reapertura y móvil aprobados.`);
   } finally {if(browser){const closed=browser.exitCode!==null?Promise.resolve():new Promise(r=>browser.once('exit',r));if(closeBrowser)await Promise.race([closeBrowser().catch(()=>{}),delay(1000)]);try{process.kill(process.platform==='win32'?browser.pid:-browser.pid,'SIGTERM');}catch(error){if(error.code!=='ESRCH')throw error;}await Promise.race([closed,delay(2000)]);}if(ws)ws.close();if(app)app.kill();try{fs.rmSync(profile,{recursive:true,force:true,maxRetries:3,retryDelay:200});}catch(error){if(!['ENOTEMPTY','EBUSY'].includes(error.code))throw error;console.log('Perfil ficticio temporal pendiente de la limpieza del ejecutor.');}}
 })().catch(error=>{console.error(error.message);process.exitCode=1;});
