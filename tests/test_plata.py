@@ -150,6 +150,20 @@ class PlataTests(unittest.TestCase):
         self.assertEqual(r.aggregate_isr_basis,'indistinguishable_zero_retention')
         self.assertEqual(r.summary.isr_withheld_printed,D('0'))
 
+    def test_missing_product_other_charges_remains_unknown_without_zero_substitution(self):
+        s=source();s[0]=s[0].replace('Otros cargos −$10.00\n','')
+        r=read(s)
+        self.assertIsNone(r.debit.summary.other_charges_printed)
+        self.assertTrue(r.summary_reconciled)
+        self.assertEqual(r.debit.summary.final,r.debit.summary.initial+sum(row.amount for row in r.debit.rows))
+
+    def test_missing_aggregate_other_charges_remains_unknown_and_blocks_reconciliation(self):
+        s=source();s[1]=s[1].replace('Otros cargos −$10.20\n','')
+        r=read(s)
+        self.assertIsNone(r.aggregate.other_charges_printed)
+        self.assertEqual(r.aggregate_isr_basis,'unexplained')
+        self.assertIn('Otros cargos del total Plata no publicados; conciliación pendiente',r.aggregate_issues)
+
     def test_continuation_header_is_not_a_malformed_movement(self):
         pages=source()
         pages[2]+='\n  01 abr 2026 — 30 abr 2026 (30 días)   No. de Cuenta:\n'
@@ -164,3 +178,4 @@ class PlataTests(unittest.TestCase):
 
 
 if __name__=='__main__':unittest.main()
+
