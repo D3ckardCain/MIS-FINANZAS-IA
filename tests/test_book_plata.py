@@ -9,7 +9,7 @@ from finanzas.book import FinancialBook
 from finanzas.intake import Inbox
 from finanzas.ledger import Kind, Origin
 from tests import test_intake
-from tests.test_plata import source, row
+from tests.test_plata import B, HEADER, source, row
 from tests.test_openbank import synthetic_pdf
 
 
@@ -21,6 +21,18 @@ def content(pages=None, *, next_period=False, extra=''):
             .replace('30 abr 2026','31 may 2026').replace('$120.80','$141.60').replace('$100.00','$120.80') for p in pages]
     pages=list(pages);pages[-1]+='\n'+extra
     return synthetic_pdf([p.replace('−','-') for p in pages])
+
+
+def pages_with_explicit_fees():
+    pages=[page.replace('01 may 2026','30 abr 2026') for page in source()]
+    pages[1]=(pages[1].replace('Comisiones $0.00','Comisiones −$1.00')
+        .replace('IVA retenido $0.00','IVA retenido −$0.16')
+        .replace('Saldo final $120.80','Saldo final $119.64'))
+    detail=(row('20 abr 2026','20 abr 2026','Comisión por manejo','−$1.00')+'\n'
+        +row('20 abr 2026','20 abr 2026','IVA','−$0.16')+'\n')
+    anchor=row('20 abr 2026','20 abr 2026','Depósito desde','$10.00')+'\n'+' '*50+'cuenta propia\n'
+    pages[2]=pages[2].replace(anchor,anchor+detail)
+    return pages
 
 
 class PlataBookTests(unittest.TestCase):
@@ -72,6 +84,56 @@ class PlataBookTests(unittest.TestCase):
         self.assertFalse(any(m.kind==Kind.FEE for m in ledger.movements))
         self.assertEqual(result['annex_pages'],[4])
         self.assertEqual(result['aggregate_isr_basis'],'arithmetic_included_in_other_charges')
+
+    def test_explicit_commission_and_vat_rows_are_booked_once_and_match_totals(self):
+        doc=self.upload(content(pages_with_explicit_fees()))
+        plan=self.book.preview(doc['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        rows=[m for m in plan['movements'] if m.get('category') in ('commission','vat_paid')]
+        self.assertEqual([(m['category'],m['amount']) for m in rows],[('commission','1.00'),('vat_paid','0.16')])
+        original=self.book.store.record_many
+        def fail_after_write(movements):original(movements);raise ValueError('Fallo simulado con comisiones')
+        with patch.object(self.book.store,'record_many',side_effect=fail_after_write):
+            with self.assertRaises(ValueError):self.book.confirm(doc['id'],revision=plan['revision'],plan_hash=plan['plan_hash'])
+        self.assertEqual(self.book.summary()['movements'],0)
+        self.assertEqual(self.book.store.load_ledger().movements,())
+        result=self.book.confirm(doc['id'],revision=plan['revision'],plan_hash=plan['plan_hash'])
+        ledger=self.book.store.load_ledger()
+        self.assertEqual(sum(m.amount for m in ledger.movements if m.kind==Kind.FEE),D('1.00'))
+        self.assertEqual(sum(m.amount for m in ledger.movements if m.kind==Kind.VAT_PAID),D('0.16'))
+        self.assertEqual(ledger.external_contributions('MXN'),D('10'))
+        self.assertEqual(D(plan['periods'][1]['initial'])+ledger.balances()[(plan['periods'][1]['account'],'MXN')],D('119.64'))
+        duplicate=self.book.confirm(doc['id'],revision=plan['revision'],plan_hash=plan['plan_hash'])
+        self.assertTrue(duplicate['duplicate'])
+        self.assertEqual(sum(m.kind==Kind.FEE for m in self.book.store.load_ledger().movements),1)
+
+    def test_nonzero_totals_need_unambiguous_exact_rows_and_aggregate_agreement(self):
+        pages=pages_with_explicit_fees()
+        marker=f'Movimientos de Ahorro Flexible CLABE: {B}\n{HEADER}\n'
+        missing=pages.copy();missing[2]=missing[2].replace(
+            row('20 abr 2026','20 abr 2026','Comisión por manejo','−$1.00')+'\n','')
+        plan=self.book.preview(self.upload(content(missing))['id'])
+        self.assertFalse(plan['can_confirm'])
+        self.assertTrue(any('Comisiones Plata' in issue for issue in plan['issues']))
+        duplicated=pages.copy();fee=row('20 abr 2026','20 abr 2026','Comisión por manejo','−$1.00')+'\n'
+        duplicated[2]=duplicated[2].replace(marker,marker+fee)
+        self.assertFalse(self.book.preview(self.upload(content(duplicated))['id'])['can_confirm'])
+        combined=pages.copy();combined[2]=combined[2].replace('Comisión por manejo','Comisión e IVA por manejo')
+        self.assertFalse(self.book.preview(self.upload(content(combined))['id'])['can_confirm'])
+        administrative=pages.copy();administrative[2]=administrative[2].replace('Comisión por manejo','Comisión administrativa')
+        self.assertTrue(self.book.preview(self.upload(content(administrative))['id'])['can_confirm'])
+        false_vat=pages.copy();false_vat[2]=false_vat[2].replace(
+            row('20 abr 2026','20 abr 2026','IVA','−$0.16'),
+            row('20 abr 2026','20 abr 2026','Retiro de inversión privada','−$0.16'))
+        self.assertFalse(self.book.preview(self.upload(content(false_vat))['id'])['can_confirm'])
+        positive=pages.copy();positive[2]=positive[2].replace(
+            row('20 abr 2026','20 abr 2026','Comisión por manejo','−$1.00'),
+            row('20 abr 2026','20 abr 2026','Comisión por manejo','$1.00'))
+        self.assertFalse(self.book.preview(self.upload(content(positive))['id'])['can_confirm'])
+        aggregate_mismatch=pages.copy();aggregate_mismatch[1]=aggregate_mismatch[1].replace('Comisiones −$1.00','Comisiones $0.00',1)
+        plan=self.book.preview(self.upload(content(aggregate_mismatch))['id'])
+        self.assertFalse(plan['can_confirm'])
+        self.assertTrue(any('Total Plata difiere de suma de productos: Comisiones' in issue for issue in plan['issues']))
 
     def test_cutoff_blocks_entire_batch_without_changing_dates(self):
         doc=self.upload(content(source()));plan=self.book.preview(doc['id'])
@@ -179,6 +241,18 @@ class PlataFinancialHttpTests(unittest.TestCase):
         self.request('/api/documents/'+doc['id']+'/confirm',dict(revision=1,plan_hash=plan['plan_hash']))
         summary=self.request('/api/book');self.assertEqual(summary['documents'],1)
         self.assertEqual(len(summary['accounts']),2)
+
+    def test_explicit_commission_and_vat_are_reviewed_and_confirmed_over_http(self):
+        doc=self.request('/api/upload',content(pages_with_explicit_fees()),raw=True)
+        plan=self.request('/api/documents/'+doc['id']+'/plan')
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.assertEqual([(m['category'],m['amount']) for m in plan['movements'] if m.get('category') in ('commission','vat_paid')],
+            [('commission','1.00'),('vat_paid','0.16')])
+        self.request('/api/documents/'+doc['id']+'/confirm',dict(revision=plan['revision'],plan_hash=plan['plan_hash']))
+        summary=self.request('/api/book');self.assertEqual(summary['documents'],1)
+        self.assertEqual(summary['movements'],9)
+        savings=next(account for account in summary['accounts'] if account['closing']=='119.64')
+        self.assertEqual(savings['charges_fees_and_vat'],'1.16')
 
 
 if __name__=='__main__':unittest.main()

@@ -1,8 +1,16 @@
 # Continuidad MIS FINANZAS-IA — 2026-12-04
 
+## Incremento Plata — comisiones e IVA explícitos
+
+- Rama `codex/plata-explicit-commissions`, creada desde GitHub `main` `7f9ad39332a2d50223de632ce80dfa7e110ea35e` en un checkout aislado para conservar los cambios existentes de la carpeta principal.
+- Plata admite ahora cargos de comisión e IVA solo desde filas negativas separadas con descripción inequívoca. Se concilian importes por producto y total; no se deducen cargos de diferencias, ni se divide una fila combinada. Los cargos duplicados que no coinciden con los totales, conceptos ambiguos y diferencias quedan bloqueados. Cashback y principal no cambian por registrar los gastos.
+- Añadidas regresiones de aceptación, HTTP, componente ausente/positivo/ambiguo, subcadenas engañosas, suma duplicada o contradictoria, rollback después de escribir e idempotencia. El resumen Plata incluye comisión+IVA una sola vez. Manual e inventario actualizados.
+- Validación local tras corregir revisión: pruebas afectadas **47/47**; módulo Fondeadora **33/33** y Chrome Plata escritorio/móvil aprobados. La suite completa ejecutó 828 pruebas: **827 pasaron y una** (`test_large_monthly_review_body_over_8kib_can_plan_and_confirm`) terminó con `ConnectionResetError` del servidor local; el test y el módulo pasan al ejecutarse solos. Pendiente identificar el fallo de interacción del proceso Windows antes de afirmar suite verde. Tesseract local 5.5.5/Leptonica 1.87.0, modelos `eng`/`spa`; rutas OCR configuradas solo en el proceso de prueba y restauradas.
+- Pendiente: Actions/revisión remotos del nuevo HEAD. La primera revisión señaló la búsqueda por subcadenas y el IVA omitido del resumen; ambos hallazgos están corregidos en la rama actual. No se certifican conceptos compuestos, positivos, fuera del corte ni formatos Plata distintos; permanecen pendientes. Sin costos de servicio, datos personales ni cambios en la rama principal.
+
 ## Estado remoto verificado
 
-- GitHub `main` está en `a92c6cd73e2e564f9bb74658f4ece0d31e84c91a` tras integrar PR #51 (SuperTasas). PR #50 BanCoppel está integrado como `085ccb6e9e29be8f227191582f0ab0efc8d44567`; PR #49 DiDi como `dcdcbad9ceaac7324247fa7849b9b4a01acd173c`. PR #48 Fondeadora, #47 Mifel, #46 Hey y #45 Nu también están integrados. Checkout local y ramas/copias de recuperación permanecen intactos y no sincronizados; SHA local e iniciar.bat no verificados.
+- GitHub `main` está en `7f9ad39332a2d50223de632ce80dfa7e110ea35e` tras integrar PR #52 (aclaración de límites cripto). PR #51 SuperTasas está integrado como `a92c6cd73e2e564f9bb74658f4ece0d31e84c91a`; PR #50 BanCoppel como `085ccb6e9e29be8f227191582f0ab0efc8d44567`; PR #49 DiDi como `dcdcbad9ceaac7324247fa7849b9b4a01acd173c`. PR #48 Fondeadora, #47 Mifel, #46 Hey y #45 Nu también están integrados. El checkout principal conserva cambios preexistentes y no se sincronizó; este incremento se trabajó desde un clon aislado. `iniciar.bat` local no verificado.
 - PR #37 integró aceptación SPEI Mifel↔Openbank en Chrome; Actions #230 y revisión del HEAD exacto aprobaron escritorio/móvil, selección/evidencia y persistencia.
 - PR #38 integró la cobertura Openbank real en Chrome como `3b7151b2d146a38046ca099a774f7fbd11dabf53`. Actions #233 aprobó la suite, JS y todos los flujos Chrome, incluido el smoke de dos períodos importados fuera de orden, dos cuentas/productos, cuatro evidencias, original abierto y móvil. Codex revisó HEAD `71405c4e44a6080ab5c07ebef81a91c85ba6ceee` sin hallazgos; se corrigió y resolvió el P1 que exigía invocar explícitamente ese modo en Actions.
 - PR #39 integró cobertura real Doopla en `main` como `5924701781d8fe50125d30869febc1c5021db77d`. Actions #236 aprobó la suite, JavaScript y Chrome; el smoke confirmó una cuenta de efectivo, dos períodos fuera de orden, dos evidencias abribles, escritorio/móvil y préstamos conservados como observaciones. Codex revisó HEAD `2bcc223fed689cad89ff442b1ba24fffc70f6e8b` sin hallazgos.
@@ -38,7 +46,7 @@ Los apartados siguientes son snapshots anteriores a los merges descritos arriba;
 - Pruebas locales del cambio: Plata + conciliador, 28/28; `node --check finanzas/web/app.js`; humo de navegador escritorio/móvil. La suite local tuvo un reset transitorio de loopback (818/819); la prueba afectada pasó aislada y Actions aprobó el SHA del PR y el commit integrado.
 - Checkout principal preservado en `867533a5cc7959da86119884c7c11fde3cc4d47c`, con modificaciones documentales locales y copias/ZIPs `_codex-*` sin rastrear; la referencia local `origin/main` también está desactualizada. No se sincronizó ni se tocaron ramas/cambios personales. Se conserva `codex/recovery-checkout-20261202`.
 - El PR #2 es el PR cerrado de reinversión SuperTasas, no el pendiente cripto. El seguimiento cripto vigente es el issue #24, abierto. Dos anotaciones colocadas por error en PR #2 fueron editadas para corregir su destino; el resultado de Plata quedó registrado en PR #27.
-- Plata admite únicamente conceptos normalizados y comisiones compatibles con el mapeo actual. Comisiones/IVA no nulos y conceptos no soportados continúan bloqueados.
+- Estado al corte de PR #27: Plata admitía solo conceptos normalizados. La rama de comisiones/IVA descrita al inicio amplía ese mapeo con filas explícitas y conciliadas; el registro histórico del PR #27 no se reescribe.
 
 ## Siguiente paso
 

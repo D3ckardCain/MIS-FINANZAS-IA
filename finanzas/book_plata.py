@@ -34,8 +34,6 @@ def prepare(book,doc,content):
         plan['issues'].extend(product.issues+product.timing_issues)
         if any(a.posting_date>b.posting_date for a,b in zip(product.rows,product.rows[1:])):
             plan['issues'].append('Fechas de cargo Plata no cronológicas en '+lane+'.')
-        if summary.commissions_printed!=0 or summary.vat_withheld_printed!=0:
-            plan['issues'].append('Comisiones/IVA Plata no nulos requieren mapeo específico de sus filas.')
         account='plata:'+product.account_fingerprint
         period=dict(document_id=identifier,lane=lane,account=account,unit='MXN',start=str(preview.period_start),
             end=str(preview.period_end),initial=str(summary.initial),final=str(summary.final))
@@ -48,6 +46,8 @@ def prepare(book,doc,content):
             origin=Origin.UNKNOWN;transfer=None
             if row.category=='interest_received':kind=Kind.INTEREST;origin=None
             elif row.category=='isr_withholding':kind=Kind.WITHHOLDING;origin=None
+            elif row.category=='commission':kind=Kind.FEE;origin=None
+            elif row.category=='vat_paid':kind=Kind.VAT_PAID;origin=None
             elif row.category=='cashback_contribution':origin=Origin.CASHBACK
             elif row.category in ('own_transfer_out','own_transfer_in'):
                 if row.evidence_id not in candidate_evidence:
@@ -76,7 +76,9 @@ def prepare(book,doc,content):
             ('Cierre',summary.final,_sum((summary.initial,*(m.signed_amount for m in selected)))),
             ('Depósitos y rendimientos',summary.deposits_and_income,_sum(m.amount for m in selected if m.kind in (Kind.CONTRIBUTION,Kind.INTEREST))),
             ('Interés',summary.gross_income_reported,_sum(m.amount for m in selected if m.kind==Kind.INTEREST)),
-            ('ISR',summary.isr_withheld_printed.copy_abs(),_sum(m.amount for m in selected if m.kind==Kind.WITHHOLDING))):
+            ('ISR',summary.isr_withheld_printed.copy_abs(),_sum(m.amount for m in selected if m.kind==Kind.WITHHOLDING)),
+            ('Comisiones',summary.commissions_printed.copy_abs(),_sum(m.amount for m in selected if m.kind==Kind.FEE)),
+            ('IVA',summary.vat_withheld_printed.copy_abs(),_sum(m.amount for m in selected if m.kind==Kind.VAT_PAID))):
             if reported!=calculated:plan['issues'].append(label+' Plata no coincide tras normalizar '+lane+'; no se ajusta.')
         terms[lane]={key:plain(getattr(summary,key)) for key in
             ('annual_rate_reported','average_balance_reported','gat_nominal_reported','gat_real_reported')}

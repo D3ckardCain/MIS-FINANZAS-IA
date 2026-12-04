@@ -443,6 +443,7 @@ class FinancialBook:
             source_profile=account.split(':',1)[0]
             institution='fintual' if source_profile=='alpaca' else source_profile
             display_lane='investments' if lane.startswith('investments:vault:') else lane
+            charge_kinds=(Kind.FEE,Kind.FEE_REFUND,Kind.VAT_PAID,Kind.VAT_REFUND) if institution=='plata' else (Kind.FEE,Kind.FEE_REFUND)
             accounts.append(dict(account=account,institution=institution,lane=display_lane,unit=unit,shared_account=institution in ('mifel','didi'),
                 custodian='alpaca' if source_profile=='alpaca' else None,
                 portfolio=next((p.get('product_name') for b in batches for p in b.get('periods',[]) if p.get('account')==account and p.get('product_name')),None) if institution in ('nu','fondeadora') else 'Acciones USD' if source_profile=='alpaca' else 'Fondos MXN' if institution=='fintual' else None,
@@ -462,7 +463,7 @@ class FinancialBook:
                 dividends=str(_sum(m.amount for m in selected if m.kind==Kind.DIVIDEND)),
                 foreign_withholding=str(_sum(m.amount for m in selected if m.kind==Kind.FOREIGN_WITHHOLDING)),
                 income_net_foreign_withholding=str(_sum(m.signed_amount for m in selected if m.kind in (Kind.INTEREST,Kind.INTEREST_REVERSAL,Kind.DIVIDEND,Kind.FOREIGN_WITHHOLDING))),
-                charges_fees_and_vat=str(_sum(m.signed_amount.copy_negate() for m in selected if m.kind in (Kind.FEE,Kind.FEE_REFUND))),
+                charges_fees_and_vat=str(_sum(m.signed_amount.copy_negate() for m in selected if m.kind in charge_kinds)),
                 pending_origins=sum(m.origin==Origin.UNKNOWN for m in selected)))
         return dict(accounts=accounts,documents=self.db.execute('SELECT COUNT(*) FROM book_batches').fetchone()[0],
             movements=len(ledger.movements),note='Cierres documentales por cuenta y fecha; intereses y retenciones de períodos importados. No acredita historia completa ni saldo actual de mercado.')
