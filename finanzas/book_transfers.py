@@ -33,6 +33,13 @@ def _fondeadora_internal_pair(out,out_record,inc,in_record):
               and out.kind==Kind.WITHDRAWAL and inc.kind==Kind.CONTRIBUTION)))
 
 
+def _eligible_fondeadora_internal_pair(out,out_record,inc,in_record):
+    if not _fondeadora_internal_pair(out,out_record,inc,in_record):return False
+    outgoing_record=out_record|dict(category='transfer_unmatched') if out_record.get('category')=='internal_transfer' else out_record
+    incoming_record=in_record|dict(category='transfer_unmatched') if in_record.get('category')=='internal_transfer' else in_record
+    return eligible(out,outgoing_record) and eligible(inc,incoming_record)
+
+
 def _fondeadora_internal_candidate(m,record):
     return (m.origin==Origin.UNKNOWN and m.kind in (Kind.CONTRIBUTION,Kind.WITHDRAWAL) and not m.transfer_id
         and record and record.get('kind')==m.kind.value and record.get('account')==m.account
@@ -106,7 +113,7 @@ def _plan(book,outgoing_id,incoming_id,ownership_confirmed):
     original=json.loads(linked[0]) if linked else None
     if linked and not p['issues'] and out.origin==inc.origin==Origin.OWN_TRANSFER and out.transfer_id==inc.transfer_id==p['transfer_id'] and _same_source(out,original['outgoing']) and _same_source(inc,original['incoming']):
         return p|dict(status='linked',duplicate=True)
-    if (not eligible(out,records.get(outgoing_id)) or not eligible(inc,records.get(incoming_id))) and not _fondeadora_internal_pair(out,out_record,inc,in_record):
+    if (not eligible(out,records.get(outgoing_id)) or not eligible(inc,records.get(incoming_id))) and not _eligible_fondeadora_internal_pair(out,out_record,inc,in_record):
         p['issues'].append('Movimiento no elegible o ya vinculado; compras, cobros de préstamos y orígenes conocidos no se reclasifican.')
     if ownership_confirmed is not True:p['issues'].append('Falta verificar con ambas evidencias que las cuentas y el dinero son propios.')
     p['state_hash']=book._state_hash()
