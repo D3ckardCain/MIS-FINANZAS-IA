@@ -10,7 +10,7 @@ La aplicación prepara automáticamente el plan de ambos productos al abrir un P
 | SPEI sin contrapartida acreditada | Aportación/reducción con origen pendiente, sin presumir capital externo |
 | Rendimiento del detalle | Interés bruto, separado del capital aunque el resumen combine depósitos e intereses |
 | ISR del detalle | Retención registrada una vez; el ISR global informativo no genera otro cargo |
-| Comisión / IVA | Cargos separados solo desde filas negativas cuyo concepto identifica inequívocamente un componente; cada suma debe coincidir exactamente con el total publicado de ambos productos y el agregado |
+| Comisión / IVA | Cargos separados solo desde filas negativas cuyo concepto contiene el término completo e inequívoco del componente; cada suma debe coincidir exactamente con el total publicado de ambos productos y el agregado |
 | ISR cero publicado sin fila | Evidencia de retención cero por producto |
 | Apertura y cierre | Anclas documentales; no aportaciones mensuales adicionales |
 | Tasa, saldo promedio y GAT | Condiciones históricas publicadas, sin sustituir por tasas actuales |

@@ -120,6 +120,12 @@ class PlataBookTests(unittest.TestCase):
         self.assertFalse(self.book.preview(self.upload(content(duplicated))['id'])['can_confirm'])
         combined=pages.copy();combined[2]=combined[2].replace('Comisión por manejo','Comisión e IVA por manejo')
         self.assertFalse(self.book.preview(self.upload(content(combined))['id'])['can_confirm'])
+        administrative=pages.copy();administrative[2]=administrative[2].replace('Comisión por manejo','Comisión administrativa')
+        self.assertTrue(self.book.preview(self.upload(content(administrative))['id'])['can_confirm'])
+        false_vat=pages.copy();false_vat[2]=false_vat[2].replace(
+            row('20 abr 2026','20 abr 2026','IVA','−$0.16'),
+            row('20 abr 2026','20 abr 2026','Retiro de inversión privada','−$0.16'))
+        self.assertFalse(self.book.preview(self.upload(content(false_vat))['id'])['can_confirm'])
         positive=pages.copy();positive[2]=positive[2].replace(
             row('20 abr 2026','20 abr 2026','Comisión por manejo','−$1.00'),
             row('20 abr 2026','20 abr 2026','Comisión por manejo','$1.00'))
@@ -245,6 +251,8 @@ class PlataFinancialHttpTests(unittest.TestCase):
         self.request('/api/documents/'+doc['id']+'/confirm',dict(revision=plan['revision'],plan_hash=plan['plan_hash']))
         summary=self.request('/api/book');self.assertEqual(summary['documents'],1)
         self.assertEqual(summary['movements'],9)
+        savings=next(account for account in summary['accounts'] if account['closing']=='119.64')
+        self.assertEqual(savings['charges_fees_and_vat'],'1.16')
 
 
 if __name__=='__main__':unittest.main()

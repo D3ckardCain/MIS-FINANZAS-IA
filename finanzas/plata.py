@@ -139,8 +139,10 @@ def classify(description,amount):
     c=fold(description)
     # Plata publica comisiones e IVA por separado. Aceptar solo filas que
     # identifiquen inequívocamente un componente; no dividir filas combinadas.
-    if amount<0 and 'comision' in c and 'iva' not in c:return 'commission'
-    if amount<0 and 'iva' in c and 'comision' not in c:return 'vat_paid'
+    has_commission=bool(re.search(r'\bcomision(?:es)?\b',c))
+    has_vat=bool(re.search(r'\biva\b',c))
+    if amount<0 and has_commission and not has_vat:return 'commission'
+    if amount<0 and has_vat and not has_commission:return 'vat_paid'
     if c=='cashback' and amount>0:return 'cashback_contribution'
     if c=='transferencia entre cuentas propias' and amount<0:return 'own_transfer_out'
     if c=='deposito desde cuenta propia' and amount>0:return 'own_transfer_in'
