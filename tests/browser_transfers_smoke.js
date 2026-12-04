@@ -33,7 +33,8 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     await cmd('Page.navigate',{url});await until('document.querySelector("#documents .filename")!==null');
     await evaluate('document.querySelector("#book-nav").click()');await until('document.querySelector(".transfer-panel select")!==null');
     await evaluate(`(()=>{const source=document.querySelector('[aria-label="Reducción en cuenta origen"]');const option=[...source.options].find(o=>o.textContent.includes(${JSON.stringify(institutionLabel)}));if(!option)throw Error('No aparece origen '+${JSON.stringify(institutionLabel)});source.value=option.value;source.dispatchEvent(new Event('change'));const target=document.querySelector('[aria-label="Aportación en cuenta destino"]');target.value=target.options[1].value;target.dispatchEvent(new Event('change'));})()`);
-    assert.ok(await evaluate(`document.querySelector('.transfer-panel').textContent.includes(${JSON.stringify(outgoingEvidence)})`),'La evidencia de origen debe mostrar la referencia publicada');
+    assert.ok(await evaluate(`document.querySelector('.transfer-panel').textContent.includes(${JSON.stringify(outgoingEvidence)})`),'La evidencia seleccionada de origen debe ser visible');
+    assert.ok(await evaluate(`document.querySelector('[aria-label="Aportación en cuenta destino"]').selectedOptions[0].textContent.includes('Openbank')`),'La contraparte elegida debe ser el movimiento Openbank previsto');
     assert.equal(await evaluate(`document.querySelector('[aria-label="Ambas cuentas propias verificadas"]').checked`),false);
     assert.equal(await evaluate("fetch('/api/book/transfers').then(r=>r.json()).then(d=>d.links.length)"),0);
     await evaluate(`(()=>{document.querySelector('[aria-label="Ambas cuentas propias verificadas"]').checked=true;[...document.querySelectorAll('.transfer-panel button')].find(b=>b.textContent==='Preparar vínculo propio').click();})()`);
