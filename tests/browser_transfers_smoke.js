@@ -43,7 +43,7 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     await evaluate("[...document.querySelectorAll('.transfer-panel button')].find(b=>b.textContent==='Confirmar traspaso propio').click()");
     await until("fetch('/api/book/transfers').then(r=>r.json()).then(d=>d.links.length===1)");
     await until("document.querySelector('.transfer-panel').textContent.includes('Referencia publicada en origen')");
-    assert.ok(await evaluate(`document.querySelector('.transfer-panel').textContent.includes(${JSON.stringify(outgoingReference)})`));
+    assert.ok(await evaluate(`document.querySelector('.transfer-panel').textContent.includes(${JSON.stringify(outgoingEvidence)})`));
     assert.ok(await evaluate("[...document.querySelectorAll('.transfer-panel button')].some(b=>b.textContent==='Abrir evidencia del origen')"));
     await until('document.querySelectorAll(".evolution table").length===3');
     const data=await evaluate("fetch('/api/book/transfers').then(r=>r.json())");assert.equal(data.matches.length,0);assert.equal(data.links[0].status,'linked');
