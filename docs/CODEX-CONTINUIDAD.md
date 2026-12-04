@@ -36,7 +36,7 @@ Alpaca permanece como perfil técnico de Fintual USD, no como institución indep
 
 Python 3.11.9; Tesseract local 5.5.5/Leptonica 1.87.0, idiomas `eng`/`spa` dentro de `.venv`. Procedimiento reproducible en `docs/ENTORNO-TESSERACT-WINDOWS.md`. Objetivo de costo USD 0, persistencia local/offline. No importar el Excel personal, publicar originales/saldos ni modificar otros proyectos. Importes Decimal, desconocido distinto de cero; no crear ajustes para cuadrar.
 
-## Siguiente incremento
+## Incremento en revisión
 
-PR #33 incorporó la conciliación manual SPEI de Fondeadora con selección, evidencia y propiedad explícitas; la lógica tiene regresiones de backend y el CI corre Chrome, pero aún falta aceptación de navegador específica de ese flujo en escritorio y móvil. Siguiente trabajo: añadir aceptación Chrome escritorio/móvil con fixtures ficticios para selección manual de ambas patas SPEI, revisión de evidencia/propiedad, confirmación neutral e idempotente y reapertura; conservar las regresiones backend que excluyen Apartados como contrapartida externa y limitan los pares internos a evidencia/cuentas compatibles. No ampliar puentes/conversiones cripto mientras se completa la cobertura institucional.
+PR #35 añade aceptación Chrome escritorio/móvil para el SPEI operativo Fondeadora con fixtures ficticios: selección manual de ambas patas, revisión de evidencia y propiedad, confirmación neutral e idempotencia, acceso a evidencia tras reabrir. Las regresiones backend existentes mantienen Apartados excluidos como contrapartida externa y limitan los pares internos a cuentas/evidencia compatibles. Se conserva pendiente cualquier relación sin evidencia suficiente y no se amplían puentes/conversiones cripto.
 
