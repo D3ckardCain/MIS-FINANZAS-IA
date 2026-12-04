@@ -2,7 +2,7 @@
 
 ## Estado remoto verificado
 
-- GitHub `main` está en `e0447617e192e725331752c572e495e51dd29797` tras PR #45. El checkout local y las ramas/copias de recuperación no se modificaron ni sincronizaron; el SHA local no se ha comprobado.
+- GitHub `main` está en `95a37713ed8dc976367473600389ed08f5f056cb` tras integrar PR #45 y actualizar continuidad, inventario y plan. El checkout local y las ramas/copias de recuperación no se modificaron ni sincronizaron; el SHA local no se ha comprobado.
 - PR #37 integró aceptación SPEI Mifel↔Openbank en Chrome; Actions #230 y revisión del HEAD exacto aprobaron escritorio/móvil, selección/evidencia y persistencia.
 - PR #38 integró la cobertura Openbank real en Chrome como `3b7151b2d146a38046ca099a774f7fbd11dabf53`. Actions #233 aprobó la suite, JS y todos los flujos Chrome, incluido el smoke de dos períodos importados fuera de orden, dos cuentas/productos, cuatro evidencias, original abierto y móvil. Codex revisó HEAD `71405c4e44a6080ab5c07ebef81a91c85ba6ceee` sin hallazgos; se corrigió y resolvió el P1 que exigía invocar explícitamente ese modo en Actions.
 - PR #39 integró cobertura real Doopla en `main` como `5924701781d8fe50125d30869febc1c5021db77d`. Actions #236 aprobó la suite, JavaScript y Chrome; el smoke confirmó una cuenta de efectivo, dos períodos fuera de orden, dos evidencias abribles, escritorio/móvil y préstamos conservados como observaciones. Codex revisó HEAD `2bcc223fed689cad89ff442b1ba24fffc70f6e8b` sin hallazgos.
@@ -16,6 +16,7 @@
 - Tras PR #45, Openbank, Doopla, Fintual MXN/USD, CETESdirecto, YoTePresto, Kapital y Nu tienen cobertura sintética Chrome de dos períodos/evidencias en los perfiles descritos abajo. Siguiente: auditar los perfiles aún sin cobertura y seleccionar un hueco concreto; ampliar después la cobertura de layouts pendientes de Nu.
 - No se probó `iniciar.bat` ni se sincronizó el checkout divergente en esta actualización; la validación de este incremento fue remota. No afirmar estado de arranque local.
 - PR #45 queda integrado y su revisión P1 fue nula; el hilo de revisión está vacío. El SHA remoto de `main` está actualizado; checkout local, respaldos e `iniciar.bat` no se tocaron ni verificaron.
+- Incremento en curso desde main `95a37713ed8dc976367473600389ed08f5f056cb`: rama `codex/hey-period-coverage-smoke` añade dos estados Hey sintéticos fuera de orden, agrupación en una cuenta operativa, pagarés como observaciones, original abrible y escritorio/móvil. Suite/Chrome, Actions y revisión del SHA final pendientes.
 
 
 ## Histórico conservado

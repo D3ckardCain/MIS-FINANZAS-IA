@@ -83,6 +83,8 @@ jobs:
           node tests/browser_coverage_smoke.js alpaca
           echo 'Chrome: cobertura real Nu por período'
           node tests/browser_coverage_smoke.js nu
+          echo 'Chrome: cobertura real Hey por período'
+          node tests/browser_coverage_smoke.js hey
           echo 'Chrome smoke: tasas históricas'
           node --check tests/browser_rate_conditions_smoke.js
           node tests/browser_rate_conditions_smoke.js
