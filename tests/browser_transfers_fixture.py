@@ -6,6 +6,7 @@ from finanzas.intake import Inbox
 from finanzas.book import FinancialBook
 from tests.test_book_transfers import destination
 from tests.test_book_bancoppel import content
+from tests.test_book_mifel import content as mifel_content
 from tests.test_fondeadora import statement as fondeadora_statement
 from tests.test_openbank import synthetic_pdf
 import sys
@@ -19,6 +20,8 @@ elif mode=='fondeadora':
     pages[0]+='\nMXN\n'
     pages[1]=pages[1].replace('Traspaso entre cuentas FONDEA','Transferencia SPEI enviada')
     documents=((synthetic_pdf(pages),'Fondeadora SPEI ficticio.pdf'),(destination(account='0007654321',amount='100.00'),'Openbank destino ficticio.pdf'))
+elif mode=='mifel':
+    documents=((mifel_content(transfers=True),'Mifel SPEI ficticio.pdf'),(destination(account='0007654321',amount='50.00'),'Openbank destino ficticio.pdf'))
 else:
     documents=((content(),'BanCoppel ficticio.pdf'),(destination(),'Openbank destino ficticio.pdf'))
 
