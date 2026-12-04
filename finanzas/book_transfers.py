@@ -21,7 +21,7 @@ def eligible(m,record):
     category=record.get('category')
     if category in ('principal_in','principal_out'):
         expected=Kind.CONTRIBUTION.value if category=='principal_in' else Kind.WITHDRAWAL.value
-        return record.get('institution')=='fondeadora' and m.kind.value==expected
+        return m.account.split(':')[0]=='fondeadora' and m.kind.value==expected
     return category in _ALLOWED or bool(re.search(r'\b(spei|transferencia|traspaso)\b',text))
 
 
