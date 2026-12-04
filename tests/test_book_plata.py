@@ -44,14 +44,25 @@ class PlataBookTests(unittest.TestCase):
         self.assertFalse(any(m.kind==Kind.OPENING for m in ledger.movements))
         self.assertEqual(sum(m.signed_amount for m in ledger.movements),D('20.80'))
 
-    def test_cashback_once_internal_pair_neutral_unknown_spei(self):
+    def test_cashback_and_internal_pair_remain_pending_until_manual_link(self):
         result=self.confirm();ledger=self.book.store.load_ledger()
         self.assertEqual(ledger.external_contributions('MXN'),D('10'))
-        self.assertEqual(len(result['transfers']),1)
-        pair=[m for m in ledger.movements if m.origin==Origin.OWN_TRANSFER]
+        self.assertEqual(result['transfers'],[])
+        self.assertEqual(len(result['transfer_candidates']),1)
+        pending_ids={m['id'] for m in result['movements'] if m.get('category') in ('own_transfer_out','own_transfer_in')}
+        pair=[m for m in ledger.movements if m.id in pending_ids and m.origin==Origin.UNKNOWN]
         self.assertEqual(len(pair),2);self.assertEqual(sum(m.signed_amount for m in pair),0)
-        self.assertEqual(sum(m.origin==Origin.UNKNOWN for m in ledger.movements),1)
-        self.assertFalse(any(m.origin==Origin.REINVESTMENT for m in ledger.movements))
+        overview=self.book.transfer_overview()
+        source=next(m for m in overview['outgoing'] if m['description']=='Transferencia entre cuentas propias')
+        destination=next(m for m in overview['incoming'] if m['description']=='Depósito desde cuenta propia')
+        prepared=self.book.transfer_plan(source['id'],destination['id'],ownership_confirmed=True)
+        self.assertTrue(prepared['can_confirm'],prepared['issues'])
+        self.book.confirm_transfer(source['id'],destination['id'],ownership_confirmed=True,plan_hash=prepared['plan_hash'])
+        linked=self.book.store.load_ledger().movements
+        linked_pair=[m for m in linked if m.origin==Origin.OWN_TRANSFER]
+        self.assertEqual(len(linked_pair),2);self.assertEqual(sum(m.signed_amount for m in linked_pair),0)
+        self.assertEqual(self.book.store.load_ledger().external_contributions('MXN'),D('10'))
+        self.assertFalse(any(m.origin==Origin.REINVESTMENT for m in linked))
 
     def test_actual_retention_once_zero_debit_and_no_annex_fee(self):
         result=self.confirm();ledger=self.book.store.load_ledger()
@@ -96,6 +107,15 @@ class PlataBookTests(unittest.TestCase):
         pages=[p.replace('$21.00','$31.00').replace('$120.80','$130.80') for p in pages]
         plan=self.book.preview(self.upload(content(pages))['id'])
         self.assertFalse(plan['can_confirm']);self.assertEqual(plan['transfers'],[])
+
+    def test_unique_transfer_pair_is_a_candidate_not_an_automatic_link(self):
+        plan=self.book.preview(self.doc['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.assertEqual(plan['transfers'],[])
+        self.assertEqual(len(plan['transfer_candidates']),1)
+        self.assertEqual(plan['transfer_candidates'][0]['status'],'candidate_requires_review')
+        self.assertTrue(all(m['origin']=='pendiente' for m in plan['movements']
+            if m.get('category','').startswith('own_transfer')))
 
     def test_foreign_currency_unknown_concept_and_fee_block(self):
         for old,new in [('MXN','USD'),('Pago por','Otro concepto'),('Comisiones $0.00','Comisiones $1.00')]:
