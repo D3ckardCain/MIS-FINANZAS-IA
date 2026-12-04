@@ -13,21 +13,21 @@ import sys
 mode=sys.argv[1] if len(sys.argv)>1 else 'bancoppel'
 if mode=='didi':
     from tests.test_book_didi import content as didi_content
-    documents=(didi_content(),destination())
+    documents=((didi_content(),'DiDi ficticio.pdf'),(destination(),'Openbank destino ficticio.pdf'))
 elif mode=='fondeadora':
     pages=fondeadora_statement(explained=True)
     pages[0]+='\nMXN\n'
     pages[1]=pages[1].replace('Traspaso entre cuentas FONDEA','Transferencia SPEI enviada')
-    documents=(synthetic_pdf(pages),destination(account='0007654321',amount='100.00'))
+    documents=((synthetic_pdf(pages),'Fondeadora SPEI ficticio.pdf'),(destination(account='0007654321',amount='100.00'),'Openbank destino ficticio.pdf'))
 else:
-    documents=(content(),destination())
+    documents=((content(),'BanCoppel ficticio.pdf'),(destination(),'Openbank destino ficticio.pdf'))
 
 if __name__=='__main__':
     with tempfile.TemporaryDirectory() as tmp:
         path=Path(tmp)/'bandeja.sqlite3'
         with Inbox(path) as inbox,FinancialBook(path) as book:
-            for data in documents:
-                doc=inbox.upload(data,'Ejemplo FICTICIO.pdf');plan=book.preview(doc['id'])
+            for data,filename in documents:
+                doc=inbox.upload(data,filename);plan=book.preview(doc['id'])
                 book.confirm(doc['id'],revision=1,plan_hash=plan['plan_hash'])
         with make_server(path) as server:
             print('TEST_URL=http://127.0.0.1:'+str(server.server_port),flush=True)
