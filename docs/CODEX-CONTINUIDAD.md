@@ -2,7 +2,7 @@
 
 ## Estado remoto verificado
 
-- GitHub `main` está en `30f084814e2de3b5a2ed1bfbfbf377fece5424b2` tras integrar PR #47 (Mifel). PR #46 (Hey) está integrado como `04a94b3f13c815b04e9df6d328332ce0b8c192e2` y PR #45 (Nu) como `e0447617e192e725331752c572e495e51dd29797`. Checkout local y ramas/copias de recuperación permanecen intactos y no sincronizados; SHA local e iniciar.bat no verificados.
+- GitHub `main` está en `36fe9998f02378e2a6b510137f42bb2ac1fcbeb8` tras integrar PR #47 (Mifel). PR #46 (Hey) está integrado como `04a94b3f13c815b04e9df6d328332ce0b8c192e2` y PR #45 (Nu) como `e0447617e192e725331752c572e495e51dd29797`. Checkout local y ramas/copias de recuperación permanecen intactos y no sincronizados; SHA local e iniciar.bat no verificados.
 - PR #37 integró aceptación SPEI Mifel↔Openbank en Chrome; Actions #230 y revisión del HEAD exacto aprobaron escritorio/móvil, selección/evidencia y persistencia.
 - PR #38 integró la cobertura Openbank real en Chrome como `3b7151b2d146a38046ca099a774f7fbd11dabf53`. Actions #233 aprobó la suite, JS y todos los flujos Chrome, incluido el smoke de dos períodos importados fuera de orden, dos cuentas/productos, cuatro evidencias, original abierto y móvil. Codex revisó HEAD `71405c4e44a6080ab5c07ebef81a91c85ba6ceee` sin hallazgos; se corrigió y resolvió el P1 que exigía invocar explícitamente ese modo en Actions.
 - PR #39 integró cobertura real Doopla en `main` como `5924701781d8fe50125d30869febc1c5021db77d`. Actions #236 aprobó la suite, JavaScript y Chrome; el smoke confirmó una cuenta de efectivo, dos períodos fuera de orden, dos evidencias abribles, escritorio/móvil y préstamos conservados como observaciones. Codex revisó HEAD `2bcc223fed689cad89ff442b1ba24fffc70f6e8b` sin hallazgos.
@@ -17,8 +17,8 @@
 - No se probó `iniciar.bat` ni se sincronizó el checkout divergente en esta actualización; la validación de este incremento fue remota. No afirmar estado de arranque local.
 - PR #46 HEAD `e8c27aeffa02635d4c1001800df09e4e68961d26`, integrado como `04a94b3f13c815b04e9df6d328332ce0b8c192e2`; Actions #261 aprobó 825 pruebas, JS y todos los Chrome desktop/móvil; review sin hallazgos. Push #262 se canceló por concurrencia de commits documentales; no invalida Actions del HEAD del PR.
 - PR #47 Mifel HEAD final `e740b7c00879d78d2e40f06fa4b3e43f07d8ad48`, integrado como `30f084814e2de3b5a2ed1bfbfbf377fece5424b2`. Actions #267 aprobó 825 pruebas, JavaScript y todos los Chrome desktop/móvil; Mifel mostró una cuenta compartida, julio/agosto fuera de orden, dos originales abribles y móvil. Review Codex del mismo SHA sin hallazgos. El primer run #266 detectó que el modo no se enviaba al fixture; corregido, respondido y resuelto.
-- Incremento en curso desde main `56f862ed9817680846fb758fbc0adeb67f4957a1`, rama `codex/fondeadora-period-coverage-smoke`: agrega un período adicional sintético para el mismo Apartado, mantiene saldo/identidad con Decimal y exige citas de bruto/ISR; añade aceptación de cobertura Chrome desktop/móvil. Validación pendiente.
-- Siguiente, si Mifel/Fondeadora quedan validados: cubrir DiDi/BanCoppel y SuperTasas en Chrome antes de ampliar excepciones cripto; issue #24 sigue abierto.
+- PR #48 Fondeadora integrado en `main` como `36fe9998f02378e2a6b510137f42bb2ac1fcbeb8`; HEAD `2f867f13032b4c4d5bd32ac7f17595825a90a926`. Actions #270 aprobó 825 pruebas, JavaScript y todos los Chrome desktop/móvil. El smoke verificó un Apartado en dos períodos sintéticos fuera de orden, los dos originales abribles y vista móvil; review Codex del mismo SHA sin hallazgos ni hilos.
+- Siguiente hueco institucional: cobertura Chrome de DiDi/BanCoppel y SuperTasas. El issue #24 sigue abierto para pendientes cripto; mantener primero organización institucional.
 
 
 ## Histórico conservado
