@@ -47,7 +47,7 @@ def _overview(book):
     for identifier,(version,m) in current.items():
         if eligible(m,records.get(identifier)):
             candidates.append(plain(m)|dict(version=version,institution='fintual' if m.account.split(':')[0]=='alpaca' else m.account.split(':')[0],
-                description=records[identifier].get('description',''),reference=records[identifier].get('reference')))
+                description=records[identifier].get('description',''),reference=records[identifier].get('reference'),category=records[identifier].get('category')))
     outgoing=[r for r in candidates if r['kind']==Kind.WITHDRAWAL.value]
     incoming=[r for r in candidates if r['kind']==Kind.CONTRIBUTION.value]
     matches=[dict(outgoing_id=a['id'],incoming_id=b['id']) for a in outgoing for b in incoming
