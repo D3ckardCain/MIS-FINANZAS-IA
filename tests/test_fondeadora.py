@@ -73,6 +73,9 @@ class FondeadoraTests(unittest.TestCase):
         accepted=FondeadoraReader().read_pages(pages,'fee')
         self.assertTrue(accepted.reconciled,(accepted.issues,accepted.detail_issues))
         self.assertEqual(accepted.entries[-1].category,'commission')
+        self.assertEqual(FondeadoraReader().read_pages(
+            [pages[0],pages[1].replace('Comisión por servicio','Transferencia a Comisión Federal de Electricidad')],
+            'recipient').entries[-1].category,'transfer_unmatched')
         pages[0]=pages[0].replace('Comisiones totales $5.00','Comisiones totales $6.00')
         rejected=FondeadoraReader().read_pages(pages,'fee-mismatch')
         self.assertFalse(rejected.reconciled)

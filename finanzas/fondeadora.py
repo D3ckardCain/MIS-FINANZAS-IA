@@ -115,7 +115,7 @@ class FondeadoraPreview:
 
 def category(description):
     text = compact(description)
-    if "comision" in text:
+    if text.startswith(("comisionpor", "comisionde", "cargoporcomision", "cargodecomision")):
         return "commission"
     if text.startswith("traspasoentrecuentasfondea"):
         return "internal_transfer"
