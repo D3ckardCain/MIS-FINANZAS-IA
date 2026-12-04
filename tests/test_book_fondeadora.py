@@ -1,5 +1,6 @@
 """Fondeadora: efectivo, evidencia de Apartado y moneda revisada sin inventar saldo."""
 from pathlib import Path
+from decimal import Decimal
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -16,8 +17,14 @@ from tests.test_book_bancoppel import content as bancoppel_content
 from tests.test_book_didi import content as didi_content
 
 
-def content(*,empty=False,currency='MXN',extra='',next_period=False):
+def content(*,empty=False,currency='MXN',extra='',next_period=False,commission=False):
     pages=statement(explained=True,empty=empty)
+    if commission:
+        pages[0]=pages[0].replace('Depósitos $100.00','Depósitos $105.00').replace(
+            'Comisiones totales $0.00','Comisiones totales $5.00')
+        pages[1]=pages[1].replace('$0.00  $100.00  $100.00','$0.00  $105.00  $105.00').replace(
+            '$100.00  $0.00  $0.00','$100.00  $0.00  $5.00')
+        pages[1]=pages[1].replace('2/2\n','04/01/2026  Comisión por servicio  $5.00  $0.00  $0.00\n2/2\n')
     if next_period:pages=[p.replace('Enero 1-Enero 31','Febrero 1-Febrero 28').replace('/01/2026','/02/2026') for p in pages]
     if currency:pages[0]+='\n'+currency+'\n'
     pages[-1]+='\n'+extra
@@ -91,12 +98,44 @@ class FondeadoraBookTests(unittest.TestCase):
             pages[0]+='\nMXN\n';plan=self.book.preview(self.upload(synthetic_pdf(pages))['id'])
             self.assertFalse(plan['can_confirm'])
 
-    def test_nonzero_purchases_fees_or_tax_do_not_become_capital_reductions(self):
-        for label in ('Compras','Comisiones totales','Impuestos retenidos'):
+    def test_nonzero_purchases_or_tax_do_not_become_capital_reductions(self):
+        for label in ('Compras','Impuestos retenidos'):
             pages=statement(explained=True)
             pages[0]=pages[0].replace(label+' $0.00',label+' $100.00').replace('Retiros $100.00','Retiros $0.00')+'\nMXN\n'
             plan=self.book.preview(self.upload(synthetic_pdf(pages))['id']);self.assertFalse(plan['can_confirm'])
             self.assertTrue(any('mapeo' in s for s in plan['issues']),plan['issues'])
+
+    def test_published_explicit_commission_imports_as_fee_once_and_retries_idempotently(self):
+        doc=self.upload(content(commission=True));result=self.confirm(doc)
+        ledger=self.book.store.load_ledger()
+        fees=[m for m in ledger.movements if m.kind==Kind.FEE]
+        withdrawals=[m for m in ledger.movements if m.kind==Kind.WITHDRAWAL]
+        self.assertEqual([m.amount for m in fees],[Decimal('5.00')])
+        self.assertEqual([m.amount for m in withdrawals],[Decimal('100.00')])
+        self.assertEqual(fees[0].account,withdrawals[0].account)
+        self.assertEqual(result['movements'][-2]['category'],'commission')
+        retry=self.book.confirm(doc['id'],revision=1,plan_hash='retry')
+        self.assertTrue(retry['duplicate'])
+        self.assertEqual(len([m for m in self.book.store.load_ledger().movements if m.kind==Kind.FEE]),1)
+
+    def test_commission_without_matching_detail_stays_blocked(self):
+        pages=statement(explained=True)
+        pages[0]=pages[0].replace('Comisiones totales $0.00','Comisiones totales $5.00')+'\nMXN\n'
+        plan=self.book.preview(self.upload(synthetic_pdf(pages))['id'])
+        self.assertFalse(plan['can_confirm'])
+        self.assertTrue(any('Comisiones' in issue for issue in plan['issues']),plan['issues'])
+        self.assertEqual(self.book.summary()['movements'],0)
+
+    def test_commission_confirmation_failure_rolls_back_fee_and_retry_succeeds(self):
+        doc=self.upload(content(commission=True));original=self.book.store.record_many
+        def fail(rows):original(rows);raise ValueError('Fallo simulado con comisión')
+        with patch.object(self.book.store,'record_many',side_effect=fail):
+            with self.assertRaises(ValueError):self.confirm(doc)
+        self.assertEqual(self.book.summary()['documents'],0)
+        self.assertEqual(self.book.store.load_ledger().movements,())
+        self.assertEqual(self.book.store.review_history(doc['id']),())
+        self.confirm(doc)
+        self.assertEqual(len([m for m in self.book.store.load_ledger().movements if m.kind==Kind.FEE]),1)
 
     def test_inverted_dates_do_not_get_sorted_to_make_balances_fit(self):
         pages=statement(explained=True);pages[0]+='\nMXN\n'

@@ -42,6 +42,8 @@ Los fixtures de esta integración son sintéticos. El repositorio no contiene mu
 
 Se verifican las fechas internas, la CLABE, las columnas monetarias, los saldos corrientes y los conceptos publicados del resumen. Los reportes permiten contrastar depósitos/gastos identificables, pero no cerrar un saldo que no publican.
 
+Una comisión operativa solo se importa cuando aparece como cargo separado en el detalle y la suma Decimal de esas filas coincide exactamente con el total de comisiones publicado. Se conserva como `comision`, aparte de retiros/principal, con la fila original como evidencia; la validación del resumen y la idempotencia impiden omitir o duplicar el cargo. Una comisión sin detalle, con monto contradictorio o sin total publicado bloquea la importación. Penalizaciones y otros conceptos siguen pendientes; no se deducen por diferencias de saldo.
+
 Los traspasos internos reducen/aumentan la cuenta operativa. Los conceptos de Apartado pueden ser abonos o cargos; no se trata un abono completo como interés ni una cancelación como aportación externa. No se deduce rendimiento ni reinversión por la diferencia entre dos importes aislados.
 
 Una secuencia de detalle puede conciliar aunque el resumen omita un concepto. Se conservan ambas representaciones y la diferencia exacta, sin ajuste ficticio. La vista inversiones nunca queda conciliada como posición de inversión con estos documentos operativos. Ningún resultado habilita importación automática.
