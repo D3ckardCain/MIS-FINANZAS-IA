@@ -4,7 +4,7 @@ La aplicación prepara el plan del PDF textual MXN del formato admitido. La conf
 
 ## Flujo
 
-1. Subir o abrir el PDF. Si está protegido, introducir su contraseña para procesarlo y en **Desbloquear plan** para releer el original financiero. Solo permanece en memoria durante la revisión; no se guarda en el plan/base y se elimina al abandonar/confirmar.
+1. Subir o abrir el PDF. Si está protegido, introducir su contraseña para procesarlo y en **Desbloquear plan** para releer el original financiero. Solo permanece en memoria durante la revisión; no se guarda en el plan/base y se elimina al abandonar/confirmar. Los depósitos y retiros permanecen con origen pendiente hasta acreditar la contrapartida. Si el documento muestra una transferencia entre cuentas propias, selecciónala junto con la aportación correspondiente en **Traspasos entre tus cuentas** y revisa ambas evidencias; Fintual no los enlaza automáticamente.
 2. Revisar movimientos y posiciones anterior/actual observadas. La moneda debe estar acreditada en el documento como pesos mexicanos; una moneda ausente o contradictoria bloquea este formato.
 3. Confirmar cuando todas las comprobaciones pasen. El original, revisión y estado del libro se verifican de nuevo antes de guardar todo en una transacción.
 
