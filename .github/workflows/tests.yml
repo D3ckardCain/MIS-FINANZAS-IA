@@ -77,6 +77,8 @@ jobs:
           node tests/browser_coverage_smoke.js cetesdirecto
           echo 'Chrome: cobertura real YoTePresto por período'
           node tests/browser_coverage_smoke.js yotepresto
+          echo 'Chrome: cobertura real Kapital por período'
+          node tests/browser_coverage_smoke.js kapital
           echo 'Chrome smoke: tasas históricas'
           node --check tests/browser_rate_conditions_smoke.js
           node tests/browser_rate_conditions_smoke.js
