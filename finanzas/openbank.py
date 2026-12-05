@@ -147,6 +147,81 @@ class _Reader:
     lane = ""
     title = ""
 
+    def image_section_present(self, lines):
+        return any(self.title in _fold(getattr(line,"text",line.get("text","") if isinstance(line,dict) else ""))
+                   for line in lines)
+
+    def read_ocr_lines(self, lines, identifier):
+        """Reconstruye columnas desde cajas OCR y vuelve a ejecutar la conciliación común."""
+        lines=tuple(lines)
+        if not identifier or not lines:
+            raise FormatError("Falta evidencia OCR Openbank")
+        if not self.image_section_present(lines):
+            raise FormatError("Sección ausente: "+self.lane)
+        headers=[]
+        for index,line in enumerate(lines):
+            text=getattr(line,"text",line.get("text","") if isinstance(line,dict) else "")
+            words=getattr(line,"words",line.get("words",()) if isinstance(line,dict) else ())
+            folded=[_fold(str(word.get("text",""))).strip(":.,;") for word in words if isinstance(word,dict)]
+            if {"concepto","deposito","retiro","saldo"}.issubset(set(folded)):
+                headers.append((index,words,folded))
+        if len(headers)!=1:
+            raise FormatError("Encabezado de columnas OCR ausente o ambiguo")
+        header_index,header_words,folded= headers[0]
+        def center(word):
+            box=word.get("box")
+            if not isinstance(box,(tuple,list)) or len(box)!=4 or any(type(n) is not int for n in box):
+                raise FormatError("Coordenadas OCR Openbank incompletas")
+            if box[2]<=0 or box[3]<=0:
+                raise FormatError("Coordenadas OCR Openbank inválidas")
+            return box[0]+box[2]/2
+        positions={}
+        for word in header_words:
+            key=_fold(str(word.get("text",""))).strip(":.,;")
+            if key in ("concepto","deposito","retiro","saldo"):
+                if key in positions:
+                    raise FormatError("Encabezado de columnas OCR duplicado")
+                center(word)  # valida que cada ancla tenga coordenadas utilizables
+                positions[key]=word["box"][0]
+        if set(positions)!={"concepto","deposito","retiro","saldo"}:
+            raise FormatError("Faltan coordenadas de columnas OCR")
+        anchors=[positions[k] for k in ("concepto","deposito","retiro","saldo")]
+        if any(left>=right for left,right in zip(anchors,anchors[1:])):
+            raise FormatError("Orden de columnas OCR Openbank ambiguo")
+        # Los encabezados identifican el inicio de cada celda, igual que las
+        # columnas del PDF. No se asignan importes por su secuencia solamente.
+        boundaries=anchors[1:]
+        page=[]
+        for index,line in enumerate(lines):
+            text=getattr(line,"text",line.get("text","") if isinstance(line,dict) else "")
+            words=getattr(line,"words",line.get("words",()) if isinstance(line,dict) else ())
+            if index==header_index:
+                page.append(f"{'Fecha':<12}{'Concepto':<53}{'Deposito':<20}{'Retiro':<20}Saldo MXN")
+                continue
+            if not _DATE.match(text):
+                page.append(text)
+                continue
+            if not words:
+                raise FormatError("Movimiento sin coordenadas OCR por palabra")
+            buckets=[[],[],[],[]]
+            for word in words:
+                if not isinstance(word,dict) or not str(word.get("text","")).strip():
+                    raise FormatError("Palabra OCR Openbank inválida")
+                x=center(word);value=str(word["text"])
+                bucket=0 if x<boundaries[0] else 1 if x<boundaries[1] else 2 if x<boundaries[2] else 3
+                buckets[bucket].append((x,value))
+            pre=" ".join(value for _,value in sorted(buckets[0]))
+            dated=_DATE.match(pre)
+            if not dated:
+                raise FormatError("Fecha OCR Openbank sin columna reconocible")
+            date_text=dated.group(1)
+            description=" ".join(value for _,value in sorted(buckets[0]) if value!=date_text).strip()
+            cells=[" ".join(value for _,value in sorted(bucket)).strip() for bucket in buckets[1:]]
+            if not description or any(len(value)>20 for value in cells) or len(description)>53:
+                raise FormatError("Fila OCR Openbank incompleta o fuera de columnas")
+            page.append(f"{date_text:<12}{description:<53}{cells[0]:<20}{cells[1]:<20}{cells[2]}")
+        return self.read_pages(("\n".join(page),),identifier)
+
     def read_pages(self, pages, identifier, *, raw_pages=None):
         """Texto por página conservando columnas; no registra movimientos."""
         if not isinstance(identifier, str) or not identifier.strip():

@@ -6,7 +6,7 @@ Las 30 vistas documentales existentes aceptan imágenes mediante read_image. Bin
 
 El motor es Tesseract local, con Pillow para abrir la imagen. No se contratan APIs, no se requiere tarjeta ni cuenta de un proveedor OCR. Una vez instalados el motor y los modelos de idioma, la lectura funciona offline. Instalar paquetes/modelos y actualizar GitHub sí necesita conexión.
 
-La carga visual de la aplicación sigue siendo una vista documental con revisión pendiente; no confirma por sí sola movimientos. Como excepciones acotadas, Fondeadora y Mifel pueden abrir un plan financiero independiente para formatos completos compatibles. Mifel admite un original de imagen completo, con dos vistas de la misma cuenta, OCR ligado al original y conciliación explícita; solo la confirmación revisada crea movimientos.
+La carga visual de la aplicación sigue siendo una vista documental con revisión pendiente; no confirma por sí sola movimientos. Como excepciones acotadas, Fondeadora, Mifel y Openbank pueden abrir un plan financiero independiente para formatos completos compatibles. Mifel admite un original completo con dos vistas de la misma cuenta; Openbank admite una vista por original para Cuenta Débito o Apartado. En ambos casos el OCR queda ligado al original y la confirmación revisada es necesaria para crear movimientos.
 
 ## Instalación para desarrollo
 
@@ -63,7 +63,7 @@ La consola muestra estado y nombres de campos, sin valores financieros por defec
 
 El lector recibe bytes y devuelve evidencia; no archiva la imagen ni sus copias. El llamador debe conservar el archivo original privado. La base de datos actual solo registra la referencia documental cuando se use su flujo de revisión; no almacena imágenes dentro de SQLite.
 
-Una imagen sin texto no significa saldo cero. Identidad institucional no visible, fechas ilegibles y columnas dudosas quedan pendientes. La conciliación del PDF de Openbank no se hereda a su versión fotografiada.
+Una imagen sin texto no significa saldo cero. Identidad institucional no visible, fechas ilegibles y columnas dudosas quedan pendientes. La conciliación del PDF de Openbank solo se reutiliza cuando su versión fotográfica reconstruye columnas con coordenadas OCR inequívocas y vuelve a pasar todos los controles del lector.
 
 ## Formatos y límites
 
@@ -75,8 +75,8 @@ Varias fotos no se unen automáticamente como si fueran un estado completo. Mant
 
 ## Revisión pendiente
 
-`ready_to_import` permanece False en la vista documental OCR. Los adaptadores específicos de Fondeadora y Mifel pueden crear planes financieros separados, ligados al hash y a la evidencia OCR, con sus propias comprobaciones de conciliación, revisión, atomicidad e idempotencia. No se generaliza esa capacidad a los demás lectores.
+`ready_to_import` permanece False en la vista documental OCR. Los adaptadores específicos de Fondeadora, Mifel y Openbank pueden crear planes financieros separados, ligados al hash y a la evidencia OCR, con sus propias comprobaciones de conciliación, revisión, atomicidad e idempotencia. No se generaliza esa capacidad a los demás lectores.
 
-Para Mifel, una fotografía recortada o varias imágenes/páginas no constituyen un estado completo. Se exige una única imagen que contenga identidad, MXN, período, cuenta, resumen, movimientos y sección de rendimientos. Cada línea debe alcanzar confianza OCR 85; solo se determina el sentido de un movimiento mediante conceptos explícitos. El usuario debe comprobar las citas contra la imagen antes de confirmar.
+Para Mifel, una fotografía recortada o varias imágenes/páginas no constituyen un estado completo. Se exige una única imagen que contenga identidad, MXN, período, cuenta, resumen, movimientos y sección de rendimientos. Para Openbank, se admite una imagen completa de una sola vista: Cuenta Débito o Apartado; las columnas se reconstruyen a partir de coordenadas OCR. Cada línea debe alcanzar confianza OCR 85; solo se determina el sentido de un movimiento mediante columnas y conceptos explícitos. El usuario debe comprobar las citas contra la imagen antes de confirmar. Consulte [IMPORTACION-OPENBANK-IMAGEN.md](IMPORTACION-OPENBANK-IMAGEN.md).
 
 Los originales privados, capturas, texto reconocido y datos de cuentas quedan fuera del repositorio público. Las pruebas generan imágenes ficticias en memoria o en archivos temporales.

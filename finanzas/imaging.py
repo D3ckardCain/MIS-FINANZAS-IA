@@ -20,6 +20,7 @@ class OcrLine:
     text: str
     confidence: Decimal
     box: tuple[int, int, int, int]
+    words: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -75,8 +76,9 @@ def parse_tsv(text, document, *, threshold=Decimal("85")):
         bottom = max(w[2][1] + w[2][3] for w in words)
         identifier = sha256((document + ":" + ":".join(key)).encode()).hexdigest()
         confidence = min(word[1] for word in words)
+        positioned_words=tuple(dict(text=word[0],confidence=word[1],box=word[2]) for word in words)
         lines.append(OcrLine(identifier, " ".join(w[0] for w in words), confidence,
-                             (left, top, right - left, bottom - top)))
+                             (left, top, right - left, bottom - top),positioned_words))
         if confidence < threshold:
             issues.append("Baja confianza OCR: " + identifier)
     if not lines:
@@ -162,6 +164,9 @@ def read_statement_image(content, institution, lane, *, engine=None):
     if institution=="mifel":
         from .mifel import MifelReader
         reader=MifelReader(lane)
+    elif institution=="openbank":
+        from .openbank import OpenbankDebitReader,OpenbankInvestmentReader
+        reader=(OpenbankDebitReader if lane=="debit" else OpenbankInvestmentReader)()
     else:reader = reader_for(institution, lane)
     evidence = (engine or LocalOcr()).read(content)
     text = "\n".join(line.text for line in evidence.lines)
@@ -170,7 +175,11 @@ def read_statement_image(content, institution, lane, *, engine=None):
     if not detected:
         issues.append("Identidad institucional no visible o no reconocida; confirmar selección")
     elif institution == "openbank":
-        issues.append("Imagen Openbank: revisar columnas; no hereda la conciliación del PDF")
+        try:
+            preview=reader.read_ocr_lines(evidence.lines,evidence.document_id)
+            issues.extend(preview.issues)
+        except ValueError as error:
+            issues.append("Texto OCR Openbank incompatible con el estado: "+str(error))
     elif institution == "mifel":
         try:
             from .mifel import split_image_ocr_pages
