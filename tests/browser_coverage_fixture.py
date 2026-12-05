@@ -8,6 +8,7 @@ from finanzas.book import FinancialBook
 from finanzas.intake import Inbox
 from tests.test_book import content as openbank_content
 from tests.test_book_plata import content as plata_content
+from tests.test_plata import source_multiple_savings
 from tests.test_book_doopla import content as doopla_content
 from tests.test_book_fintual import content as fintual_content
 from tests.test_book_cetesdirecto import content as cetes_content
@@ -72,12 +73,15 @@ def fondeadora_february_review(doc, data):
 work = tempfile.TemporaryDirectory(prefix="coverage-fixture-")
 path = Path(work.name) / "coverage.sqlite3"
 mode = sys.argv[1] if len(sys.argv) > 1 else ""
-if mode in ("plata", "openbank", "doopla", "fintual", "cetesdirecto", "yotepresto", "kapital", "alpaca", "nu", "hey", "mifel", "fondeadora", "didi", "bancoppel", "supertasas"):
+if mode in ("plata", "plata-multi", "openbank", "doopla", "fintual", "cetesdirecto", "yotepresto", "kapital", "alpaca", "nu", "hey", "mifel", "fondeadora", "didi", "bancoppel", "supertasas"):
     if mode == "plata":
         periods = (
             (plata_content(), "Plata abril 2026 ficticio.pdf"),
             (plata_content(next_period=True), "Plata mayo 2026 ficticio.pdf"),
         )
+    elif mode == "plata-multi":
+        pages=[page.replace('01 may 2026','30 abr 2026') for page in source_multiple_savings()]
+        periods=((plata_content(pages), "Plata varias cuentas ficticio.pdf"),)
     elif mode == "openbank":
         # Llegan fuera de orden para comprobar la agrupación documental, no el orden de carga.
         periods = (

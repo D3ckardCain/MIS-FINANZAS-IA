@@ -48,6 +48,10 @@ def prepare(book,doc,content):
         else:preview=PlataReader().read_pdf(content)
     except ValueError as error:
         plan['issues'].append(str(error));return plan,()
+    if is_image and len(preview.investment_accounts)>1:
+        plan['issues'].append('Plata OCR con varias cuentas Ahorro Flexible requiere citas por CLABE; pendiente.')
+        plan['state_hash']=book._state_hash();plan['plan_hash']=_hash(plan)
+        return plan,()
     if is_image:
         ocr_by_line={index:line for index,line in enumerate(ocr_lines,1)}
         def summary_line(lane,label,amount):
@@ -67,9 +71,10 @@ def prepare(book,doc,content):
             return found
     plan['issues'].extend(preview.aggregate_issues)
     candidate_evidence=set()
+    investment_rows=[row for product in preview.investment_accounts for row in product.rows]
     for pair in preview.transfer_candidates:
         source=next(row for row in preview.debit.rows if row.evidence_id==pair.source_evidence)
-        destination=next(row for row in preview.investments.rows if row.evidence_id==pair.destination_evidence)
+        destination=next(row for row in investment_rows if row.evidence_id==pair.destination_evidence)
         candidate_evidence.update((pair.source_evidence,pair.destination_evidence))
         plan['transfer_candidates'].append(dict(status=pair.status,amount=str(pair.amount),
             source=dict(product='Plata Cuenta',operation_date=str(source.operation_date),posting_date=str(source.posting_date),
@@ -77,13 +82,17 @@ def prepare(book,doc,content):
             destination=dict(product='Ahorro Flexible',operation_date=str(destination.operation_date),posting_date=str(destination.posting_date),
                 description=destination.description,amount=str(destination.amount),locator=f'pagina {destination.page}, linea {destination.line}')))
     movements=[];terms={}
-    for lane,product in (('debit',preview.debit),('investments',preview.investments)):
+    all_products=(preview.debit,*preview.investment_accounts)
+    for product in all_products:
+        lane=product.lane
         summary=product.summary
         plan['issues'].extend(product.issues+product.timing_issues)
         if any(a.posting_date>b.posting_date for a,b in zip(product.rows,product.rows[1:])):
             plan['issues'].append('Fechas de cargo Plata no cronológicas en '+lane+'.')
         account='plata:'+product.account_fingerprint
-        period=dict(document_id=identifier,lane=lane,account=account,unit='MXN',start=str(preview.period_start),
+        product_name='Plata Cuenta' if lane=='debit' else 'Ahorro Flexible'
+        period=dict(document_id=identifier,institution='plata',lane=lane,account=account,
+            account_fingerprint=product.account_fingerprint,product_name=product_name,unit='MXN',start=str(preview.period_start),
             end=str(preview.period_end),initial=str(summary.initial),final=str(summary.final))
         plan['periods'].append(period);book._check_period(plan,period,label='producto Plata '+lane)
         for row in product.rows:
@@ -109,7 +118,8 @@ def prepare(book,doc,content):
             movement=Movement(movement_id('plata',account,'document:'+identifier+':'+locator),account,'MXN',
                 row.posting_date,kind,row.amount.copy_abs(),Evidence(identifier,locator),origin,transfer)
             movements.append(movement)
-            movement_plan=plain(movement)|dict(lane=lane,description=row.description,category=row.category,
+            movement_plan=plain(movement)|dict(institution='plata',lane=lane,account_fingerprint=product.account_fingerprint,
+                product_name=product_name,description=row.description,category=row.category,
                 operation_date=str(row.operation_date),posting_date=str(row.posting_date),reference=row.reference,
                 outside_period=row.outside_period)
             if is_image:
@@ -122,7 +132,7 @@ def prepare(book,doc,content):
             if summary.isr_withheld_printed==0:
                 zero=Movement(movement_id('plata',account,'document:'+identifier+':isr-summary'),account,'MXN',
                     preview.period_end,Kind.WITHHOLDING,summary.isr_withheld_printed.copy_abs(),
-                    Evidence(identifier,'resumen '+lane+': ISR retenido'))
+                    Evidence(identifier,'resumen '+lane+' cuenta '+product.account_fingerprint[:12]+': ISR retenido'))
                 movements.append(zero);zero_plan=plain(zero)|dict(lane=lane,description='ISR cero publicado en resumen')
                 if is_image:
                     source_line=summary_line(lane,'ISR retenido',summary.isr_withheld_printed)
@@ -139,14 +149,14 @@ def prepare(book,doc,content):
             ('Comisiones',summary.commissions_printed.copy_abs(),_sum(m.amount for m in selected if m.kind==Kind.FEE)),
             ('IVA',summary.vat_withheld_printed.copy_abs(),_sum(m.amount for m in selected if m.kind==Kind.VAT_PAID))):
             if reported!=calculated:plan['issues'].append(label+' Plata no coincide tras normalizar '+lane+'; no se ajusta.')
-        terms[lane]={key:plain(getattr(summary,key)) for key in
+        terms[product.account_fingerprint]={key:plain(getattr(summary,key)) for key in
             ('annual_rate_reported','average_balance_reported','gat_nominal_reported','gat_real_reported')}
     plan['reported_terms']=terms
     plan['aggregate_isr_basis']=preview.aggregate_isr_basis
     plan['aggregate_reported']=plain(preview.aggregate)
     plan['annex_pages']=plain(preview.annex_pages)
     plan['warnings'].extend([
-        'Débito y ahorro son productos distintos: se guardan dos cuentas; el total Plata solo sirve de control, sin generar una tercera cuenta.',
+        'Cada CLABE se conserva como cuenta independiente; el Total Plata es solo control y nunca crea una cuenta adicional.',
         'Cashback es aportación con origen cashback. Las parejas de traspaso son candidatas: ambas patas conservan origen pendiente hasta vincularlas manualmente después de revisar las dos evidencias y declarar propiedad.',
         'Interés e ISR se registran desde las filas; depósitos/rendimientos combinados, ISR informativo global y anexo fiscal no generan movimientos adicionales.',
         'La fecha efectiva usa el cargo publicado, conservando también operación y período. Filas posteriores al corte bloquean todo el lote; no se cambian de fecha.',

@@ -661,7 +661,7 @@ function showPlan(plan) {
       showPlan(response);
     });group.append(apply);panel.append(group);
   }
-  const product=row=>row.institution==='fondeadora'&&row.product_name?'Bóveda/Apartados · '+row.product_name:row.role==='cajita'?'Cajita · '+row.product_name:row.role==='cajitas_aggregate'?'Cajitas · agregado':row.role==='collateral'?'Crédito con garantía':row.role==='fund_cash'?'Efectivo del portafolio':row.role==='transit'?'Cuenta de paso':row.shared_account?'Cuenta remunerada · ambas vistas':laneLabel(row.lane);
+  const product=row=>row.institution==='plata'&&row.product_name?row.product_name+' · cuenta '+String(row.account_fingerprint||'').slice(-8):row.institution==='fondeadora'&&row.product_name?'Bóveda/Apartados · '+row.product_name:row.role==='cajita'?'Cajita · '+row.product_name:row.role==='cajitas_aggregate'?'Cajitas · agregado':row.role==='collateral'?'Crédito con garantía':row.role==='fund_cash'?'Efectivo del portafolio':row.role==='transit'?'Cuenta de paso':row.shared_account?'Cuenta remunerada · ambas vistas':laneLabel(row.lane);
   renderObject({periods:plan.periods.map(p=>({product:product(p),...p})),
     movements:plan.movements.map(m=>({product:product(m),...m,origin:m.origin===null?'No aplica':m.origin})),
     ...(plan.term_snapshots?{term_snapshots:plan.term_snapshots}:{}),
@@ -724,7 +724,8 @@ $('confirm').onclick=()=>run(async()=>{
   showPlan(plan);message(plan.duplicate?'El documento ya estaba importado; no se duplicó.':'Importación confirmada. Los movimientos están guardados en el libro financiero.');
 });
 function accountTitle(account) {
-  return name(account.institution)+(account.portfolio?' · '+account.portfolio:'')+' · '+
+  return name(account.institution)+(account.portfolio?' · '+account.portfolio:'')+
+    (account.institution==='plata'&&account.account?' · cuenta '+account.account.slice(-8):'')+' · '+
     (account.role==='cajita'?'Cajita':account.role==='cajitas_aggregate'?'Cajitas · agregado':account.role==='collateral'?'Crédito con garantía':account.role==='fund_cash'?'Efectivo del portafolio':account.role==='transit'?'Cuenta de paso':account.shared_account?'Cuenta remunerada':laneLabel(account.lane));
 }
 function renderEvolution(data,target) {
