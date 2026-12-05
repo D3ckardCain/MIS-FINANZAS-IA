@@ -159,7 +159,10 @@ class LocalOcr:
 
 def read_statement_image(content, institution, lane, *, engine=None):
     from .readers import reader_for, _BY_KEY, fold
-    reader = reader_for(institution, lane)
+    if institution=="mifel":
+        from .mifel import MifelReader
+        reader=MifelReader(lane)
+    else:reader = reader_for(institution, lane)
     evidence = (engine or LocalOcr()).read(content)
     text = "\n".join(line.text for line in evidence.lines)
     detected = bool(re.search(_BY_KEY[institution].identity, fold(text)))
@@ -168,6 +171,15 @@ def read_statement_image(content, institution, lane, *, engine=None):
         issues.append("Identidad institucional no visible o no reconocida; confirmar selección")
     elif institution == "openbank":
         issues.append("Imagen Openbank: revisar columnas; no hereda la conciliación del PDF")
+    elif institution == "mifel":
+        try:
+            from .mifel import split_image_ocr_pages
+            pages,_=split_image_ocr_pages([line.text for line in evidence.lines])
+            preview=reader.read_pages(pages,evidence.document_id,ocr=True)
+            issues.extend(preview.issues)
+            issues.extend(preview.detail_issues)
+        except ValueError as error:
+            issues.append("Texto OCR incompatible con el estado Mifel completo: "+str(error))
     else:
         try:
             preview = reader.read_pages([text], evidence.document_id)

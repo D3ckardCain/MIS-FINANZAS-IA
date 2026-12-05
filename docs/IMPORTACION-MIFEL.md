@@ -8,7 +8,7 @@ La cuenta a la vista remunerada tiene dos vistas de consulta y una sola identida
 2. Revisar el período, la apertura/cierre, los movimientos, los pares de interés/ISR y las advertencias.
 3. Pulsar **Confirmar importación** si el plan está listo. **Libro financiero** mostrará una sola fila de cuenta remunerada Mifel, con su fecha de cierre, interés, ISR y diferencia entre ambos.
 
-La revisión documental de las pestañas y la confirmación financiera siguen siendo acciones distintas. Una foto puede extraerse con OCR, pero todavía no autoriza esta confirmación financiera.
+La revisión documental y la confirmación financiera siguen siendo acciones distintas. Esta implementación admite un único original de imagen solo cuando contiene el estado completo y legible: resumen y detalle de cuenta, con la sección publicada «Rendimientos y valuación de productos». Las vistas de débito e inversiones siguen describiendo una sola cuenta remunerada.
 
 ## Qué se registra
 
@@ -45,6 +45,10 @@ La aceptación Chrome escritorio/móvil usa un estado Mifel y una contraparte Op
 
 ## Pendiente
 
-Contrapartes no seleccionadas o ambiguas, correcciones/solapamientos y otros formatos/productos/imágenes permanecen pendientes. No se infiere reinversión por mantener el interés en la cuenta ni se calcula el ISR definitivo del SAT.
+La imagen genera líneas OCR ligadas al hash del original, con texto, confianza y coordenadas; todas las líneas deben alcanzar confianza 85, ambas vistas deben conciliar y cada movimiento, grupo de rendimiento y total debe conservar su evidencia. El usuario revisa el plan antes de confirmar. La operación vuelve a comprobar hash y versión, guarda movimientos, plan y auditoría en una transacción idempotente; rollback y reintento están probados.
+
+No se combinan fotos ni páginas múltiples; recortes, OCR ambiguo o de baja confianza, monedas no reconocidas, otros productos con saldo, movimientos sin dirección inequívoca, cargos no desglosados, contrapartes no seleccionadas o ambiguas y correcciones/solapamientos quedan pendientes. No se deduce una comisión, reinversión o capital por coincidencia de fecha/importes, ni se calcula el ISR definitivo del SAT.
+
+La prueba de aceptación Chrome usa únicamente estados ficticios y revisa escritorio/móvil, consulta del original y auditoría. El OCR real local está cubierto por las pruebas de imagen y el ensayo sintético documentado; eso no certifica todos los formatos fotográficos reales.
 
 No hay nuevas dependencias ni llamadas externas: se conserva operación local/offline y sin pagos obligatorios. Pruebas con documentos ficticios; el PDF compartido sirve para validar la generación del plan, sin confirmar movimientos personales.

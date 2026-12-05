@@ -6,7 +6,7 @@ Las 30 vistas documentales existentes aceptan imágenes mediante read_image. Bin
 
 El motor es Tesseract local, con Pillow para abrir la imagen. No se contratan APIs, no se requiere tarjeta ni cuenta de un proveedor OCR. Una vez instalados el motor y los modelos de idioma, la lectura funciona offline. Instalar paquetes/modelos y actualizar GitHub sí necesita conexión.
 
-La interfaz de carga visual todavía no está construida. Esta entrega incluye API Python y consola local. El resultado es una vista previa con revisión pendiente; no crea movimientos ni aprueba documentos.
+La carga visual de la aplicación sigue siendo una vista documental con revisión pendiente; no confirma por sí sola movimientos. Como excepciones acotadas, Fondeadora y Mifel pueden abrir un plan financiero independiente para formatos completos compatibles. Mifel admite un original de imagen completo, con dos vistas de la misma cuenta, OCR ligado al original y conciliación explícita; solo la confirmación revisada crea movimientos.
 
 ## Instalación para desarrollo
 
@@ -75,6 +75,8 @@ Varias fotos no se unen automáticamente como si fueran un estado completo. Mant
 
 ## Revisión pendiente
 
-ready_to_import es siempre False para OCR. El análisis documental existente puede aprovechar el texto reconocido cuando la identidad y el formato son compatibles, pero no se confirma su contabilidad.
+`ready_to_import` permanece False en la vista documental OCR. Los adaptadores específicos de Fondeadora y Mifel pueden crear planes financieros separados, ligados al hash y a la evidencia OCR, con sus propias comprobaciones de conciliación, revisión, atomicidad e idempotencia. No se generaliza esa capacidad a los demás lectores.
+
+Para Mifel, una fotografía recortada o varias imágenes/páginas no constituyen un estado completo. Se exige una única imagen que contenga identidad, MXN, período, cuenta, resumen, movimientos y sección de rendimientos. Cada línea debe alcanzar confianza OCR 85; solo se determina el sentido de un movimiento mediante conceptos explícitos. El usuario debe comprobar las citas contra la imagen antes de confirmar.
 
 Los originales privados, capturas, texto reconocido y datos de cuentas quedan fuera del repositorio público. Las pruebas generan imágenes ficticias en memoria o en archivos temporales.
