@@ -2,12 +2,13 @@
 
 ## Estado vigente al 2026-12-04
 
-- `main` local está sincronizado con `origin/main` en `3af693c8f711a4e4e473cc55b7277f22865dfa39` (integración del PR #60). `git status` muestra solo copias de trabajo/ZIPs `_codex-*` sin rastrear; se conservaron intactos. `.venv` también sigue local. No hay cambios rastreados pendientes.
-- La rama local `codex/recovery-checkout-mifel-20261204` conserva las cuatro notas locales previas como commit `555171e`; las referencias de recuperación anteriores siguen presentes. El respaldo externo y sus bundles/parche/manifest se verificaron durante la reconciliación. Ningún documento personal se publicó.
-- PR #60, HEAD `b138c7c8ce65ad643e94770a43836f10ddf14d19`, quedó integrado en `main` como `3af693c8f711a4e4e473cc55b7277f22865dfa39`; Actions aprobó suite completa (847 pruebas) y Chrome escritorio/móvil para ese HEAD, y la revisión no dejó hallazgos abiertos. El issue #59 sigue abierto por límites del alcance Mifel: originales parciales/múltiples, movimientos ambiguos, otros productos y diseños no probados.
-- Smoke de `iniciar.bat` ejecutado desde la carpeta principal con `LOCALAPPDATA` y base SQLite temporales: `GET /api/state` respondió HTTP 200; base aislada de 24 KiB. El bloque `finally` restauró `LOCALAPPDATA`/`PYTHONPATH` y eliminó la carpeta temporal. Una comprobación posterior no encontró procesos Python/CMD de prueba ni listener en 8766.
-- No se repitió la suite local: no hubo cambios de código y el árbol integrado coincide con el que validó Actions. El siguiente paso es continuar el issue #59 con fixtures sintéticos para los límites documentales Mifel; mantener los formatos no probados como pendientes.
-- Tesseract y los datos `eng`/`spa` permanecen locales; su configuración de prueba solo modifica `PATH`/`TESSDATA_PREFIX` del proceso. No se usaron documentos ni saldos personales.
+- `main` local quedó sincronizado con `origin/main` en `3af693c8f711a4e4e473cc55b7277f22865dfa39` antes de esta actualización documental (integración del PR #60). El checkout conserva solo copias de trabajo/ZIPs `_codex-*` sin rastrear; `.venv` sigue local. No hay cambios de código pendientes.
+- La rama local `codex/recovery-checkout-mifel-20261204` conserva las cuatro notas previas como commit `555171e`; también se preservaron las referencias anteriores y el respaldo externo verificado. No se publicó ningún documento personal.
+- PR #60, HEAD `b138c7c8ce65ad643e94770a43836f10ddf14d19`, se integró en `main` como `3af693c8f711a4e4e473cc55b7277f22865dfa39`. Actions aprobó 847 pruebas y Chrome escritorio/móvil para ese HEAD; la revisión no dejó hallazgos abiertos. El issue #59 sigue abierto: documentos Mifel parciales/múltiples, movimientos ambiguos, otros productos y diseños no probados permanecen pendientes.
+- Smoke de `iniciar.bat` desde la carpeta principal con `LOCALAPPDATA` y SQLite temporales: `GET /api/state` respondió HTTP 200; la base aislada midió 24 KiB. `finally` restauró las variables y eliminó la carpeta temporal. La comprobación posterior no encontró procesos Python/CMD de prueba ni listener en 8766.
+- No repetí la suite local: no hubo cambios de código y Actions validó el árbol integrado. Siguiente paso: fixtures sintéticos para los límites Mifel del issue #59; mantener formatos no probados como pendientes.
+- Tesseract y `eng`/`spa` siguen locales; el smoke no usó documentos ni saldos personales.
+
 ## Snapshot previo a PR #55 (histórico)
 
 - GitHub `main` está en `3ce737093925b5c796187ff8ee69e0766468ceac`, integración por squash del PR #54. Actions #282 y Codex Review aprobaron el HEAD exacto `6dcf648d7546fccaf64997816a84030c02d1f7cd`; los dos hallazgos de clasificación por subcadena y omisión de IVA del resumen quedaron corregidos y resueltos. Issue #53 cerrado; issue #24 sigue abierto para excepciones cripto.
