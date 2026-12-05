@@ -167,6 +167,9 @@ def read_statement_image(content, institution, lane, *, engine=None):
     elif institution=="openbank":
         from .openbank import OpenbankDebitReader,OpenbankInvestmentReader
         reader=(OpenbankDebitReader if lane=="debit" else OpenbankInvestmentReader)()
+    elif institution=="didi":
+        from .didi import DidiReader
+        reader=DidiReader(lane)
     else:reader = reader_for(institution, lane)
     evidence = (engine or LocalOcr()).read(content)
     text = "\n".join(line.text for line in evidence.lines)
@@ -189,6 +192,13 @@ def read_statement_image(content, institution, lane, *, engine=None):
             issues.extend(preview.detail_issues)
         except ValueError as error:
             issues.append("Texto OCR incompatible con el estado Mifel completo: "+str(error))
+    elif institution == "didi":
+        try:
+            preview=reader.read_ocr_lines(evidence.lines,evidence.document_id)
+            issues.extend(preview.issues)
+            issues.extend(preview.detail_issues)
+        except ValueError as error:
+            issues.append("Texto OCR incompatible con el estado DiDi completo: "+str(error))
     else:
         try:
             preview = reader.read_pages([text], evidence.document_id)
