@@ -13,13 +13,13 @@ from dataclasses import replace
 from finanzas.book import FinancialBook
 from finanzas.imaging import ImageEvidence, OcrLine
 from finanzas.intake import Inbox
-from finanzas.openbank import FormatError, OpenbankDebitReader
+from finanzas.openbank import FormatError, OpenbankDebitReader, OpenbankInvestmentReader
 from tests.test_openbank import page, table_row
 from tests import test_intake
 
 
 def image_fixture(*, lane="debit", low_confidence=False, final="110.00", broken_columns=False,
-                  include_identity=True, both_lanes=False):
+                  include_identity=True, both_lanes=False, empty=False):
     if lane=="debit":
         statement=page("Cuenta Débito Open Light", [
             table_row("10/01/26", "Transferencia SPEI recibida", "$ 200.00", "", "$ 210.00"),
@@ -27,8 +27,11 @@ def image_fixture(*, lane="debit", low_confidence=False, final="110.00", broken_
         ], initial="10.00", deposits="200.00", other="100.00", final=final)
     else:
         statement=page("Apartado Open", [
-            table_row("10/01/26", "Abono de intereses", "$ 3.00", "", "$ 103.00"),
-        ], initial="100.00", deposits="0.00", final="103.00", interest="3.00")
+            *([] if empty else [table_row("10/01/26", "Abono de intereses", "$ 3.00", "", "$ 103.00")]),
+        ], initial="0.00" if empty else "100.00", deposits="0.00",
+            final="0.00" if empty else "103.00", interest="0.00" if empty else "3.00")
+    if empty:
+        statement=statement.split("Detalle de tus transacciones")[0]+"\nFecha Comisiones"
     statement=statement.replace("Periodo 01/01/26 - 31/01/26","Periodo 10/01/26 - 31/01/26")
     if both_lanes:
         other = page("Apartado Open", [
@@ -108,6 +111,12 @@ class OpenbankImageTests(unittest.TestCase):
         self.assertEqual(result["status"],"imported")
         self.assertFalse(result["can_confirm"])
         self.assertEqual(len(book.store.load_ledger().movements),2)
+
+    def test_explicit_zero_summary_image_can_omit_the_transaction_table(self):
+        data,engine=image_fixture(lane="investments",empty=True)
+        preview=OpenbankInvestmentReader().read_ocr_lines(engine.read(data).lines,sha256(data).hexdigest())
+        self.assertTrue(preview.reconciled,preview.issues)
+        self.assertEqual(preview.rows,())
 
     def test_real_local_tesseract_reconstructs_a_synthetic_openbank_statement(self):
         data,_=image_fixture()

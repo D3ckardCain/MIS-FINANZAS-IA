@@ -165,6 +165,12 @@ class _Reader:
             folded=[_fold(str(word.get("text",""))).strip(":.,;") for word in words if isinstance(word,dict)]
             if {"concepto","deposito","retiro","saldo"}.issubset(set(folded)):
                 headers.append((index,words,folded))
+        if not headers:
+            # El lector común permite omitir la tabla únicamente cuando el
+            # resumen publicado demuestra que el período fue íntegramente cero.
+            return self.read_pages(("\n".join(
+                getattr(line,"text",line.get("text","") if isinstance(line,dict) else "")
+                for line in lines),),identifier)
         if len(headers)!=1:
             raise FormatError("Encabezado de columnas OCR ausente o ambiguo")
         header_index,header_words,folded= headers[0]
