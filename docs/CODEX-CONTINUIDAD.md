@@ -94,3 +94,14 @@ Python 3.11.9; Tesseract local 5.5.5/Leptonica 1.87.0, idiomas `eng`/`spa` dentr
 
 La rama `codex/mifel-spei-browser-acceptance` añade aceptación Chrome de SPEI Mifel↔Openbank con selección/evidencia/propiedad, confirmación neutral, reapertura y vista móvil. Layouts adicionales y contrapartes ambiguas siguen pendientes. El issue #24 permanece abierto para puentes/conversiones y diferencias cripto sin evidencia. Checkout y ramas de recuperación local quedan intactos.
 
+
+
+## Hey desde imagen OCR — issue #65 (en desarrollo)
+
+Rama remota `codex/hey-image-import-20261205`, creada desde el `main` verificado `ba13dc8ab1c1454be88c3ddd396fb760310882a1`. Se trabaja en la copia aislada `_codex-hey-image-work`; el checkout principal y las carpetas/ZIP `_codex-*` no se modificaron.
+
+El incremento habilita el camino financiero Hey desde una imagen completa del layout soportado: reconstrucción de columnas mediante coordenadas OCR, confianza mínima 85, identidad y evidencia del original/hash preservadas, evidencia por fila, plan auditable, confirmación atómica, idempotencia y reintento tras rollback. Pruebas nuevas cubren OCR real Tesseract con fixture sintético, baja confianza segura y rollback/reintento. El smoke Chrome confirma vista, original, evidencia, auditoría y dimensiones escritorio/móvil.
+
+Validación local en copia aislada: suite completa 867/867; pruebas `tests.test_book_hey_image` 3/3 con Tesseract real; `node --check` aprobado; Chrome Hey imagen, reinversión y cobertura por períodos aprobados en escritorio/móvil. Tesseract local 5.5.5/Leptonica 1.87.0, modelos `eng`/`spa`; procedimiento en `docs/ENTORNO-TESSERACT-WINDOWS.md`. El código está publicado en PR #65 desde `codex/hey-image-import-20261205`. HEAD funcional `9059bd156867e0eb61b327da3a1d0988ff9145ba`: Actions #321 aprobó suite y flujos Chrome; revisión Codex del mismo SHA sin hallazgos importantes. El hallazgo de conciliación OCR se corrigió y su hilo quedó resuelto. Esta nota actualiza continuidad; PR abierto y sin fusionar.
+
+Límites: una imagen completa del formato reconocido; parcial/multipágina, OCR <85, discrepancias, comisiones no mapeadas y evidencias ambiguas quedan pendientes. Sin documentos personales ni cambios al checkout principal.

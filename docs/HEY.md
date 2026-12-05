@@ -1,6 +1,6 @@
 # Hey: cuenta operativa, pagarés y reinversión
 
-El lector optativo reconoce el formato mensual de estado único validado: cuenta operativa, resumen de pagarés, condiciones por contrato y tabla de capital/interés/ISR/neto al vencimiento. PDF y OCR local siguen disponibles en ambas vistas.
+El lector optativo reconoce el formato mensual de estado único validado: cuenta operativa, resumen de pagarés, condiciones por contrato y tabla de capital/interés/ISR/neto al vencimiento. El PDF y una imagen completa procesada con OCR local están disponibles en ambas vistas; OCR inferior a 85 o cualquier diferencia mantiene el plan pendiente. Consulta [importación Hey desde imagen](IMPORTACION-HEY-IMAGEN.md).
 
 ```bash
 python -m finanzas.readers estado.pdf --institution hey --lane debit --reconcile

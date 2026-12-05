@@ -41,6 +41,9 @@ jobs:
           echo 'Chrome smoke: reinversión Hey'
           node --check tests/browser_hey_smoke.js
           node tests/browser_hey_smoke.js
+          echo 'Chrome smoke: importación financiera Hey desde imagen OCR'
+          node --check tests/browser_hey_image_smoke.js
+          node tests/browser_hey_image_smoke.js
           echo 'Chrome smoke: Nu'
           node --check tests/browser_nu_smoke.js
           node tests/browser_nu_smoke.js

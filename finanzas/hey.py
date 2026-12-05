@@ -5,6 +5,7 @@ from decimal import Decimal
 from hashlib import sha256
 from io import BytesIO
 import re
+from statistics import median
 
 from .ledger import _sum
 from .readers import ReaderError, fold, periods, parse_date
@@ -141,7 +142,8 @@ class HeyPreview:
 
 
 def _label(text, label):
-    found = re.findall(re.escape(label) + r"\s*\$\s*(" + _AMOUNT + r")", text)
+    label_pattern = r"\s+".join(re.escape(part) for part in label.split())
+    found = re.findall(label_pattern + r"\s*\$\s*(" + _AMOUNT + r")", text)
     if len(found) != 1:
         raise ReaderError("Resumen Hey incompleto o ambiguo: " + label)
     return amount(found[0])
@@ -156,6 +158,64 @@ class HeyReader:
     def read_image(self, content, *, engine=None):
         from .imaging import read_statement_image
         return read_statement_image(content, "hey", self.lane, engine=engine)
+
+    def read_ocr_lines(self, lines, identifier):
+        """Reconstruye columnas del OCR por sus coordenadas, sin borrar evidencia cruda."""
+        words_by_line = []
+        heights, gaps = [], []
+        for line in lines:
+            text = line.get("text", "") if isinstance(line, dict) else getattr(line, "text", "")
+            words = line.get("words", ()) if isinstance(line, dict) else getattr(line, "words", ())
+            clean = []
+            for word in words or ():
+                item = dict(word)
+                box = item.get("box")
+                if not isinstance(item.get("text"), str) or not item["text"].strip() or not isinstance(box, (list, tuple)) or len(box) != 4:
+                    continue
+                try:
+                    left, top, width, height = (int(value) for value in box)
+                except (TypeError, ValueError):
+                    continue
+                if min(left, top, width, height) < 0 or width == 0 or height == 0:
+                    continue
+                item["box"] = (left, top, width, height)
+                clean.append(item)
+                heights.append(height)
+            clean.sort(key=lambda item: item["box"][0])
+            for previous, current in zip(clean, clean[1:]):
+                gap = current["box"][0] - (previous["box"][0] + previous["box"][2])
+                if gap > 0:
+                    gaps.append((gap, min(previous["box"][3], current["box"][3])))
+            words_by_line.append((text, clean))
+        if not any(words for _, words in words_by_line):
+            raise ReaderError("OCR Hey sin coordenadas por palabra; no se puede verificar la alineación de columnas")
+        usable_gaps = [gap for gap, height in gaps if gap <= height * 0.75]
+        space_width = median(usable_gaps) if usable_gaps else median(heights) / 3
+        if space_width <= 0:
+            raise ReaderError("Espaciado OCR Hey inválido; no se puede reconstruir la tabla")
+        all_left = min(word["box"][0] for _, words in words_by_line for word in words)
+        layout = []
+        for original, words in words_by_line:
+            if not words:
+                layout.append(original)
+                continue
+            chars = []
+            for word in words:
+                left, _, width, _ = word["box"]
+                start = max(0, round((left - all_left) / space_width))
+                token = word["text"].strip()
+                end = start + max(len(token), round(width / space_width))
+                if end > 20000:
+                    raise ReaderError("OCR Hey fuera del ancho permitido")
+                if len(chars) < end:
+                    chars.extend(" " * (end - len(chars)))
+                chars[start:start + len(token)] = list(token)
+            layout.append("".join(chars).rstrip())
+        text = "\n".join(layout)
+        text = re.sub(r"(?im)^([ \t]*)grafico\s+transaccional\b", r"\1Gráfico Transaccional", text)
+        # OCR puede leer la O inicial de Oct como cero dentro del patrón de fecha.
+        text = re.sub(r"(?<=/)[0O]ct(?=/\d{4})", "Oct", text, flags=re.I)
+        return self.read_pages([text], identifier)
 
     def read_pdf(self, content, *, password=None):
         from pypdf import PdfReader
@@ -184,8 +244,11 @@ class HeyReader:
         if (start.year, start.month) != (end.year, end.month):
             raise ReaderError("Fechas de día sin mes requieren un período mensual único")
         fingerprint = sha256(("hey:" + account.pop()).encode()).hexdigest()
-        graphs = [p[p.index("Gráfico Transaccional"):].split("MANDATO ESPECIAL", 1)[0]
-                  for p in pages if "Gráfico Transaccional" in p]
+        graphs = []
+        for page in pages:
+            marker = re.search(r"Gráfico\s+Transaccional", page, re.I)
+            if marker:
+                graphs.append(page[marker.start():].split("MANDATO ESPECIAL", 1)[0])
         if len(graphs) != 1:
             raise ReaderError("Resumen operativo Hey ausente o ambiguo")
         graph = graphs[0]
@@ -199,7 +262,7 @@ class HeyReader:
                 summaries.append(tuple(map(amount, values)))
         if len(summaries) != 1:
             raise ReaderError("Resumen de pagarés Hey no reconocido")
-        live_total = re.findall(r"Total Vigentes\s+(" + _AMOUNT + r")", text)
+        live_total = re.findall(r"Total\s+Vigentes\s+(" + _AMOUNT + r")", text)
         if len(live_total) != 1:
             raise ReaderError("Total Vigentes ausente o ambiguo")
         investment_summary = HeyInvestmentSummary(*summaries[0], amount(live_total[0]))
@@ -209,12 +272,12 @@ class HeyReader:
         unit='MXN' if markers=={'MXN'} else None
         cash_summary=replace(cash_summary,unit=unit)
         investment_summary=replace(investment_summary,unit=unit)
-        portfolio = re.findall(r"Total Portafolio\s+(" + _AMOUNT + r")", pages[0])
+        portfolio = re.findall(r"Total\s+Portafolio\s+(" + _AMOUNT + r")", pages[0])
         if len(portfolio)!=1:
             raise ReaderError("Total Portafolio Hey ausente o ambiguo")
         portfolio_total = amount(portfolio[0])
         rates, contracts = {}, []
-        disclosure = re.compile(r"^\s*(\d{7,})\s+(\d+\.\d+)%\s+(" + _AMOUNT + r")\s+(\d+\.\d+)%\s+Antes de impuestos\s+(\d+\.\d+)%\s+Antes de impuestos\s*$")
+        disclosure = re.compile(r"^\s*(\d{7,})\s+(\d+\.\d+)%\s+(" + _AMOUNT + r")\s+(\d+\.\d+)%\s+Antes\s+de\s+impuestos\s+(\d+\.\d+)%\s+Antes\s+de\s+impuestos\s*$")
         for page in pages:
             for line in page.splitlines():
                 match = disclosure.fullmatch(line)
@@ -284,7 +347,8 @@ class HeyReader:
                 if not start <= when <= end:
                     cash_issues.append("Día Hey fuera del período")
                 description = line[match.start(2):first.start()].strip()
-                category = next((kind for label,kind in category_labels if label in description), "unknown")
+                category = next((kind for label,kind in category_labels
+                    if re.search(r"\s+".join(re.escape(part) for part in label.split()), description, re.I)), "unknown")
                 candidates = [c.id for c in contracts if match[3].endswith(c.id)]
                 if len(candidates) != 1:
                     cash_issues.append("Referencia no vinculable a contrato único")
