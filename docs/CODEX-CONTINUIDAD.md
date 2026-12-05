@@ -1,11 +1,13 @@
 # Continuidad MIS FINANZAS-IA — 2026-12-04
 
-## Estado vigente al iniciar el siguiente incremento
+## Estado vigente al 2026-12-04
 
-- GitHub `main` está en `a8eaa33bc990479df291b737797f89f6b40616ba`; PR #58 quedó integrado después de Plata-imagen. La referencia local `origin/main` se actualizó desde GitHub; el checkout principal conserva cambios previos y no se modificó.
-- El issue #59 cubre importar un estado Mifel completo desde una imagen con OCR local. Rama aislada: `codex/mifel-image-import-20261204`, worktree `_codex-mifel-image-work`. El cambio requiere un solo original completo, identidad/período/cuenta y totales visibles, dos vistas de una cuenta remunerada, confianza OCR mínima 85, conciliación, evidencia por fila/resumen, plan versionado y confirmación atómica/idempotente. Fotos parciales/múltiples, movimientos ambiguos, otros productos y layouts no probados quedan pendientes.
-- Codex Review de PR #60 detectó seis problemas ya corregidos en la rama: evidencia de importes con separador de miles, signo/precisión de tasas y saldo promedio, normalización del rótulo de Cuenta a la vista y precisión publicada en PDF. Hay regresiones para los seis casos. En el cambio local actual pasan 39 pruebas `tests.test_mifel` y `tests.test_book_mifel`, incluida imagen OCR real, 847/847 pruebas de suite, y Chrome Mifel escritorio/móvil con consulta de original, evidencia, confirmación y auditoría. `node --check` y validación UTF-8/sin NUL pasan. La validación remota sigue pendiente para el nuevo SHA.
-- Tesseract solo se añade al `PATH` y `TESSDATA_PREFIX` del proceso de prueba; instalación y datos `eng`/`spa` son locales y excluidos de Git. No se usan documentos ni saldos personales.
+- `main` local está sincronizado con `origin/main` en `3af693c8f711a4e4e473cc55b7277f22865dfa39` (integración del PR #60). `git status` muestra solo copias de trabajo/ZIPs `_codex-*` sin rastrear; se conservaron intactos. `.venv` también sigue local. No hay cambios rastreados pendientes.
+- La rama local `codex/recovery-checkout-mifel-20261204` conserva las cuatro notas locales previas como commit `555171e`; las referencias de recuperación anteriores siguen presentes. El respaldo externo y sus bundles/parche/manifest se verificaron durante la reconciliación. Ningún documento personal se publicó.
+- PR #60, HEAD `b138c7c8ce65ad643e94770a43836f10ddf14d19`, quedó integrado en `main` como `3af693c8f711a4e4e473cc55b7277f22865dfa39`; Actions aprobó suite completa (847 pruebas) y Chrome escritorio/móvil para ese HEAD, y la revisión no dejó hallazgos abiertos. El issue #59 sigue abierto por límites del alcance Mifel: originales parciales/múltiples, movimientos ambiguos, otros productos y diseños no probados.
+- Smoke de `iniciar.bat` ejecutado desde la carpeta principal con `LOCALAPPDATA` y base SQLite temporales: `GET /api/state` respondió HTTP 200; base aislada de 24 KiB. El bloque `finally` restauró `LOCALAPPDATA`/`PYTHONPATH` y eliminó la carpeta temporal. Una comprobación posterior no encontró procesos Python/CMD de prueba ni listener en 8766.
+- No se repitió la suite local: no hubo cambios de código y el árbol integrado coincide con el que validó Actions. El siguiente paso es continuar el issue #59 con fixtures sintéticos para los límites documentales Mifel; mantener los formatos no probados como pendientes.
+- Tesseract y los datos `eng`/`spa` permanecen locales; su configuración de prueba solo modifica `PATH`/`TESSDATA_PREFIX` del proceso. No se usaron documentos ni saldos personales.
 ## Snapshot previo a PR #55 (histórico)
 
 - GitHub `main` está en `3ce737093925b5c796187ff8ee69e0766468ceac`, integración por squash del PR #54. Actions #282 y Codex Review aprobaron el HEAD exacto `6dcf648d7546fccaf64997816a84030c02d1f7cd`; los dos hallazgos de clasificación por subcadena y omisión de IVA del resumen quedaron corregidos y resueltos. Issue #53 cerrado; issue #24 sigue abierto para excepciones cripto.
@@ -89,4 +91,5 @@ Python 3.11.9; Tesseract local 5.5.5/Leptonica 1.87.0, idiomas `eng`/`spa` dentr
 `main` está en `97cfd645316916112e3c53084f3537976e7a227d`. PR #35 integró aceptación Chrome de SPEI operativo Fondeadora↔Openbank y PR #36 cobertura Plata con dos productos, dos períodos y evidencia accesible. Actions #224 y #228 aprobaron suite, JavaScript, Chrome y capturas en sus HEAD exactos; sus hilos quedaron resueltos.
 
 La rama `codex/mifel-spei-browser-acceptance` añade aceptación Chrome de SPEI Mifel↔Openbank con selección/evidencia/propiedad, confirmación neutral, reapertura y vista móvil. Layouts adicionales y contrapartes ambiguas siguen pendientes. El issue #24 permanece abierto para puentes/conversiones y diferencias cripto sin evidencia. Checkout y ramas de recuperación local quedan intactos.
+
 
