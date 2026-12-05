@@ -148,7 +148,7 @@ class _Reader:
     title = ""
 
     def image_section_present(self, lines):
-        return any(self.title in _fold(getattr(line,"text",line.get("text","") if isinstance(line,dict) else ""))
+        return any(self.title == _fold(getattr(line,"text",line.get("text","") if isinstance(line,dict) else "")).strip()
                    for line in lines)
 
     def read_ocr_lines(self, lines, identifier):

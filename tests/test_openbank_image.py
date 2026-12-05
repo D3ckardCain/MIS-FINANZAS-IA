@@ -19,17 +19,22 @@ from tests import test_intake
 
 
 def image_fixture(*, lane="debit", low_confidence=False, final="110.00", broken_columns=False,
-                  include_identity=True, both_lanes=False, empty=False):
+                  include_identity=True, both_lanes=False, empty=False, counterpart_movement=False):
     if lane=="debit":
         statement=page("Cuenta Débito Open Light", [
             table_row("10/01/26", "Transferencia SPEI recibida", "$ 200.00", "", "$ 210.00"),
-            table_row("11/01/26", "Compra comercio", "", "$ 100.00", "$ "+final),
+            table_row("11/01/26", "Retiro a Apartado Open" if counterpart_movement else "Compra comercio", "", "$ 100.00", "$ "+final),
         ], initial="10.00", deposits="200.00", other="100.00", final=final)
     else:
-        statement=page("Apartado Open", [
-            *([] if empty else [table_row("10/01/26", "Abono de intereses", "$ 3.00", "", "$ 103.00")]),
-        ], initial="0.00" if empty else "100.00", deposits="0.00",
-            final="0.00" if empty else "103.00", interest="0.00" if empty else "3.00")
+        if counterpart_movement:
+            statement=page("Apartado Open", [
+                table_row("10/01/26", "Retiro a Cuenta Débito Open Light", "", "$ 3.00", "$ 100.00"),
+            ], initial="103.00", deposits="0.00", other="3.00", final="100.00")
+        else:
+            statement=page("Apartado Open", [
+                *([] if empty else [table_row("10/01/26", "Abono de intereses", "$ 3.00", "", "$ 103.00")]),
+            ], initial="0.00" if empty else "100.00", deposits="0.00",
+                final="0.00" if empty else "103.00", interest="0.00" if empty else "3.00")
     if empty:
         statement=statement.split("Detalle de tus transacciones")[0]+"\nFecha Comisiones"
     statement=statement.replace("Periodo 01/01/26 - 31/01/26","Periodo 10/01/26 - 31/01/26")
@@ -117,6 +122,21 @@ class OpenbankImageTests(unittest.TestCase):
         preview=OpenbankInvestmentReader().read_ocr_lines(engine.read(data).lines,sha256(data).hexdigest())
         self.assertTrue(preview.reconciled,preview.issues)
         self.assertEqual(preview.rows,())
+
+    def test_counterpart_product_names_in_movements_do_not_create_a_second_view(self):
+        for lane in ("debit", "investments"):
+            with self.subTest(lane=lane):
+                data,engine=image_fixture(lane=lane,counterpart_movement=True)
+                lines=engine.read(data).lines
+                reader=OpenbankDebitReader() if lane=="debit" else OpenbankInvestmentReader()
+                counterpart=OpenbankInvestmentReader() if lane=="debit" else OpenbankDebitReader()
+                self.assertTrue(reader.image_section_present(lines))
+                self.assertFalse(counterpart.image_section_present(lines))
+                book,doc=self.prepare(lane=lane,counterpart_movement=True)
+                plan=book.preview(doc["id"])
+                self.assertFalse(any("La imagen contiene ambas vistas" in issue for issue in plan["issues"]))
+                expected="investments" if lane=="debit" else "debit"
+                self.assertTrue(any(expected in warning for warning in plan["warnings"]))
 
     def test_real_local_tesseract_reconstructs_a_synthetic_openbank_statement(self):
         data,_=image_fixture()
