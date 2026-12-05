@@ -11,9 +11,9 @@ function dashboardDecimalAdd(values) {
 
 function dashboardMoney(amount,unit) {
   if(amount===null||amount===undefined)return 'Pendiente';
-  const [whole,fraction]=String(amount).split('.');
+  const raw=String(amount),negative=raw.startsWith('-'),[whole,fraction]= (negative?raw.slice(1):raw).split('.');
   const grouped=BigInt(whole||'0').toLocaleString('es-MX');
-  return `${grouped}${fraction?'.'+fraction:''} ${unit}`;
+  return `${negative?'-':''}${grouped}${fraction?'.'+fraction:''} ${unit}`;
 }
 
 function renderFinancialDashboard(book,evolution,archive,target) {
@@ -27,7 +27,7 @@ function renderFinancialDashboard(book,evolution,archive,target) {
   const units=[...new Set(rows.map(account=>account.unit))].sort(),cards=el('div',undefined,'dashboard-cards');
   for(const unit of units){
     const selected=rows.filter(account=>account.unit===unit),balance=dashboardDecimalAdd(selected.map(account=>account.closing));
-    const invested=dashboardDecimalAdd(selected.filter(account=>account.lane.startsWith('investments')&&!['collateral','fund_cash','cajitas_aggregate'].includes(account.role)).map(account=>account.closing));
+    const invested=dashboardDecimalAdd(selected.filter(account=>account.lane.startsWith('investments')&&!['collateral','fund_cash'].includes(account.role)).map(account=>account.closing));
     const contributed=dashboardDecimalAdd(selected.map(account=>account.external)),withdrawn=dashboardDecimalAdd(selected.map(account=>account.withdrawals));
     const income=dashboardDecimalAdd(selected.flatMap(account=>[account.interest,account.dividends,account.rewards])),tax=dashboardDecimalAdd(selected.flatMap(account=>[account.withholding,account.foreign_withholding])),charges=dashboardDecimalAdd(selected.map(account=>account.charges_fees_and_vat));
     const partial=selected.some(account=>account.interest===null||account.interest_complete===false),taxPartial=selected.some(account=>account.withholding===null||account.withholding_complete===false),balancePartial=selected.some(account=>account.closing===null),investmentPartial=selected.some(account=>account.lane.startsWith('investments')&&account.closing===null),card=el('article',undefined,'dashboard-currency');
@@ -46,7 +46,7 @@ function renderFinancialDashboard(book,evolution,archive,target) {
     thead.append(head);table.append(thead);const body=el('tbody');
     for(const account of rows){
       const row=el('tr'),institution=el('td');institution.append(el('span',accountTitle(account)+(account.portfolio?' · '+account.portfolio:'')),el('span',account.through,'subtext'));row.append(institution);
-      const invested=account.lane.startsWith('investments')&&!['collateral','fund_cash','cajitas_aggregate'].includes(account.role);
+      const invested=account.lane.startsWith('investments')&&!['collateral','fund_cash'].includes(account.role);
       const tax=[account.withholding,account.foreign_withholding].some(value=>value!==null&&value!==undefined)?dashboardMoney(dashboardDecimalAdd([account.withholding,account.foreign_withholding]),account.unit)+(account.withholding===null?' · ISR pendiente':''):'Pendiente';
       const values=[dashboardMoney(account.closing,account.unit),invested?dashboardMoney(account.closing,account.unit):'—',dashboardMoney(account.external,account.unit),dashboardMoney(account.withdrawals,account.unit),account.interest===null?'Pendiente':dashboardMoney(dashboardDecimalAdd([account.interest,account.dividends,account.rewards]),account.unit),tax,dashboardMoney(account.charges_fees_and_vat,account.unit)];
       for(const value of values)row.append(el('td',value));body.append(row);
@@ -70,7 +70,7 @@ $('dashboard-nav').addEventListener('click',()=>run(openFinancialDashboard));
 $('dashboard-refresh').addEventListener('click',()=>run(openFinancialDashboard));
 document.addEventListener('click',event=>{
   if(event.target.closest('#dashboard-nav'))return;
-  if(event.target.closest('#all,#book-nav,#crypto-nav,#rate-nav,#navigation')){
+  if(event.target.closest('#all,#book-nav,#crypto-nav,#rate-nav,#navigation button')){
     $('dashboard').hidden=true;$('dashboard-nav').classList.remove('selected');
   }
 },true);
