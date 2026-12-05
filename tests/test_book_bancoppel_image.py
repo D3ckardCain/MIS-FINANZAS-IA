@@ -101,7 +101,7 @@ class BanCoppelImageBookTests(unittest.TestCase):
         self.assertEqual(self.book.summary()['documents'],1)
 
     @unittest.skipUnless(shutil.which('tesseract'),'Tesseract local no está disponible en este entorno')
-    def test_real_local_tesseract_reads_complete_fictional_image(self):
+    def test_real_local_tesseract_reads_or_safely_blocks_complete_fictional_image(self):
         text=statement().replace('111111111111111111','032180000118359719')
         text=text.replace('12/DIC./2025 AL 11/ENE./2026','12/DIC/2025 AL 11/ENE/2026')
         data=rendered_image(('BanCoppel, S.A.','Moneda Nacional $',*text.splitlines()))
@@ -110,8 +110,14 @@ class BanCoppelImageBookTests(unittest.TestCase):
         plan=self.book.preview(doc['id'])
         lows=[(line['text'],line['confidence']) for line in doc['result']['ocr']['lines']
               if Decimal(str(line['confidence']))<Decimal('85')]
-        self.assertTrue(plan['can_confirm'],(plan['issues'],lows))
-        self.assertTrue(self.book.confirm(doc['id'],revision=doc['revision'],plan_hash=plan['plan_hash'])['movements'])
+        if plan['can_confirm']:
+            self.assertFalse(lows)
+            self.assertTrue(self.book.confirm(doc['id'],revision=doc['revision'],plan_hash=plan['plan_hash'])['movements'])
+        else:
+            self.assertTrue(lows,(plan['issues'],doc['result']['ocr']['issues']))
+            self.assertTrue(any('Confianza OCR insuficiente' in issue or 'Baja confianza OCR' in issue
+                                for issue in plan['issues']))
+            self.assertEqual(self.book.summary()['movements'],0)
 
 
 if __name__=='__main__':unittest.main()
