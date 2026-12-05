@@ -84,6 +84,7 @@ class HeyImageBookTests(unittest.TestCase):
         self.assertEqual(doc["result"]["institution"], "hey")
         self.assertEqual({view["mode"] for view in doc["result"]["views"].values()}, {"ocr"})
         self.assertEqual({view["status"] for view in doc["result"]["views"].values()}, {"extracted"})
+        self.assertTrue(all(view["reconciled"] for view in doc["result"]["views"].values()))
         plan = self.book.preview(doc["id"])
         self.assertTrue(plan["can_confirm"], plan["issues"])
         self.assertEqual(plan["source_format"], "image_ocr")
@@ -104,6 +105,7 @@ class HeyImageBookTests(unittest.TestCase):
         lines[0] = replace(lines[0], confidence=Decimal("70"))
         evidence = replace(self.ocr, lines=tuple(lines), issues=("Baja confianza OCR: fixture",))
         doc = self.upload(evidence)
+        self.assertTrue(all(not view["reconciled"] for view in doc["result"]["views"].values()))
         plan = self.book.preview(doc["id"])
         self.assertFalse(plan["can_confirm"])
         self.assertTrue(any("Baja confianza OCR" in issue or "Confianza OCR insuficiente" in issue

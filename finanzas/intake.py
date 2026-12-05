@@ -211,6 +211,11 @@ def analyze(content, *, institution=None, password=None, engine=None):
                 result['views'][lane]['reconciled']=bool(getattr(getattr(preview,'document_preview',None),'reconciled',False))
             if institution=='didi' and mode=='ocr':
                 result['views'][lane]['reconciled']=bool(getattr(getattr(preview,'document_preview',None),'reconciled',False))
+            if institution=='hey' and mode=='ocr':
+                review_notice='Revisar importes, signos, fechas y campos faltantes; OCR no autoriza importación'
+                blocking_issues=[issue for issue in getattr(preview,'issues',()) if issue!=review_notice]
+                result['views'][lane]['reconciled']=bool(
+                    getattr(getattr(preview,'document_preview',None),'reconciled',False) and not blocking_issues)
         except ValueError as error:
             result['views'][lane] = dict(status='unreadable', issues=[str(error)])
     result['status'] = 'pending_review'
