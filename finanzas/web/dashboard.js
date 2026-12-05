@@ -76,5 +76,5 @@ document.addEventListener('click',event=>{
 },true);
 window.addEventListener('load',async()=>{
   for(let attempt=0;attempt<200&&(!state?.token||busy);attempt++)await new Promise(resolve=>setTimeout(resolve,50));
-  if(state?.token)run(async()=>{const book=await api('/api/book');if(book.documents)await openFinancialDashboard();else showList();});
+  if(state?.token){const book=await api('/api/book');if(book.documents)run(openFinancialDashboard);else showList();}
 });
