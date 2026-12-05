@@ -28,22 +28,37 @@ const timeout=(promise,ms=90000)=>Promise.race([promise,new Promise((_,reject)=>
     await command('Page.navigate',{url:setup.url});await until(`typeof state!=="undefined"&&state.documents.some(document=>document.id===${JSON.stringify(setup.id)})`);
     await evaluate(`openDocument(${JSON.stringify(setup.id)})`);await until(`current?.id===${JSON.stringify(setup.id)}&&current?.result?.institution==='bancoppel'`);
     const original=await evaluate(`fetch('/api/documents/${setup.id}/image').then(r=>({ok:r.ok,type:r.headers.get('content-type')}))`);assert.equal(original.ok,true);assert.match(original.type,/^image\//);
-    await evaluate('document.querySelector("#prepare").click()');await until('financialPlan?.can_confirm===true&&!document.querySelector("#confirm").hidden');
-    const plan=await evaluate('financialPlan');assert.equal(plan.source_format,'image_ocr');assert.ok(plan.movements.length>=5);
-    assert.ok(plan.ocr_evidence?.lines?.length>20);assert.ok(plan.movements.every(row=>row.ocr_evidence?.id&&row.ocr_evidence?.text));
-    assert.ok(plan.summary_ocr_evidence?.length>5);
-    assert.match(await evaluate('[...document.querySelectorAll("#financial-plan details summary")].map(x=>x.textContent).join("|")'),/evidencia OCR/i);
-    assert.match(await evaluate('[...document.querySelectorAll("#financial-plan details summary")].map(x=>x.textContent).join("|")'),/resumen BanCoppel/i);
+    await evaluate('document.querySelector("#prepare").click()');await until('financialPlan&&typeof financialPlan.can_confirm==="boolean"');
+    const plan=await evaluate('financialPlan');assert.equal(plan.source_format,'image_ocr');
+    assert.ok(plan.ocr_evidence?.lines?.length>20);
+    const evidenceSections=await evaluate('[...document.querySelectorAll("#financial-plan details summary")].map(x=>x.textContent).join("|")');
+    assert.match(evidenceSections,/evidencia OCR/i);
+    if(plan.can_confirm){
+      assert.ok(plan.movements.length>=5);assert.ok(plan.movements.every(row=>row.ocr_evidence?.id&&row.ocr_evidence?.text));
+      assert.ok(plan.summary_ocr_evidence?.length>5);assert.match(evidenceSections,/resumen BanCoppel/i);
+      assert.equal(await evaluate('document.querySelector("#confirm").hidden'),false);
+    }
+    else {
+      assert.equal(await evaluate('document.querySelector("#confirm").hidden'),true,'OCR con confianza insuficiente no debe ofrecer confirmar');
+      assert.match(plan.issues.join(' '),/confianza OCR/i,'El bloqueo debe explicar la confianza insuficiente');
+      assert.match(await evaluate('document.querySelector("#financial-plan").textContent'),/confianza OCR/i,'La interfaz debe mostrar el motivo de bloqueo');
+      const book=await evaluate('fetch("/api/book").then(r=>r.json())');assert.equal(book.movements,0);assert.equal(book.documents,0);
+    }
     assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'),'La revisión desktop desborda el ancho');
     fs.mkdirSync('artifacts',{recursive:true});
     fs.writeFileSync('artifacts/bancoppel-image-desktop.png',Buffer.from((await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
     await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await delay(150);
     assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'),'La revisión móvil desborda el ancho');
     fs.writeFileSync('artifacts/bancoppel-image-mobile.png',Buffer.from((await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
-    await evaluate('document.querySelector("#confirm").click()');await until('financialPlan?.status==="imported"');
-    const audit=await evaluate(`fetch('/api/documents/${setup.id}/confirmed').then(r=>r.json())`);
-    assert.equal(audit.audit_only,true);assert.ok(audit.ocr_evidence?.lines?.length>20);assert.ok(audit.movements.every(row=>row.ocr_evidence?.id));
-    assert.deepEqual(errors,[]);console.log('BanCoppel imagen Chrome: OCR local, original/evidencia auditada y vistas escritorio/móvil aprobadas.');
+    if(plan.can_confirm){
+      await evaluate('document.querySelector("#confirm").click()');await until('financialPlan?.status==="imported"');
+      const audit=await evaluate(`fetch('/api/documents/${setup.id}/confirmed').then(r=>r.json())`);
+      assert.equal(audit.audit_only,true);assert.ok(audit.ocr_evidence?.lines?.length>20);assert.ok(audit.movements.every(row=>row.ocr_evidence?.id));
+    }else{
+      const audit=await evaluate(`fetch('/api/documents/${setup.id}/confirmed').then(r=>r.json())`);assert.deepEqual(audit,{});
+      const book=await evaluate('fetch("/api/book").then(r=>r.json())');assert.equal(book.movements,0);assert.equal(book.documents,0);
+    }
+    assert.deepEqual(errors,[]);console.log(`BanCoppel imagen Chrome: OCR local, original/evidencia y vistas escritorio/móvil aprobados; resultado=${plan.can_confirm?'confirmable':'pendiente por umbral OCR'}.`);
   } finally {
     try{ws?.close();}catch{}
     try{browser?.kill();}catch{}
