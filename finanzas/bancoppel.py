@@ -152,6 +152,19 @@ class BanCoppelDebitReader:
         from .imaging import read_statement_image
         return read_statement_image(content, "bancoppel", "debit", engine=engine)
 
+    def read_ocr_lines(self, lines, identifier):
+        """Conciliación estricta del texto OCR; conserva las líneas como localizadores."""
+        texts=[]
+        for line in lines:
+            text=getattr(line,'text',None)
+            if text is None and isinstance(line,dict):text=line.get('text')
+            if not isinstance(text,str) or not text.strip():
+                raise ReaderError('Línea OCR BanCoppel vacía o mal formada')
+            texts.append(text.strip())
+        if not texts:
+            raise ReaderError('Imagen BanCoppel sin líneas OCR')
+        return self.read_pages(['\n'.join(texts)],identifier)
+
     def read_pages(self, pages, identifier):
         pages = tuple(pages)
         text = "\n".join(pages)

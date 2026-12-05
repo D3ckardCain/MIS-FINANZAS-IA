@@ -311,7 +311,7 @@ async function openDocument(id) {
     if(audit.audit_only)showPlan(audit);
     else if(lane==='investments')await requestFinancialPlan(id,current.revision,{revision:current.revision,fondeadora_investment_review:{intent:'investment_statement'}});
     else if(result.format==='pdf')await requestFinancialPlan(id,current.revision);
-  } else if(['openbank','mifel','bancoppel','didi','plata','supertasas','hey','kapital','doopla','fintual','yotepresto','cetesdirecto','nu'].includes(result.institution) && result.format==='pdf')await requestFinancialPlan(id,current.revision);
+  } else if(['openbank','mifel','bancoppel','didi','plata','supertasas','hey','kapital','doopla','fintual','yotepresto','cetesdirecto','nu'].includes(result.institution) && (result.format==='pdf'||(result.institution==='bancoppel'&&result.format==='image')))await requestFinancialPlan(id,current.revision);
 }
 function buildFondeadoraVaultForm() {
   const host=$('fondeadora-vault-form');host.replaceChildren();
@@ -434,6 +434,11 @@ function showPlan(plan) {
     renderObject({lines:plan.ocr_evidence.lines},evidence);
     const original=el('a','Abrir imagen original');original.href='/api/documents/'+plan.document_id+'/image';original.target='_blank';original.rel='noopener noreferrer';original.className='button';
     evidence.append(original);panel.append(evidence);
+  }
+  if(plan.summary_ocr_evidence?.length) {
+    const summary=el('details',undefined,'data-section');
+    summary.append(el('summary','Consultar líneas OCR del resumen BanCoppel'));
+    renderObject({lines:plan.summary_ocr_evidence},summary);panel.append(summary);
   }
   if(plan.audit_only) {
     panel.append(el('p','Vista de solo lectura del lote confirmado. La auditoría conserva los planes, evidencias y hashes de cada componente.','footnote'));

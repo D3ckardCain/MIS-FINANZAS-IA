@@ -1,21 +1,48 @@
 """Normalización de cuenta de paso BanCoppel, separada de productos de inversión."""
 import json
+from decimal import Decimal, InvalidOperation
+from hashlib import sha256
 
 from .bancoppel import BanCoppelDebitReader
 from .book import _hash
 from .intake import Inbox, plain
 from .ledger import Evidence, Kind, Movement, Origin, _sum
+from .readers import fold
 from .storage import movement_id
 
 
 def prepare(book, doc, content):
     identifier=doc['id']
+    is_image=doc['result'].get('format')=='image'
     plan=dict(document_id=identifier,institution='bancoppel',revision=doc['revision'],status='blocked',can_confirm=False,
               issues=[],warnings=[],periods=[],movements=[],transfers=[])
     view=doc['result']['views'].get('debit',{})
-    if view.get('status')!='extracted' or view.get('mode')!='specialized':
-        plan['issues'].append('BanCoppel requiere lectura específica del débito; no se confirma evidencia genérica.');return plan,()
-    try: preview=BanCoppelDebitReader().read_pdf(content)
+    expected_mode='ocr' if is_image else 'specialized'
+    if view.get('status')!='extracted' or view.get('mode')!=expected_mode:
+        plan['issues'].append('BanCoppel requiere lectura OCR local de la imagen o lectura específica del débito PDF.');return plan,()
+    ocr_lines=[]
+    if is_image:
+        source=doc['result'].get('ocr') or {}
+        ocr_lines=source.get('lines') or []
+        plan['source_format']='image_ocr'
+        if not ocr_lines or source.get('document_id')!=identifier or sha256(content).hexdigest()!=identifier:
+            plan['issues'].append('La evidencia OCR BanCoppel no corresponde al original o está incompleta.')
+        plan['ocr_evidence']=dict(original_id=identifier,image_format=source.get('image_format'),
+            original_size=source.get('original_size'),working_size=source.get('working_size'),
+            orientation_applied=source.get('orientation_applied'),languages=source.get('languages'),
+            issues=source.get('issues',[]),lines=ocr_lines)
+        plan['issues'].extend(source.get('issues') or [])
+        for line in ocr_lines:
+            try:confidence=Decimal(str(line['confidence']))
+            except (KeyError,InvalidOperation,TypeError):
+                plan['issues'].append('Falta confianza verificable en una línea OCR BanCoppel.');continue
+            if not confidence.is_finite() or confidence<Decimal('85'):
+                plan['issues'].append('Confianza OCR insuficiente en '+str(line.get('id','línea desconocida'))+'.')
+        if plan['issues']:
+            plan['issues']=list(dict.fromkeys(plan['issues']));return plan,()
+    try:
+        reader=BanCoppelDebitReader()
+        preview=reader.read_ocr_lines(ocr_lines,identifier) if is_image else reader.read_pdf(content)
     except ValueError as error:
         plan['issues'].append(str(error));return plan,()
     if not preview.reconciled:
@@ -60,8 +87,9 @@ def prepare(book, doc, content):
     plan['periods'].append(period);book._check_period(plan,period,label='cuenta de paso')
     movements=[]
     capital={'transfer','transfer_return','cash_deposit','debit_movement'}
+    ocr_by_line={index:line for index,line in enumerate(ocr_lines,1)}
     for row in preview.entries:
-        locator=f'pagina {row.page}, linea {row.line}'
+        locator=f'imagen OCR, linea {row.line}' if is_image else f'pagina {row.page}, linea {row.line}'
         origin=None
         if row.direction not in ('deposit','withdrawal'):
             plan['issues'].append('Dirección BanCoppel sin conciliar: '+locator);continue
@@ -75,13 +103,31 @@ def prepare(book, doc, content):
         movement=Movement(movement_id('bancoppel',account,'document:'+identifier+':'+locator),account,'MXN',
             row.effective_date,kind,row.amount,Evidence(identifier,locator),origin)
         movements.append(movement)
-        plan['movements'].append(plain(movement)|dict(lane='debit',role='transit',
-            category=row.category,description=row.description,reference=row.reference))
+        movement_plan=plain(movement)|dict(lane='debit',role='transit',
+            category=row.category,description=row.description,reference=row.reference)
+        if is_image:
+            source_line=ocr_by_line.get(row.line)
+            if source_line is None:
+                plan['issues'].append('Movimiento BanCoppel sin vínculo a línea OCR: '+locator)
+            else:movement_plan['ocr_evidence']={key:source_line.get(key) for key in ('id','text','confidence','box','words')}
+        plan['movements'].append(movement_plan)
+    summary_start=next((index for index,line in enumerate(ocr_lines)
+        if 'resumen de la cuenta' in str(line.get('text','')).casefold()),None) if is_image else None
+    if is_image:
+        plan['summary_ocr_evidence']=ocr_lines[summary_start:] if summary_start is not None else []
+        if summary_start is None:plan['issues'].append('La imagen no contiene evidencia OCR del resumen de la cuenta.')
     # Cero explícito en el bloque de intereses: evidencia, sin cargo monetario extra.
     retained=Movement(movement_id('bancoppel',account,'document:'+identifier+':isr-summary'),account,'MXN',
-        preview.period_end,Kind.WITHHOLDING,summary.withholding,Evidence(identifier,f'pagina {summary.page}: retención del resumen'))
+        preview.period_end,Kind.WITHHOLDING,summary.withholding,Evidence(identifier,
+            'imagen OCR, resumen: retención publicada' if is_image else f'pagina {summary.page}: retención del resumen'))
     movements.append(retained)
-    plan['movements'].append(plain(retained)|dict(lane='debit',role='transit',description='ISR publicado en resumen'))
+    retained_plan=plain(retained)|dict(lane='debit',role='transit',description='ISR publicado en resumen')
+    if is_image and plan.get('summary_ocr_evidence'):
+        retained_line=next((line for line in plan['summary_ocr_evidence']
+            if 'menos retencion' in fold(str(line.get('text','')))),None)
+        retained_plan['ocr_evidence']={key:retained_line.get(key) for key in ('id','text','confidence','box','words')} if retained_line else None
+        if retained_line is None:plan['issues'].append('La retención BanCoppel no tiene vínculo OCR con el resumen publicado.')
+    plan['movements'].append(retained_plan)
     def total(kind,category=None):
         return _sum(m.amount for m,record in zip(movements,plan['movements'])
                     if m.kind==kind and (category is None or record.get('category')==category))

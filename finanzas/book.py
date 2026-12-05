@@ -167,7 +167,7 @@ class FinancialBook:
         if doc['result']['institution']=='didi' and doc['result']['format'] in ('pdf','image'):
             from .book_didi import prepare
             return prepare(self,doc,content)
-        if doc['result']['institution']=='bancoppel' and doc['result']['format']=='pdf':
+        if doc['result']['institution']=='bancoppel' and doc['result']['format'] in ('pdf','image'):
             from .book_bancoppel import prepare
             return prepare(self,doc,content)
         if doc['result']['institution']=='mifel' and doc['result']['format'] in ('pdf','image'):
