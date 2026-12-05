@@ -52,9 +52,9 @@ def make_server(path, port=0):
             if not self.authorized(): return
             route = urlsplit(self.path).path
             try:
-                if route in ('/', '/app.js', '/app.css','/crypto.js'):
+                if route in ('/', '/app.js', '/app.css','/crypto.js','/dashboard.js'):
                     name = 'index.html' if route == '/' else route[1:]
-                    mime = {'index.html': 'text/html', 'app.js': 'text/javascript', 'crypto.js':'text/javascript','app.css': 'text/css'}[name]
+                    mime = {'index.html': 'text/html', 'app.js': 'text/javascript', 'crypto.js':'text/javascript','dashboard.js':'text/javascript','app.css': 'text/css'}[name]
                     self.reply(200, (WEB/name).read_bytes(), mime+'; charset=utf-8'); return
                 with Inbox(path) as inbox:
                     if route == '/api/state':
