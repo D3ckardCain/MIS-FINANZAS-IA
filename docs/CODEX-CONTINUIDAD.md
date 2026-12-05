@@ -2,11 +2,11 @@
 
 ## Estado vigente al 2026-12-04
 
-- `main` local quedó sincronizado con `origin/main` en `3af693c8f711a4e4e473cc55b7277f22865dfa39` antes de esta actualización documental (integración del PR #60). El checkout conserva solo copias de trabajo/ZIPs `_codex-*` sin rastrear; `.venv` sigue local. No hay cambios de código pendientes.
+- El checkout local está en `main` `67284b5fdc7c1bc94d9c1ec3034e26310e70df54`; GitHub `main` avanzó con commits documentales hasta `7b029aa40dc7c9100000f2a5643c21d81ac4c966`. `docs/PLAN.md` y `docs/MAPEO-PENDIENTE.md` se actualizaron remotamente; al reconciliar, conservar solo esas copias locales idénticas a lo publicado y hacer fast-forward. No hay cambios de código. Las copias de trabajo/ZIPs `_codex-*` siguen sin rastrear y `.venv` permanece local.
 - La rama local `codex/recovery-checkout-mifel-20261204` conserva las cuatro notas previas como commit `555171e`; también se preservaron las referencias anteriores y el respaldo externo verificado. No se publicó ningún documento personal.
 - PR #60, HEAD `b138c7c8ce65ad643e94770a43836f10ddf14d19`, se integró en `main` como `3af693c8f711a4e4e473cc55b7277f22865dfa39`. Actions aprobó 847 pruebas y Chrome escritorio/móvil para ese HEAD; la revisión no dejó hallazgos abiertos. El issue #59 sigue abierto: documentos Mifel parciales/múltiples, movimientos ambiguos, otros productos y diseños no probados permanecen pendientes.
 - Smoke de `iniciar.bat` desde la carpeta principal con `LOCALAPPDATA` y SQLite temporales: `GET /api/state` respondió HTTP 200; la base aislada midió 24 KiB. `finally` restauró las variables y eliminó la carpeta temporal. La comprobación posterior no encontró procesos Python/CMD de prueba ni listener en 8766.
-- No repetí la suite local: no hubo cambios de código y Actions validó el árbol integrado. Siguiente paso: fixtures sintéticos para los límites Mifel del issue #59; mantener formatos no probados como pendientes.
+- La suite no se repitió por cambios exclusivamente documentales; Actions validó el código integrado. Mifel imagen está integrado y el issue #59 queda abierto por límites reales. El siguiente incremento es Openbank imagen, seguimiento en issue #61: usar sus lectores OCR existentes, procesar una vista completa, conservar evidencia/versionado/atomicidad/idempotencia y bloquear lecturas ambiguas o no conciliadas.
 - Tesseract y `eng`/`spa` siguen locales; el smoke no usó documentos ni saldos personales.
 
 ## Snapshot previo a PR #55 (histórico)
