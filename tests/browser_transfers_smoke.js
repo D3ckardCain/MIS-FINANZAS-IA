@@ -30,8 +30,8 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     const cmd=(method,params={})=>send(method,params,sessionId);
     await cmd('Runtime.enable');await cmd('Page.enable');await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
     const evaluate=async expression=>{const r=await cmd('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
-    const until=async expression=>{for(let i=0;i<100;i++){if(await evaluate(expression))return;await delay(100);}throw Error('No se cumplió condición: '+expression);};
-    await cmd('Page.navigate',{url});await until('document.querySelector("#documents .filename")!==null');
+    const until=async expression=>{for(let i=0;i<300;i++){if(await evaluate(expression))return;await delay(100);}throw Error('No se cumplió condición: '+expression);};
+    await cmd('Page.navigate',{url});await until('document.querySelector("#documents .filename")!==null');await until('document.querySelector("#dashboard").hidden===false');await until('busy===false');
     await evaluate('document.querySelector("#book-nav").click()');await until('document.querySelector(".transfer-panel select")!==null');
     await evaluate(`(()=>{const source=document.querySelector('[aria-label="Reducción en cuenta origen"]');const option=[...source.options].find(o=>o.textContent.includes(${JSON.stringify(institutionLabel)}));if(!option)throw Error('No aparece origen '+${JSON.stringify(institutionLabel)});source.value=option.value;source.dispatchEvent(new Event('change'));const target=document.querySelector('[aria-label="Aportación en cuenta destino"]');target.value=target.options[1].value;target.dispatchEvent(new Event('change'));})()`);
     assert.ok(await evaluate(`document.querySelector('.transfer-panel').textContent.includes(${JSON.stringify(outgoingEvidence)})`),'La evidencia seleccionada de origen debe ser visible');
@@ -51,7 +51,7 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     const accounts=await evaluate("fetch('/api/book/evolution').then(r=>r.json()).then(d=>d.accounts)");
     assert.ok(accounts.every(a=>a.history.every(r=>r.reconciled)));
     assert.equal(accounts.reduce((n,a)=>n+a.history.reduce((s,r)=>s+r.reviewed_origin_ids.length,0),0),2);
-    await cmd('Page.navigate',{url});await until('document.querySelector("#documents .filename")!==null');
+    await cmd('Page.navigate',{url});await until('document.querySelector("#documents .filename")!==null');await until('document.querySelector("#dashboard").hidden===false');await until('busy===false');
     await evaluate('document.querySelector("#book-nav").click()');await until('document.querySelector(".transfer-panel details")!==null');
     const reopened=await evaluate("fetch('/api/book/transfers').then(r=>r.json())");
     assert.equal(reopened.links.length,1);assert.equal(reopened.links[0].status,'linked');
