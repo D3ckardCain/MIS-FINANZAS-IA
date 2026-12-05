@@ -1,14 +1,14 @@
 # BanCoppel: cuenta de paso al libro financiero
 
-La integración confirma el débito del formato conocido. BanCoppel se muestra como **Cuenta de paso**: sus depósitos y transferencias no se convierten en inversiones o rendimientos.
+La integración confirma el débito del formato PDF conocido y un estado completo de imagen del mismo layout, mediante OCR local. Consulta también [BanCoppel desde imagen](IMPORTACION-BANCOPPEL-IMAGEN.md). BanCoppel se muestra como **Cuenta de paso**: sus depósitos y transferencias no se convierten en inversiones o rendimientos.
 
 ## Uso
 
-1. Subir o abrir un PDF BanCoppel. La aplicación prepara el plan financiero automáticamente.
-2. Revisar movimientos, período, apertura/cierre y advertencias. El detalle impreso en orden inverso se interpreta con sus saldos, conservando página/línea y fechas del período interior.
+1. Subir o abrir un PDF o imagen BanCoppel del formato admitido. La aplicación prepara el plan financiero automáticamente.
+2. Revisar movimientos, período, apertura/cierre y advertencias. El detalle impreso en orden inverso se interpreta con sus saldos, conservando página/línea o línea OCR y fechas del período interior.
 3. Confirmar el plan si está listo. El libro muestra una cuenta operativa con su cierre y fecha, cargos, interés/retención documentados y orígenes pendientes.
 
-La pestaña de inversiones no genera saldo, producto ni transferencia adicional a partir de la cuenta de paso. Imágenes y productos adicionales todavía no tienen confirmación financiera en esta integración.
+La pestaña de inversiones no genera saldo, producto ni transferencia adicional a partir de la cuenta de paso. Imágenes parciales/multipágina y otros productos o layouts siguen pendientes; la confianza OCR y cada diferencia deben revisarse antes de confirmar.
 
 ## Enlace manual de SPEI con otra cuenta
 
