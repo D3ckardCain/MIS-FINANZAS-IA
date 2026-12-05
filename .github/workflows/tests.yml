@@ -65,6 +65,9 @@ jobs:
           echo 'Chrome smoke: importación financiera Mifel desde imagen OCR'
           node --check tests/browser_mifel_image_smoke.js
           node tests/browser_mifel_image_smoke.js
+          echo 'Chrome smoke: importación financiera DiDi desde imagen OCR'
+          node --check tests/browser_didi_image_smoke.js
+          node tests/browser_didi_image_smoke.js
           echo 'Chrome smoke: carga múltiple institucional'
           node --check tests/browser_batch_upload_smoke.js
           node tests/browser_batch_upload_smoke.js

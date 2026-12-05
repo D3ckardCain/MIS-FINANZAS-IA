@@ -11,6 +11,11 @@ from .readers import ReaderError, fold, periods
 
 _MONEY = r"(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}"
 _ROW = re.compile(r"^(\d{2}/\d{2}/\d{4})\s+(Depósito|Retiro)\s+", re.M)
+_OCR_LABEL_REPAIRS = (
+    ("Dep�sitos", "Depósitos"), ("Dep�sito", "Depósito"),
+    ("N�mero", "Número"), ("Identificaci�n", "Identificación"),
+    ("c�lculo", "cálculo"), ("P�gina", "Página"),
+)
 
 
 def _money(value):
@@ -75,7 +80,11 @@ def _summary(layout):
                   "Rendimiento", "Impuesto retenido", "Saldo final")
         values = []
         for label in labels:
-            found = re.findall(r"^\s*" + re.escape(label) + r"\s+\$\s*(" + _MONEY + r")\s*$", layout, re.M)
+            found = []
+            for line in layout.splitlines():
+                match = re.match(r"^\s*(.*?)\s+\$\s*(" + _MONEY + r")\s*$", line)
+                if match and fold(match.group(1)) == fold(label):
+                    found.append(match.group(2))
             if len(found) != 1:
                 raise ReaderError("Resumen DiDi nuevo incompleto o ambiguo")
             values.append(_money(found[0]))
@@ -101,6 +110,23 @@ class DidiReader:
     def read_image(self, content, *, engine=None):
         from .imaging import read_statement_image
         return read_statement_image(content, "didi", self.lane, engine=engine)
+
+    def read_ocr_lines(self, lines, identifier):
+        """Lee un único original OCR completo, preservando líneas de evidencia."""
+        texts = [line.get("text", "") if isinstance(line, dict) else line.text for line in lines]
+        # Algunos modelos reconocen vocales acentuadas como U+FFFD. Corrige
+        # solo etiquetas conocidas para analizar; los originales OCR no cambian.
+        for index, text in enumerate(texts):
+            for damaged, expected in _OCR_LABEL_REPAIRS:
+                text = text.replace(damaged, expected).replace(damaged.lower(), expected.lower())
+            texts[index] = text
+        if not texts or not any(text.strip() for text in texts):
+            raise ReaderError("Imagen DiDi sin texto OCR revisable")
+        page = "\n".join(texts)
+        summary_end = next((index for index, text in enumerate(texts)
+            if re.search(r"Tasa de rendimiento anual fija|Detalles de movimientos", text, re.I)), len(texts))
+        layout = "\n".join(texts[:summary_end])
+        return self.read_pages((page,), identifier, layout=layout)
 
     def read_pdf(self, content):
         from pypdf import PdfReader

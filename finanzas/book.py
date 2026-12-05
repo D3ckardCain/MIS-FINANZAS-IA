@@ -164,7 +164,7 @@ class FinancialBook:
         if doc['result']['institution']=='fondeadora' and doc['result']['format']=='image':
             from .book_fondeadora import prepare
             return prepare(self,doc,content,investment_review=fondeadora_investment_review or {'intent':'investment_statement'})
-        if doc['result']['institution']=='didi' and doc['result']['format']=='pdf':
+        if doc['result']['institution']=='didi' and doc['result']['format'] in ('pdf','image'):
             from .book_didi import prepare
             return prepare(self,doc,content)
         if doc['result']['institution']=='bancoppel' and doc['result']['format']=='pdf':
