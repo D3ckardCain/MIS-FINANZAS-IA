@@ -28,7 +28,7 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     const until=async expression=>{for(let i=0;i<300;i++){if(await ev(expression))return;await delay(100);}throw Error('No se cumplió: '+expression);};
     await cmd('Page.navigate',{url:setup.url});await until(`typeof state!=="undefined"&&state.documents.some(x=>x.id===${JSON.stringify(setup.id)})`);
     await ev(`openDocument(${JSON.stringify(setup.id)})`);await until(`current?.id===${JSON.stringify(setup.id)}&&current?.result?.institution==='plata'`);
-    await ev('document.querySelector("#prepare").click()');await until('financialPlan?.can_confirm===true&&!document.querySelector("#confirm").hidden');
+    await until('busy===false');await ev('document.querySelector("#prepare").click()');await until('financialPlan?.can_confirm===true&&!document.querySelector("#confirm").hidden');
     let plan=await ev('financialPlan');assert.equal(plan.source_format,'image_ocr');assert.equal(plan.periods.length,2);
     assert.ok(plan.movements.every(m=>m.ocr_evidence?.id&&m.ocr_evidence?.text));
     const evidenceSummary=await ev('[...document.querySelectorAll("#financial-plan details summary")].map(x=>x.textContent).join("|")');assert.match(evidenceSummary,/evidencia OCR/i);
