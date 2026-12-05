@@ -130,8 +130,11 @@ class EvolutionTests(unittest.TestCase):
         rows=[Movement('ficticio-'+str(i),period['account'],'MXN',date(2026,1,15),Kind.CONTRIBUTION,D('2'),
               Evidence(plan['document_id'],'fila ficticia '+str(i)),origin,link)
               for i,(origin,link) in enumerate(((Origin.CASHBACK,None),(Origin.EXTERNAL,None),(Origin.OWN_TRANSFER,'solo-una-pata-ficticia')))]
-        self.book.store.record_many(rows);row=self.account()['history'][0]
+        withdrawal=Movement('retiro-externo-ficticio',period['account'],'MXN',date(2026,1,16),Kind.WITHDRAWAL,D('7'),
+              Evidence(plan['document_id'],'retiro externo ficticio'),Origin.EXTERNAL)
+        self.book.store.record_many(rows+[withdrawal]);row=self.account()['history'][0]
         self.assertEqual(D(row['contributions']),206);self.assertEqual(D(row['external_contributions']),4)
+        self.assertEqual(D(row['external_withdrawals']),7)
         self.assertEqual(D(row['cashback_contributions']),2);self.assertEqual(D(row['own_transfer_in']),202)
         self.assertEqual(row['pending_transfer_ids'],['solo-una-pata-ficticia']);self.assertFalse(row['reconciled'])
 

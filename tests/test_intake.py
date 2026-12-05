@@ -177,6 +177,9 @@ class LocalHttpTests(unittest.TestCase):
         with urlopen(self.url) as response:
             self.assertIn(b'Archivo financiero',response.read())
             self.assertIn("script-src 'self'",response.headers['Content-Security-Policy'])
+        with urlopen(self.url+'/dashboard.js') as response:
+            self.assertEqual(response.headers['Content-Type'].split(';')[0],'text/javascript')
+            self.assertIn(b'openFinancialDashboard',response.read())
         with self.assertRaises(HTTPError) as caught:self.request('/api/absent')
         self.assertEqual(caught.exception.code,404)
 
