@@ -1,9 +1,23 @@
 'use strict';
 
+function dashboardDecimalParts(value) {
+  const match=String(value).trim().match(/^([+-]?)(\d+)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/);
+  if(!match)return null;
+  const exponent=match[4]?Number(match[4]):0;
+  if(!Number.isSafeInteger(exponent)||Math.abs(exponent)>1000)return null;
+  const fraction=match[3]||'';
+  let scale=fraction.length-exponent;
+  let coefficient=BigInt((match[2]+fraction)||'0');
+  if(match[1]==='-')coefficient=-coefficient;
+  if(scale<0){coefficient*=10n**BigInt(-scale);scale=0;}
+  return {coefficient,scale};
+}
+
 function dashboardDecimalAdd(values) {
-  const parts=values.filter(v=>v!==null&&v!==undefined).map(v=>String(v).trim()).filter(v=>/^-?\d+(\.\d+)?$/.test(v));
-  const scale=Math.max(0,...parts.map(v=>(v.split('.')[1]||'').length));
-  const total=parts.reduce((sum,value)=>{const negative=value.startsWith('-'),raw=negative?value.slice(1):value,[whole,fraction='']=raw.split('.');const amount=BigInt(whole+fraction.padEnd(scale,'0'));return sum+(negative?-amount:amount);},0n);
+  const parts=values.filter(v=>v!==null&&v!==undefined).map(dashboardDecimalParts);
+  if(parts.some(part=>part===null))return null;
+  const scale=Math.max(0,...parts.map(part=>part.scale));
+  const total=parts.reduce((sum,part)=>sum+part.coefficient*10n**BigInt(scale-part.scale),0n);
   const negative=total<0n,absolute=(negative?-total:total).toString().padStart(scale+1,'0');
   const output=scale?absolute.slice(0,-scale)+'.'+absolute.slice(-scale).replace(/0+$/,''):absolute;
   return (negative?'-':'')+(output.endsWith('.')?output.slice(0,-1):output);
@@ -11,15 +25,23 @@ function dashboardDecimalAdd(values) {
 
 function dashboardMoney(amount,unit) {
   if(amount===null||amount===undefined)return 'Pendiente';
-  const raw=String(amount),negative=raw.startsWith('-'),[whole,fraction]= (negative?raw.slice(1):raw).split('.');
-  const grouped=BigInt(whole||'0').toLocaleString('es-MX');
-  return `${negative?'-':''}${grouped}${fraction?'.'+fraction:''} ${unit}`;
+  const parts=dashboardDecimalParts(amount);
+  if(!parts)return 'Pendiente';
+  const negative=parts.coefficient<0n,absolute=(negative?-parts.coefficient:parts.coefficient).toString().padStart(parts.scale+1,'0');
+  const whole=parts.scale?absolute.slice(0,-parts.scale):absolute;
+  const fraction=parts.scale?absolute.slice(-parts.scale):'';
+  return `${negative?'-':''}${BigInt(whole).toLocaleString('es-MX')}${fraction?'.'+fraction:''} ${unit}`;
+}
+
+function nuAccountIdentity(account) {
+  const match=String(account||'').match(/^nu:([^:]+):/);
+  return match?match[1]:null;
 }
 
 function renderFinancialDashboard(book,evolution,archive,target) {
   target.replaceChildren();
   const accounts=book.accounts||[],history=new Map((evolution.accounts||[]).map(account=>[account.account,account.history||[]]));
-  const aggregates=new Set(accounts.filter(account=>account.role==='cajitas_aggregate'&&accounts.some(other=>other.institution==='nu'&&other.unit===account.unit&&other.role==='cajita')).map(account=>account.account));
+  const aggregates=new Set(accounts.filter(account=>account.role==='cajitas_aggregate'&&accounts.some(other=>other.institution==='nu'&&other.unit===account.unit&&other.role==='cajita'&&nuAccountIdentity(other.account)===nuAccountIdentity(account.account)&&nuAccountIdentity(account.account)!==null)).map(account=>account.account));
   const rows=accounts.filter(account=>!aggregates.has(account.account)).map(account=>{
     const periods=history.get(account.account)||[],reconciled=periods.filter(period=>period.reconciled!==false);
     return {...account,closing:periods.length&&periods[periods.length-1].reconciled===false?null:account.closing,external:dashboardDecimalAdd(reconciled.map(period=>period.external_contributions)),withdrawals:dashboardDecimalAdd(reconciled.map(period=>period.external_withdrawals)),history:periods};
@@ -29,7 +51,7 @@ function renderFinancialDashboard(book,evolution,archive,target) {
     const selected=rows.filter(account=>account.unit===unit),balance=dashboardDecimalAdd(selected.map(account=>account.closing));
     const invested=dashboardDecimalAdd(selected.filter(account=>account.lane.startsWith('investments')&&!['collateral','fund_cash'].includes(account.role)).map(account=>account.closing));
     const contributed=dashboardDecimalAdd(selected.map(account=>account.external)),withdrawn=dashboardDecimalAdd(selected.map(account=>account.withdrawals));
-    const income=dashboardDecimalAdd(selected.flatMap(account=>[account.interest,account.dividends,account.rewards])),tax=dashboardDecimalAdd(selected.flatMap(account=>[account.withholding,account.foreign_withholding])),charges=dashboardDecimalAdd(selected.map(account=>account.charges_fees_and_vat));
+    const income=dashboardDecimalAdd(selected.flatMap(account=>[account.interest,account.dividends,account.rewards])),tax=dashboardDecimalAdd(selected.flatMap(account=>[account.withholding??account.withholding_documented,account.foreign_withholding])),charges=dashboardDecimalAdd(selected.map(account=>account.charges_fees_and_vat));
     const partial=selected.some(account=>account.interest===null||account.interest_complete===false),taxPartial=selected.some(account=>account.withholding===null||account.withholding_complete===false),balancePartial=selected.some(account=>account.closing===null),investmentPartial=selected.some(account=>account.lane.startsWith('investments')&&account.closing===null),card=el('article',undefined,'dashboard-currency');
     card.append(el('h2',unit));const metrics=el('dl',undefined,'dashboard-metrics');
     for(const [title,amount] of [['Últimos saldos importados',balance],['Saldo en productos de inversión',invested],['Aportaciones externas identificadas',contributed],['Retiros externos identificados',withdrawn],['Rendimientos registrados',income],['Retenciones registradas',tax],['Comisiones y cargos registrados',charges]]){
@@ -47,7 +69,8 @@ function renderFinancialDashboard(book,evolution,archive,target) {
     for(const account of rows){
       const row=el('tr'),institution=el('td');institution.append(el('span',accountTitle(account)+(account.portfolio?' · '+account.portfolio:'')),el('span',account.through,'subtext'));row.append(institution);
       const invested=account.lane.startsWith('investments')&&!['collateral','fund_cash'].includes(account.role);
-      const tax=[account.withholding,account.foreign_withholding].some(value=>value!==null&&value!==undefined)?dashboardMoney(dashboardDecimalAdd([account.withholding,account.foreign_withholding]),account.unit)+(account.withholding===null?' · ISR pendiente':''):'Pendiente';
+      const localTax=account.withholding??account.withholding_documented;
+      const tax=[localTax,account.foreign_withholding].some(value=>value!==null&&value!==undefined)?dashboardMoney(dashboardDecimalAdd([localTax,account.foreign_withholding]),account.unit)+(account.withholding===null?' · ISR pendiente':''):'Pendiente';
       const values=[dashboardMoney(account.closing,account.unit),invested?dashboardMoney(account.closing,account.unit):'—',dashboardMoney(account.external,account.unit),dashboardMoney(account.withdrawals,account.unit),account.interest===null?'Pendiente':dashboardMoney(dashboardDecimalAdd([account.interest,account.dividends,account.rewards]),account.unit),tax,dashboardMoney(account.charges_fees_and_vat,account.unit)];
       for(const value of values)row.append(el('td',value));body.append(row);
     }
