@@ -993,3 +993,14 @@
 - Manual actualizado con los pasos para volver al mismo original, los términos que acreditan agregados y los límites. Se añadieron dos hallazgos de decisión D044.
 - Validación local: `python -m unittest tests.test_fondeadora_vault -q` **20/20**; suite completa `python -m unittest discover -q` **781/781 en 106.1 s**, Tesseract local real; `node --check` y Chrome real desktop/móvil aprobaron completar Bóveda y Apartado desde un mismo PDF sintético. Sin documentos personales.
 - Publicación del SHA y Actions/revisión automatizada del nuevo HEAD pendientes. Issue #2 permanece abierto; PR #15 no se fusiona.
+
+
+## Hey desde imagen OCR — issue #65 (en desarrollo)
+
+Rama remota `codex/hey-image-import-20261205`, creada desde el `main` verificado `ba13dc8ab1c1454be88c3ddd396fb760310882a1`. Se trabaja en la copia aislada `_codex-hey-image-work`; el checkout principal y las carpetas/ZIP `_codex-*` no se modificaron.
+
+El incremento habilita el camino financiero Hey desde una imagen completa del layout soportado: reconstrucción de columnas mediante coordenadas OCR, confianza mínima 85, identidad y evidencia del original/hash preservadas, evidencia por fila, plan auditable, confirmación atómica, idempotencia y reintento tras rollback. Pruebas nuevas cubren OCR real Tesseract con fixture sintético, baja confianza segura y rollback/reintento. El smoke Chrome confirma vista, original, evidencia, auditoría y dimensiones escritorio/móvil.
+
+Pruebas locales en copia aislada: `tests.test_book_hey_image` 3/3 OK; Chrome real 1/1 OK; `node --check tests/browser_hey_image_smoke.js` OK. Tesseract local 5.5.5/Leptonica 1.87.0, modelos `eng`/`spa`; procedimiento existente `docs/ENTORNO-TESSERACT-WINDOWS.md`. Pendiente: correr suite completa, revisar diff binario/UTF-8, commit y push del incremento, Actions y revisión del SHA final, actualizar issue/PR. No se ha fusionado.
+
+Límites: una imagen completa del formato reconocido; parcial/multipágina, OCR <85, discrepancias, comisiones no mapeadas y evidencias ambiguas quedan pendientes. Sin documentos personales ni cambios al checkout principal.

@@ -1,6 +1,7 @@
 """Hey: pagos de efectivo, observaciones contractuales y renovaciones revisadas."""
 from dataclasses import replace
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
+from hashlib import sha256
 from .book import _hash
 from .hey import HeyReader
 from .intake import plain
@@ -16,11 +17,35 @@ def prepare(book,doc,content,*,currency_confirmation=None,password=None,operatio
         zero_interest_observations=[],currency_confirmation_required=False,currency_confirmation=None,password_required=False)
     if password is not None and not isinstance(password,str):
         plan['issues'].append('La contraseña debe ser texto.');return plan,()
+    is_image=doc['result'].get('institution')=='hey' and doc['result'].get('format')=='image'
+    ocr_lines=[]
+    if is_image:
+        source=doc['result'].get('ocr') or {}
+        ocr_lines=source.get('lines') or []
+        plan['source_format']='image_ocr'
+        if not ocr_lines or source.get('document_id')!=identifier or sha256(content).hexdigest()!=identifier:
+            plan['issues'].append('La evidencia OCR Hey no corresponde al original o está incompleta.')
+        plan['ocr_evidence']=dict(original_id=identifier,image_format=source.get('image_format'),
+            original_size=source.get('original_size'),working_size=source.get('working_size'),
+            orientation_applied=source.get('orientation_applied'),languages=source.get('languages'),
+            issues=source.get('issues',[]),lines=ocr_lines)
+        for line in ocr_lines:
+            try:confidence=Decimal(str(line['confidence']))
+            except (KeyError,InvalidOperation,TypeError):
+                plan['issues'].append('Falta confianza verificable en una línea OCR Hey.');continue
+            if not confidence.is_finite() or confidence<Decimal('85'):
+                plan['issues'].append('Confianza OCR insuficiente en '+str(line.get('id','línea desconocida'))+'.')
+        plan['issues'].extend(source.get('issues') or [])
     for lane in ('debit','investments'):
         view=doc['result']['views'].get(lane,{})
-        if view.get('status')!='extracted' or view.get('mode')!='specialized':
-            plan['issues'].append('Hey requiere ambas lecturas específicas de cuenta y pagarés.');return plan,()
-    try:preview=HeyReader().read_pdf(content,password=password)
+        expected='ocr' if is_image else 'specialized'
+        if view.get('status')!='extracted' or view.get('mode')!=expected:
+            plan['issues'].append('Hey requiere lecturas conciliables de cuenta y pagarés para el mismo original.');return plan,()
+    if plan['issues']:
+        plan['issues']=list(dict.fromkeys(plan['issues']));return plan,()
+    try:
+        preview=(HeyReader().read_ocr_lines(ocr_lines,identifier) if is_image
+                 else HeyReader().read_pdf(content,password=password))
     except ValueError as error:
         plan['password_required']='protegido' in str(error)
         plan['issues'].append(str(error));return plan,()
@@ -29,6 +54,11 @@ def prepare(book,doc,content,*,currency_confirmation=None,password=None,operatio
     plan['term_snapshots']=[document_term_observation(plain(c)|dict(status='documentary_observation',unit=cash.unit),
         as_of=preview.period_end,source_document=identifier,source_page=c.page,source_line=c.line,
         effective_from=c.opened,effective_to=c.maturity) for c in preview.contracts]
+    if is_image:
+        for snapshot,contract in zip(plan['term_snapshots'],preview.contracts):
+            if contract.page==1 and 1<=contract.line<=len(ocr_lines):
+                line=ocr_lines[contract.line-1]
+                snapshot['ocr_evidence']={key:line.get(key) for key in ('id','text','confidence','box','words')}
     plan['renewal_proposals']=[plain(r)|dict(
         proposal_id=_hash(['hey-renewal',identifier,doc['revision'],plain(r)['source_lines']]),
         status='candidate_requires_review') for r in preview.renewal_proposals]
@@ -90,6 +120,9 @@ def prepare(book,doc,content,*,currency_confirmation=None,password=None,operatio
             kind,value,Evidence(identifier,locator),origin)
         movements.append(movement);plan['movements'].append(plain(movement)|dict(lane='debit',category=row.category,
             description=row.description,reference=row.reference,contract_id=row.contract_id,source_extraction=row.source_extraction))
+        if is_image and row.page==1 and 1<=row.line<=len(ocr_lines):
+            source_line=ocr_lines[row.line-1]
+            plan['movements'][-1]['ocr_evidence']={key:source_line.get(key) for key in ('id','text','confidence','box','words')}
         movements_by_location[(row.page,row.line)]=movement
     for proposal in plan['renewal_proposals']:
         if proposal['proposal_id'] not in selected:continue
