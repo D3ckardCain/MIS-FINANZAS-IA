@@ -9,6 +9,7 @@ from decimal import Decimal, InvalidOperation
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 
 from .intake import Inbox, plain
 from .ledger import Evidence, Kind, Movement, Origin, _sum
@@ -174,17 +175,49 @@ class FinancialBook:
         identifier=doc['id']
         plan=dict(document_id=identifier, revision=doc['revision'], status='blocked', can_confirm=False,
                   issues=[], warnings=[], periods=[], movements=[], transfers=[])
-        if doc['result']['institution']!='openbank' or doc['result']['format']!='pdf':
+        is_image=doc['result'].get('institution')=='openbank' and doc['result'].get('format')=='image'
+        if doc['result']['institution']!='openbank' or doc['result']['format'] not in ('pdf','image'):
             plan['issues'].append('La confirmación financiera de este formato todavía no está implementada.');return plan,()
+        ocr_lines=[]
+        if is_image:
+            source=doc['result'].get('ocr') or {}
+            plan['source_format']='image_ocr'
+            ocr_lines=source.get('lines') or []
+            if not ocr_lines or source.get('document_id')!=identifier or sha256(content).hexdigest()!=identifier:
+                plan['issues'].append('La evidencia OCR Openbank no corresponde al original o está incompleta.')
+                return plan,()
+            plan['ocr_evidence']={'original_id':identifier,'image_format':source.get('image_format'),
+                'original_size':source.get('original_size'),'working_size':source.get('working_size'),
+                'orientation_applied':source.get('orientation_applied'),'languages':source.get('languages'),
+                'issues':source.get('issues',[]),'lines':ocr_lines}
+            for line in ocr_lines:
+                try:confidence=Decimal(str(line['confidence']))
+                except (KeyError,InvalidOperation,TypeError):
+                    plan['issues'].append('Falta confianza verificable en una línea OCR Openbank.');continue
+                if not confidence.is_finite() or confidence<Decimal('85'):
+                    plan['issues'].append('Confianza OCR insuficiente en '+str(line.get('id','línea desconocida'))+'.')
+            if source.get('issues'):plan['issues'].extend(source['issues'])
+            if plan['issues']:
+                plan['issues']=list(dict.fromkeys(plan['issues']))
+                return plan,()
         previews={}
+        selected_lanes=[]
         for lane,cls in (('debit',OpenbankDebitReader),('investments',OpenbankInvestmentReader)):
             view=doc['result']['views'].get(lane,{})
+            if is_image and not cls().image_section_present(ocr_lines):
+                plan['warnings'].append('Vista '+lane+': no aparece completa en esta imagen; excluida del lote financiero.')
+                continue
+            if is_image:selected_lanes.append(lane)
             if view.get('status')!='extracted':
+                if is_image:
+                    plan['issues'].append('La vista Openbank '+lane+' identificada en la imagen no pudo extraerse.')
+                    continue
                 plan['warnings'].append('Vista '+lane+': no disponible; excluida del lote financiero.')
                 continue
-            if view.get('mode')!='specialized':
+            expected_mode='ocr' if is_image else 'specialized'
+            if view.get('mode')!=expected_mode:
                 plan['warnings'].append('Vista '+lane+': lectura documental excluida del lote financiero.');continue
-            try: preview=cls().read_pdf(content)
+            try: preview=cls().read_ocr_lines(ocr_lines,identifier) if is_image else cls().read_pdf(content)
             except ValueError as error:
                 plan['issues'].append(str(error));continue
             if not preview.reconciled:
@@ -192,6 +225,10 @@ class FinancialBook:
             if not preview.account_fingerprint:
                 plan['issues'].append('Falta identidad de cuenta publicada: no se inventa una cuenta.');continue
             previews[lane]=preview
+        if is_image and len(selected_lanes)>1:
+            plan['issues'].append('La imagen contiene ambas vistas; cargar una vista completa por original.')
+            plan['issues']=list(dict.fromkeys(plan['issues']))
+            return plan,()
         if not previews:
             plan['issues'].append('No hay vistas conciliadas con identidad verificable.');return plan,()
         if len({(p.period_start,p.period_end) for p in previews.values()})!=1:
@@ -202,6 +239,40 @@ class FinancialBook:
                 transfer=_hash([identifier,'internal',source,target])
                 linked['debit',source]=transfer;linked['investments',target]=transfer
                 plan['transfers'].append(dict(id=transfer,source=source,destination=target))
+        ocr_by_line={index:line for index,line in enumerate(ocr_lines,1)}
+        def ocr_payload(line):
+            if not line:return None
+            return {key:line.get(key) for key in ('id','text','confidence','box','words')}
+        if is_image:
+            summary_labels={
+                'saldo_inicial':('saldo inicial','initial'), 'depositos':('depositos','deposits'),
+                'retiro_en_efectivo':('retiro en efectivo','cash_withdrawals'),
+                'otros_cargos':('otros cargos','other_charges'), 'saldo_final':('saldo final','final'),
+                'interes':('interes aplicable o rendimientos','interest'),
+                'impuestos_retenidos':('impuestos retenidos','withholding'),
+                'comisiones':('comisiones cobradas','fees'),
+            }
+            plan['summary_ocr_evidence']={}
+            for lane,preview in previews.items():
+                for key,(label,attribute) in summary_labels.items():
+                    expected=getattr(preview.summary,attribute)
+                    matches=[]
+                    for number,line in ocr_by_line.items():
+                        from .openbank import _fold
+                        folded=' '.join(_fold(str(line.get('text',''))).split())
+                        if not folded.startswith(label):continue
+                        amount=re.search(r'\$\s*(-?(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2})(?![\d,.])',folded)
+                        if amount:
+                            try:value=Decimal(amount.group(1).replace(',',''))
+                            except InvalidOperation:continue
+                            if value==expected:matches.append((number,line))
+                    if len(matches)!=1:
+                        plan['issues'].append('Evidencia OCR ausente o ambigua para '+label+' Openbank.')
+                    else:plan['summary_ocr_evidence'][key]=ocr_payload(matches[0][1])
+                from .openbank import _fold
+                rate_matches=[line for line in ocr_lines if re.match(r'^\s*tasa bruta de interes anual\s+\d+(?:\.\d+)?\s*%',_fold(str(line.get('text',''))),re.I)]
+                if len(rate_matches)!=1:plan['issues'].append('Evidencia OCR ausente o ambigua para tasa informativa Openbank.')
+                else:plan['summary_ocr_evidence']['tasa_anual_informativa']=ocr_payload(rate_matches[0])
         movements=[]
         internal={'to_investments','from_investments','from_debit','to_debit'}
         for lane,preview in previews.items():
@@ -219,6 +290,10 @@ class FinancialBook:
                 if preview.period_end+timedelta(days=1)==date.fromisoformat(start) and Decimal(initial)!=preview.summary.final:
                     plan['issues'].append('Saldo final no coincide con apertura siguiente en '+lane+'.')
             for row in preview.rows:
+                source_line=ocr_by_line.get(row.line) if is_image else None
+                if is_image and source_line is None:
+                    plan['issues'].append('Falta vínculo de evidencia OCR para movimiento Openbank, línea '+str(row.line)+'.')
+                    continue
                 outgoing=row.withdrawal>0
                 kind=Kind.WITHDRAWAL if outgoing else Kind.CONTRIBUTION
                 origin=Origin.UNKNOWN
@@ -232,15 +307,21 @@ class FinancialBook:
                     origin=Origin.OWN_TRANSFER
                 elif row.category!='debit_movement':
                     plan['issues'].append('Concepto sin normalización: '+row.locator);continue
-                reference='document:'+identifier+':'+row.locator
+                locator='imagen OCR, línea '+str(row.line) if is_image else row.locator
+                reference='document:'+identifier+':'+locator
                 movement=Movement(movement_id('openbank',account,reference),account,'MXN',row.effective_date,
-                    kind,row.withdrawal if outgoing else row.deposit,Evidence(identifier,row.locator),origin,transfer)
+                    kind,row.withdrawal if outgoing else row.deposit,Evidence(identifier,locator),origin,transfer)
                 movements.append(movement)
-                plan['movements'].append(plain(movement)|dict(lane=lane,description=row.description))
+                movement_plan=plain(movement)|dict(lane=lane,description=row.description)
+                if is_image:movement_plan['ocr_evidence']=ocr_payload(source_line)
+                plan['movements'].append(movement_plan)
             # El cero está publicado: no significa retención desconocida ni es un cargo adicional.
             zero=Movement(movement_id('openbank',account,'document:'+identifier+':isr-summary'),account,'MXN',
                 preview.period_end,Kind.WITHHOLDING,preview.summary.withholding,Evidence(identifier,'resumen '+lane+': impuestos retenidos'))
             movements.append(zero);plan['movements'].append(plain(zero)|dict(lane=lane,description='ISR publicado en resumen'))
+            if is_image:
+                zero_plan=plan['movements'][-1]
+                zero_plan['ocr_evidence']=plan.get('summary_ocr_evidence',{}).get('impuestos_retenidos')
             net=_sum(m.signed_amount for m in movements if m.account==account)
             if _sum((preview.summary.initial,net))!=preview.summary.final:
                 plan['issues'].append('Normalización no reconstruye el saldo final en '+lane+'.')

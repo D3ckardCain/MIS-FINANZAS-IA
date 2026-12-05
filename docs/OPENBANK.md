@@ -47,9 +47,13 @@ No publicar la salida detallada ni el PDF en el repositorio público.
 
 Los abonos de interés se conservan en su fecha de registro, sin repartir automáticamente fines de semana. La tasa del resumen se registra como informativa; no crea un historial contractual ni se aplica a otros meses.
 
+## Importación desde imagen
+
+Cuenta Débito Open Light y Apartado Open también pueden preparar un plan desde una imagen completa de una sola vista mediante Tesseract local. La revisión financiera, evidencia OCR, controles de identidad y conciliación, atomicidad e idempotencia están descritos en [IMPORTACION-OPENBANK-IMAGEN.md](IMPORTACION-OPENBANK-IMAGEN.md). La extracción por coordenadas reconstruye las columnas del estado y reutiliza el mismo lector; no infiere la cuenta ausente ni acepta ambas vistas en un solo original.
+
 ## Límites
 
-No hay pantalla de revisión ni confirmación del importador todavía. El PDF no siempre ofrece una referencia estable por abono; el lector no inventa IDs globales con fecha/importe ni incorpora sus filas automáticamente. La próxima integración deberá resolver identidad, saldos iniciales entre meses, selección de movimientos, aprobación y guardado transaccional.
+El PDF no siempre ofrece una referencia estable por abono; el lector no inventa IDs globales con fecha/importe ni incorpora sus filas automáticamente. Las imágenes parciales, multipágina, layouts no cubiertos y OCR ambiguo o de confianza menor a 85 siguen pendientes.
 
 `read_pages` acepta texto con columnas para pruebas o integración. Las descripciones multilineales necesitan también `raw_pages` con extracción lógica; en su ausencia se rechazan para evitar asignarlas al movimiento incorrecto.
 

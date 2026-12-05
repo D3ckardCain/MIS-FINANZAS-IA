@@ -207,6 +207,8 @@ def analyze(content, *, institution=None, password=None, engine=None):
                 result['views'][lane]['reconciled']=bool(getattr(getattr(preview,'document_preview',None),'reconciled',False))
             if institution=='mifel' and mode=='ocr':
                 result['views'][lane]['reconciled']=bool(getattr(getattr(preview,'document_preview',None),'reconciled',False))
+            if institution=='openbank' and mode=='ocr':
+                result['views'][lane]['reconciled']=bool(getattr(getattr(preview,'document_preview',None),'reconciled',False))
         except ValueError as error:
             result['views'][lane] = dict(status='unreadable', issues=[str(error)])
     result['status'] = 'pending_review'
