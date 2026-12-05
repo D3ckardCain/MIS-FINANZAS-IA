@@ -66,6 +66,7 @@ def _report(book):
                 calculated_final=str(calculated),closing_difference=str(difference),cash_change=str(change),
                 contributions=str(capital(Kind.CONTRIBUTION)),withdrawals=str(capital(Kind.WITHDRAWAL)),
                 external_contributions=str(capital(Kind.CONTRIBUTION,(Origin.EXTERNAL,Origin.CASHBACK))),
+                external_withdrawals=str(capital(Kind.WITHDRAWAL,(Origin.EXTERNAL,))),
                 cashback_contributions=str(capital(Kind.CONTRIBUTION,(Origin.CASHBACK,))),
                 own_transfer_in=str(capital(Kind.CONTRIBUTION,(Origin.OWN_TRANSFER,))),
                 own_transfer_out=str(capital(Kind.WITHDRAWAL,(Origin.OWN_TRANSFER,))),
