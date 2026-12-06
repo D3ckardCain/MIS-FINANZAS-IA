@@ -2,8 +2,8 @@
 
 - GitHub `main` verificado en `7b8cbe0bb0726c377bcb20eca193ae46dcca31f4`, integración de PR #75. Actions #357, intento 2, aprobó suite y Chrome para HEAD exacto `10f958c71bda2c1cf19fb2c70012ceab0537afd9`; revisión Codex del mismo SHA sin hallazgos ni hilos abiertos. Issue #70 permanece abierto.
 - La tasa bruta anual Plata es informativa: falta/conflicto se conserva como desconocido con aviso; no genera estimación ni bloquea si movimientos, rendimiento bruto publicado, evidencia y saldos concilian. Rendimiento bruto ausente/ambiguo y cualquier diferencia monetaria siguen bloqueando.
-- Siguiente incremento en rama remota `codex/plata-multipage-tiff-ocr-20261206`, creada exactamente desde `7b8cbe0bb0726c377bcb20eca193ae46dcca31f4`: OCR local de TIFF multipágina para Plata, con página y línea ligadas a cada evidencia; otras instituciones seguirán pendientes para este formato.
-- El worktree local `codex/plata-identical-rate-20261205`, HEAD `b670c159c644ef44c77fd0f3bce08ebf798bf3f5`, conserva cambios rastreados y nuevos archivos previos. Se mantiene intacto y fuera de la base de publicación.
+- Incremento en curso: rama remota `codex/plata-multipage-tiff-ocr-20261206`, creada desde main exacto. OCR local TIFF multipágina para Plata, citas por página, máximo 20 páginas/30M píxeles por página/60M total y límite de 45 segundos por archivo; páginas sin texto o evidencia incompleta permanecen pendientes. Otras instituciones siguen sin soporte multipágina.
+- Checkout local `codex/plata-identical-rate-20261205`, HEAD `b670c159c644ef44c77fd0f3bce08ebf798bf3f5`, conserva cambios rastreados y nuevos archivos previos. Sigue intacto y fuera de la base de publicación. Pruebas, Actions y revisión del SHA final del nuevo incremento están pendientes.
 
 ## Continuidad vigente — 2026-12-05
 
