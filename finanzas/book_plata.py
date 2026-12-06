@@ -67,7 +67,9 @@ def _ocr_summary_citations(lines,span,summary,*,aggregate=False):
             if required or matches:issues.append('Cita OCR ausente o ambigua para '+label+'.')
             return
         index,line=matches[0]
-        citations[label]=dict(line=index+1,id=line.get('id'),text=line.get('text'),
+        page_number=line.get('page_number',1)
+        line_number=sum(1 for candidate in lines[:index+1] if candidate.get('page_number',1)==page_number)
+        citations[label]=dict(line=line_number,id=line.get('id'),text=line.get('text'),
             confidence=line.get('confidence'),box=line.get('box'),page_number=line.get('page_number',1))
     for label,field in (
         ('Saldo anterior','initial'),('Saldo final','final'),('Depósitos y rendimientos','deposits_and_income'),
