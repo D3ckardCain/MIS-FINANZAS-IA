@@ -158,75 +158,72 @@ class _Reader:
             raise FormatError("Falta evidencia OCR Openbank")
         if not self.image_section_present(lines):
             raise FormatError("Sección ausente: "+self.lane)
-        headers=[]
+        page_numbers=[]
+        local_lines={}
+        physical_lines={}
+        for index,line in enumerate(lines,1):
+            page_number=int(getattr(line,"page_number",line.get("page_number",1) if isinstance(line,dict) else 1) or 1)
+            if page_number<1: raise FormatError("Página OCR Openbank inválida")
+            page_numbers.append(page_number)
+            local_lines[page_number]=local_lines.get(page_number,0)+1
+            physical_lines[index]=(page_number,local_lines[page_number])
+        headers={}
         for index,line in enumerate(lines):
             text=getattr(line,"text",line.get("text","") if isinstance(line,dict) else "")
             words=getattr(line,"words",line.get("words",()) if isinstance(line,dict) else ())
             folded=[_fold(str(word.get("text",""))).strip(":.,;") for word in words if isinstance(word,dict)]
             if {"concepto","deposito","retiro","saldo"}.issubset(set(folded)):
-                headers.append((index,words,folded))
+                page_number=page_numbers[index]
+                if page_number in headers: raise FormatError("Encabezado de columnas OCR duplicado en página "+str(page_number))
+                headers[page_number]=(index,words)
         if not headers:
-            # El lector común permite omitir la tabla únicamente cuando el
-            # resumen publicado demuestra que el período fue íntegramente cero.
-            return self.read_pages(("\n".join(
-                getattr(line,"text",line.get("text","") if isinstance(line,dict) else "")
-                for line in lines),),identifier)
-        if len(headers)!=1:
-            raise FormatError("Encabezado de columnas OCR ausente o ambiguo")
-        header_index,header_words,folded= headers[0]
+            if len(set(page_numbers))>1: raise FormatError("TIFF multipágina Openbank requiere tabla identificable por página")
+            return self.read_pages(("\n".join(getattr(line,"text",line.get("text","") if isinstance(line,dict) else "") for line in lines),),identifier)
         def center(word):
             box=word.get("box")
             if not isinstance(box,(tuple,list)) or len(box)!=4 or any(type(n) is not int for n in box):
                 raise FormatError("Coordenadas OCR Openbank incompletas")
-            if box[2]<=0 or box[3]<=0:
-                raise FormatError("Coordenadas OCR Openbank inválidas")
+            if box[2]<=0 or box[3]<=0: raise FormatError("Coordenadas OCR Openbank inválidas")
             return box[0]+box[2]/2
-        positions={}
-        for word in header_words:
-            key=_fold(str(word.get("text",""))).strip(":.,;")
-            if key in ("concepto","deposito","retiro","saldo"):
-                if key in positions:
-                    raise FormatError("Encabezado de columnas OCR duplicado")
-                center(word)  # valida que cada ancla tenga coordenadas utilizables
-                positions[key]=word["box"][0]
-        if set(positions)!={"concepto","deposito","retiro","saldo"}:
-            raise FormatError("Faltan coordenadas de columnas OCR")
-        anchors=[positions[k] for k in ("concepto","deposito","retiro","saldo")]
-        if any(left>=right for left,right in zip(anchors,anchors[1:])):
-            raise FormatError("Orden de columnas OCR Openbank ambiguo")
-        # Los encabezados identifican el inicio de cada celda, igual que las
-        # columnas del PDF. No se asignan importes por su secuencia solamente.
-        boundaries=anchors[1:]
+        boundaries_by_page={}
+        for page_number,(header_index,header_words) in headers.items():
+            positions={}
+            for word in header_words:
+                key=_fold(str(word.get("text",""))).strip(":.,;")
+                if key in ("concepto","deposito","retiro","saldo"):
+                    if key in positions: raise FormatError("Encabezado de columnas OCR duplicado")
+                    center(word);positions[key]=word["box"][0]
+            if set(positions)!={"concepto","deposito","retiro","saldo"}: raise FormatError("Faltan coordenadas de columnas OCR")
+            anchors=[positions[k] for k in ("concepto","deposito","retiro","saldo")]
+            if any(left>=right for left,right in zip(anchors,anchors[1:])): raise FormatError("Orden de columnas OCR Openbank ambiguo")
+            boundaries_by_page[page_number]=anchors[1:]
         page=[]
         for index,line in enumerate(lines):
             text=getattr(line,"text",line.get("text","") if isinstance(line,dict) else "")
             words=getattr(line,"words",line.get("words",()) if isinstance(line,dict) else ())
-            if index==header_index:
-                page.append(f"{'Fecha':<12}{'Concepto':<53}{'Deposito':<20}{'Retiro':<20}Saldo MXN")
-                continue
-            if not _DATE.match(text):
-                page.append(text)
-                continue
-            if not words:
-                raise FormatError("Movimiento sin coordenadas OCR por palabra")
-            buckets=[[],[],[],[]]
+            page_number=page_numbers[index]
+            if page_number in headers and index==headers[page_number][0]:
+                page.append(f"{'Fecha':<12}{'Concepto':<53}{'Deposito':<20}{'Retiro':<20}Saldo MXN");continue
+            if not _DATE.match(text): page.append(text);continue
+            if page_number not in boundaries_by_page: raise FormatError("Falta encabezado de columnas OCR en página con movimientos "+str(page_number))
+            if not words: raise FormatError("Movimiento sin coordenadas OCR por palabra")
+            boundaries=boundaries_by_page[page_number];buckets=[[],[],[],[]]
             for word in words:
-                if not isinstance(word,dict) or not str(word.get("text","")).strip():
-                    raise FormatError("Palabra OCR Openbank inválida")
-                x=center(word);value=str(word["text"])
-                bucket=0 if x<boundaries[0] else 1 if x<boundaries[1] else 2 if x<boundaries[2] else 3
+                if not isinstance(word,dict) or not str(word.get("text","")).strip(): raise FormatError("Palabra OCR Openbank inválida")
+                x=center(word);value=str(word["text"]);bucket=0 if x<boundaries[0] else 1 if x<boundaries[1] else 2 if x<boundaries[2] else 3
                 buckets[bucket].append((x,value))
-            pre=" ".join(value for _,value in sorted(buckets[0]))
-            dated=_DATE.match(pre)
-            if not dated:
-                raise FormatError("Fecha OCR Openbank sin columna reconocible")
-            date_text=dated.group(1)
-            description=" ".join(value for _,value in sorted(buckets[0]) if value!=date_text).strip()
+            pre=" ".join(value for _,value in sorted(buckets[0]));dated=_DATE.match(pre)
+            if not dated: raise FormatError("Fecha OCR Openbank sin columna reconocible")
+            date_text=dated.group(1);description=" ".join(value for _,value in sorted(buckets[0]) if value!=date_text).strip()
             cells=[" ".join(value for _,value in sorted(bucket)).strip() for bucket in buckets[1:]]
-            if not description or any(len(value)>20 for value in cells) or len(description)>53:
-                raise FormatError("Fila OCR Openbank incompleta o fuera de columnas")
+            if not description or any(len(value)>20 for value in cells) or len(description)>53: raise FormatError("Fila OCR Openbank incompleta o fuera de columnas")
             page.append(f"{date_text:<12}{description:<53}{cells[0]:<20}{cells[1]:<20}{cells[2]}")
-        return self.read_pages(("\n".join(page),),identifier)
+        preview=self.read_pages(("\n".join(page),),identifier);mapped=[]
+        for row in preview.rows:
+            if row.line not in physical_lines: raise FormatError("No se pudo vincular movimiento con página OCR original")
+            physical_page,physical_line=physical_lines[row.line]
+            mapped.append(replace(row,page=physical_page,line=physical_line))
+        return replace(preview,rows=tuple(mapped))
 
     def read_pages(self, pages, identifier, *, raw_pages=None):
         """Texto por página conservando columnas; no registra movimientos."""
