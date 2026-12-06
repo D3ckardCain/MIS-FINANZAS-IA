@@ -73,7 +73,7 @@ def image_fixture(*, lane="debit", low_confidence=False, final="110.00", broken_
     return raw,FixedEngine()
 
 
-def multipage_tiff_fixture(*, lane="debit", missing_second_header=False):
+def multipage_tiff_fixture(*, lane="debit", missing_second_header=False, repeat_title=False):
     """Original TIFF de dos páginas con OCR sintético ligado a página y línea."""
     from dataclasses import replace
     data,engine=image_fixture(lane=lane);base=engine.read(data);source=list(base.lines)
@@ -82,6 +82,9 @@ def multipage_tiff_fixture(*, lane="debit", missing_second_header=False):
     if len(movement_indices)<2: raise AssertionError("La fixture requiere dos movimientos")
     split=movement_indices[1];first=source[:split];second=source[header_index:header_index+1]+source[split:]
     if missing_second_header: second=second[1:]
+    if repeat_title:
+        title=next(line for line in source if line.text.strip() in ("Cuenta Débito Open Light","Apartado Open"))
+        second=[title]+second
     def physical(lines,page_number):
         result=[]
         for local,line in enumerate(lines,1):
@@ -159,6 +162,15 @@ class OpenbankImageTests(unittest.TestCase):
             self.assertEqual(confirmed["status"],"imported")
             with FinancialBook(self.path) as reopened:
                 self.assertEqual(reopened.preview(doc["id"])["ocr_evidence"],plan["ocr_evidence"])
+
+    def test_multipage_repeated_account_title_closes_previous_table(self):
+        data,engine=multipage_tiff_fixture(repeat_title=True)
+        with Inbox(self.path) as inbox:
+            doc=inbox.upload(data,"Openbank TIFF con título repetido ficticio.tiff",institution="openbank",engine=engine)
+        with FinancialBook(self.path) as book:
+            plan=book.preview(doc["id"])
+            self.assertTrue(plan["can_confirm"],plan["issues"])
+            self.assertEqual({move["ocr_evidence"]["page_number"] for move in plan["movements"]},{1,2})
 
     def test_multipage_balance_error_points_to_physical_page_and_line(self):
         data,engine=multipage_tiff_fixture()
