@@ -23,15 +23,32 @@ from tests.test_plata import source_multiple_savings
 from tests.test_book_plata import pages_with_explicit_fees
 
 
-def image_fixture(*, confidence=Decimal('99'), pages=None, label='Banco Plata estado completo'):
-    data=picture([label])
+def image_fixture(*, confidence=Decimal('99'), pages=None, label='Banco Plata estado completo',multipage_tiff=False):
     complete=[page.replace('01 may 2026','30 abr 2026') for page in source()[:3]]
-    text='\n'.join(pages if pages is not None else complete)
-    lines=tuple(OcrLine(f'ocr-{index}',line,confidence,(12,index*20,900,18))
-        for index,line in enumerate(text.splitlines(),1))
-    evidence=ImageEvidence(sha256(data).hexdigest(),(1200,200),(1200,200),False,'PNG','spa+eng',lines,())
+    page_texts=pages if pages is not None else complete
+    if multipage_tiff:
+        frames=[]
+        for page_number in range(len(page_texts)):
+            frame=Image.new('RGB',(1200,200),'white')
+            ImageDraw.Draw(frame).text((12,20),f'{label} página {page_number+1}',fill='black')
+            frames.append(frame)
+        output=BytesIO()
+        frames[0].save(output,format='TIFF',save_all=True,append_images=frames[1:])
+        data=output.getvalue()
+        lines=tuple(OcrLine(f'ocr-{page_number}-{index}',line,confidence,
+            (12,index*20,900,18),(),page_number)
+            for page_number,page in enumerate(page_texts,1)
+            for index,line in enumerate(page.splitlines(),1))
+        image_format='TIFF';page_count=len(page_texts)
+    else:
+        data=picture([label])
+        text='\n'.join(page_texts)
+        lines=tuple(OcrLine(f'ocr-{index}',line,confidence,(12,index*20,900,18))
+            for index,line in enumerate(text.splitlines(),1))
+        image_format='PNG';page_count=1
+    evidence=ImageEvidence(sha256(data).hexdigest(),(1200,200),(1200,200),False,
+        image_format,'spa+eng',lines,(),page_count)
     return data,evidence
-
 
 def rendered_statement():
     pages=[page.replace('01 may 2026','30 abr 2026') for page in source()[:3]]
@@ -53,11 +70,30 @@ class PlataImageBookTests(unittest.TestCase):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
         self.path=Path(self.tmp.name)/'inbox.sqlite3';self.book=FinancialBook(self.path);self.addCleanup(self.book.close)
 
-    def upload(self,*,confidence=Decimal('99'),pages=None):
-        data,evidence=image_fixture(confidence=confidence,pages=pages)
+    def upload(self,*,confidence=Decimal('99'),pages=None,multipage_tiff=False):
+        data,evidence=image_fixture(confidence=confidence,pages=pages,multipage_tiff=multipage_tiff)
+        filename='estado-plata-ficticio.tiff' if multipage_tiff else 'estado-plata-ficticio.png'
         with patch('finanzas.imaging.LocalOcr',return_value=FixedEngine(evidence)):
-            with Inbox(self.path) as inbox:doc=inbox.upload(data,'estado-plata-ficticio.png')
+            with Inbox(self.path) as inbox:doc=inbox.upload(data,filename)
         return doc
+
+    def test_multipage_tiff_imports_all_pages_with_page_specific_evidence(self):
+        doc=self.upload(multipage_tiff=True)
+        self.assertEqual(doc['result']['ocr']['page_count'],3)
+        self.assertEqual(doc['result']['ocr']['image_format'],'TIFF')
+        plan=self.book.preview(doc['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.assertEqual(plan['ocr_evidence']['page_count'],3)
+        self.assertEqual({line['page_number'] for line in plan['ocr_evidence']['lines']},{1,2,3})
+        savings=next(period for period in plan['periods'] if period['lane']=='investments')
+        self.assertEqual(savings['ocr_summary_evidence']['Saldo final']['page_number'],2)
+        self.assertTrue(all(m['ocr_evidence']['page_number']==3 for m in plan['movements']))
+        self.assertEqual(len({line['id'] for line in plan['ocr_evidence']['lines']}),len(plan['ocr_evidence']['lines']))
+        confirmed=self.book.confirm(doc['id'],revision=doc['revision'],plan_hash=plan['plan_hash'])
+        self.assertEqual(confirmed['plan_hash'],plan['plan_hash'])
+        audit=self.book.confirmed_plan(doc['id'])
+        self.assertEqual(audit['ocr_evidence']['page_count'],3)
+        self.assertEqual(audit['periods'][1]['ocr_summary_evidence']['Saldo final']['page_number'],2)
 
     def test_complete_image_reviews_both_products_and_persists_ocr_line_evidence(self):
         doc=self.upload()
