@@ -152,6 +152,35 @@ class ImageTests(unittest.TestCase):
                 LocalOcr().read(tiff_with_pages(21))
             run.assert_not_called()
 
+    def test_tiff_pixel_limits_reject_large_page_and_total_without_large_allocation(self):
+        tsv="level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n"
+        class SizedTiff:
+            format="TIFF"
+            def __init__(self,width,height,n_frames=1):
+                self.width,self.height,self.n_frames=width,height,n_frames
+                self.frame=Image.new("RGB",(2,2),"white")
+            def __enter__(self): return self
+            def __exit__(self,*args): self.frame.close()
+            def seek(self,index): pass
+            def load(self): self.frame.load()
+            def copy(self): return self
+            def getexif(self): return {}
+            @property
+            def size(self): return self.frame.size
+            def convert(self,mode): return self.frame.convert(mode)
+        with patch.object(LocalOcr,"_languages",return_value=("eng",())), patch(
+                "PIL.Image.open",return_value=SizedTiff(6000,5001)), patch(
+                "finanzas.imaging.subprocess.run") as run:
+            with self.assertRaisesRegex(ImageReadError,"Página demasiado grande"):
+                LocalOcr().read(b"synthetic image bytes")
+            run.assert_not_called()
+        with patch.object(LocalOcr,"_languages",return_value=("eng",())), patch(
+                "PIL.Image.open",return_value=SizedTiff(5000,4000,4)), patch(
+                "finanzas.imaging.subprocess.run",
+                return_value=subprocess.CompletedProcess([],0,tsv.encode(),b"")) as run:
+            with self.assertRaisesRegex(ImageReadError,"TIFF demasiado grande"):
+                LocalOcr().read(b"synthetic image bytes")
+            self.assertEqual(run.call_count,3)
     def test_multipage_tiff_ocr_preserves_page_numbers_and_distinct_evidence(self):
         frames=[]
         for label in ("TIFF PAGE ONE TOKEN", "TIFF PAGE TWO TOKEN"):
