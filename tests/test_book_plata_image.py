@@ -93,6 +93,26 @@ class PlataImageBookTests(unittest.TestCase):
         self.assertEqual(movements,())
         self.assertEqual(self.book.summary()['documents'],0)
 
+    def test_low_confidence_on_one_tiff_page_blocks_whole_batch_and_keeps_evidence(self):
+        data,evidence=image_fixture(multipage_tiff=True)
+        lines=list(evidence.lines)
+        target=next(i for i,line in enumerate(lines)
+            if line.page_number==2 and line.text.startswith('Saldo final $120.80'))
+        lines[target]=replace(lines[target],confidence=Decimal('72'))
+        evidence=replace(evidence,lines=tuple(lines))
+        with patch('finanzas.imaging.LocalOcr',return_value=FixedEngine(evidence)):
+            with Inbox(self.path) as inbox:
+                doc=inbox.upload(data,'plata-ocr-baja-una-pagina-ficticio.tiff')
+        plan=self.book.preview(doc['id'])
+        self.assertFalse(plan['can_confirm'])
+        self.assertTrue(any('Confianza OCR insuficiente' in issue for issue in plan['issues']))
+        self.assertEqual(plan['ocr_evidence']['page_count'],3)
+        self.assertEqual({line['page_number'] for line in plan['ocr_evidence']['lines']},{1,2,3})
+        weak=next(line for line in plan['ocr_evidence']['lines'] if line['id']==lines[target].id)
+        self.assertEqual(weak['confidence'],'72')
+        self.assertEqual(self.book.summary()['documents'],0)
+        self.assertEqual(self.book.store.load_ledger().movements,())
+
     def test_multipage_tiff_imports_all_pages_with_page_specific_evidence(self):
         doc=self.upload(multipage_tiff=True)
         self.assertEqual(doc['result']['ocr']['page_count'],3)
