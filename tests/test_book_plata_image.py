@@ -101,7 +101,7 @@ class PlataImageBookTests(unittest.TestCase):
             with Inbox(self.path) as inbox:
                 doc=inbox.upload(data,'plata-pagina-en-blanco-ficticia.tiff')
         self.assertEqual(doc['result']['ocr']['page_count'],3)
-        self.assertEqual(doc['sha256'],sha256(data).hexdigest())
+        self.assertEqual(doc['id'],sha256(data).hexdigest())
         self.assertEqual({line['page_number'] for line in doc['result']['ocr']['lines']},{1,3})
         plan=self.book.preview(doc['id'])
         self.assertFalse(plan['can_confirm'])
