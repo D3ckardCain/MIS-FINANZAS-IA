@@ -1,3 +1,9 @@
+## Continuidad vigente — 2026-12-05
+
+- GitHub `main` verificado en `a13e7583f45e71b7008db03607fac1819df1fbcb`; PR #72 Plata multi-CLABE y PR #73 BanCoppel imagen ya están integrados. Issue #70 permanece abierto para formatos y evidencias fuera de cobertura.
+- Nuevo ajuste Plata sobre saldos reportados: el lector conserva saldos de resumen con tasa/rendimiento ausente o ambiguo como observación documental con localizador; el panel los marca no confirmados y mantiene el bloqueo de cualquier diferencia. 48 pruebas financieras Plata/intake y Chrome desktop/móvil aprobaron con fixtures ficticios; suite completa, Tesseract local de este worktree y Actions del nuevo SHA aún pendientes.
+- El worktree `codex/plata-identical-rate-20261205` se conserva con sus cambios rastreados previos; no se sincroniza ni se usa como base de publicación. El incremento limpio se publica desde `main`.
+
 ## Estado vigente — 2026-12-06
 
 - Base remota verificada: `main` `1096b9827cbdddc01146a6cbce2d6e14d5552b4b` (PR #71 integrado). Rama remota de trabajo: `codex/plata-multi-clabe-image-20261206`, creada exactamente desde esa base. Issue #70 sigue abierto.
