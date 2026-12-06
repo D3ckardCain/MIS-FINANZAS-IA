@@ -73,6 +73,34 @@ def image_fixture(*, lane="debit", low_confidence=False, final="110.00", broken_
     return raw,FixedEngine()
 
 
+def multipage_tiff_fixture(*, lane="debit", missing_second_header=False):
+    """Original TIFF de dos páginas con OCR sintético ligado a página y línea."""
+    from dataclasses import replace
+    data,engine=image_fixture(lane=lane);base=engine.read(data);source=list(base.lines)
+    header_index=next(i for i,line in enumerate(source) if line.text.startswith("Fecha"))
+    movement_indices=[i for i,line in enumerate(source) if re.match(r"^\s*\d{2}/\d{2}/\d{2}\s",line.text)]
+    if len(movement_indices)<2: raise AssertionError("La fixture requiere dos movimientos")
+    split=movement_indices[1];first=source[:split];second=source[header_index:header_index+1]+source[split:]
+    if missing_second_header: second=second[1:]
+    def physical(lines,page_number):
+        result=[]
+        for local,line in enumerate(lines,1):
+            words=tuple(dict(word,box=(word["box"][0],24+local*50,word["box"][2],word["box"][3])) for word in line.words)
+            result.append(replace(line,id=f"{base.document_id}:p{page_number}:l{local}",page_number=page_number,
+                box=(20,24+local*50,2500,32),words=words))
+        return result
+    lines=tuple(physical(first,1)+physical(second,2))
+    page1=Image.new("RGB",(2600,1400),"white");page2=Image.new("RGB",(2600,1400),"white")
+    output=BytesIO();page1.save(output,format="TIFF",save_all=True,append_images=[page2])
+    raw=output.getvalue();identifier=sha256(raw).hexdigest()
+    evidence=replace(base,document_id=identifier,original_size=page1.size,working_size=page1.size,image_format="TIFF",lines=lines,page_count=2)
+    class FixedEngine:
+        def read(self,content):
+            if sha256(content).hexdigest()!=identifier:raise AssertionError("Cambió el original TIFF sintético")
+            return evidence
+    return raw,FixedEngine()
+
+
 class OpenbankImageTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
@@ -105,6 +133,26 @@ class OpenbankImageTests(unittest.TestCase):
             saved=reopened.preview(doc["id"])
             self.assertEqual(saved["status"],"imported")
             self.assertEqual(saved["ocr_evidence"],plan["ocr_evidence"])
+
+    def test_openbank_multipage_tiff_retains_physical_page_evidence_and_confirms(self):
+        data,engine=multipage_tiff_fixture()
+        with Inbox(self.path) as inbox: doc=inbox.upload(data,"Openbank TIFF ficticio.tiff",institution="openbank",engine=engine)
+        with FinancialBook(self.path) as book:
+            plan=book.preview(doc["id"]);self.assertTrue(plan["can_confirm"],plan["issues"])
+            self.assertEqual({move["ocr_evidence"]["page_number"] for move in plan["movements"]},{1,2})
+            self.assertTrue(all("página "+str(move["ocr_evidence"]["page_number"]) in move["evidence"]["locator"] for move in plan["movements"]))
+            confirmed=book.confirm(doc["id"],revision=plan["revision"],plan_hash=plan["plan_hash"])
+            self.assertEqual(confirmed["status"],"imported")
+            with FinancialBook(self.path) as reopened:
+                self.assertEqual(reopened.preview(doc["id"])["ocr_evidence"],plan["ocr_evidence"])
+
+    def test_multipage_openbank_tiff_without_header_on_movement_page_stays_pending(self):
+        data,engine=multipage_tiff_fixture(missing_second_header=True)
+        with Inbox(self.path) as inbox: doc=inbox.upload(data,"Openbank TIFF incompleto ficticio.tiff",institution="openbank",engine=engine)
+        with FinancialBook(self.path) as book:
+            plan=book.preview(doc["id"]);self.assertFalse(plan["can_confirm"])
+            self.assertTrue(any("Falta encabezado" in issue for issue in plan["issues"]))
+            self.assertEqual(book.store.load_ledger().movements,())
 
     def test_complete_investment_image_uses_the_same_identity_and_reconciliation(self):
         book,doc=self.prepare(lane="investments")
