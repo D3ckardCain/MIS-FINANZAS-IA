@@ -1,3 +1,9 @@
+## 2026-12-06 — Límite de páginas TIFF (PR #79)
+
+- PR #79 integrado por squash como `3587f15a9f0c1630d4006273ec8f305db535ba67`, HEAD validado `f515471216e4cc6691c6fb7f59b3648f30f85ee3`.
+- Se prueba con cuadros TIFF pequeños: 20 páginas recorren OCR; 21 se rechazan antes de invocarlo.
+- Actions #386, intento 2: **901 pruebas aprobadas**, JavaScript y suite Chrome completa. El primer intento tuvo un fixture TSV mal escapado; corregido y confirmado por el rerun del mismo SHA. El hilo P1 fue respondido y resuelto; Codex Review del HEAD final sin hallazgos.
+- Issue #70 sigue abierto para imágenes parciales/ambiguas, otros layouts y TIFF multipágina en instituciones no cubiertas. Checkout local divergente preservado.
 ## 2026-12-06 — Página TIFF vacía durante OCR Plata (PR #78)
 
 - PR #78 se integró por squash como `44b79e7041ee96449582214c16d55427d2db6390`, desde HEAD validado `40da78be972e837deac46501e8f292bed622841f`.
