@@ -1,9 +1,9 @@
 ## Continuidad vigente — 2026-12-06
 
-- GitHub `main` verificado en `d325740322180a4614b50d6b7896fb086e9332d7`, integración de PR #74. Actions #352 aprobó suite completa y smokes Chrome del workflow para HEAD `dceb51ebf0c7253b5b8e31e909d78ab374995d26`; revisión automática completada sin hallazgos. Issue #70 continúa abierto.
-- El PR #74 muestra cifras publicadas no confirmadas cuando hay conflictos y mantiene el bloqueo. El siguiente ajuste separa la tasa bruta (informativa) del control monetario: tasa ausente/ambigua permanece desconocida, sin estimación, pero puede permitir importar filas solo si la conciliación financiera y evidencias requeridas pasan. Rendimiento bruto no publicado, incertidumbre OCR y diferencias siguen bloqueando.
-- Rama remota `codex/plata-rate-advisory-20261206` creada desde `d325740322180a4614b50d6b7896fb086e9332d7`; PR #75 abierto y vinculado al issue #70. Implementación, documentación y regresiones publicadas. Actions y revisión del HEAD final pendientes; el checkout local divergente no se usó para validar.
-- Se conserva intacto el worktree local `codex/plata-identical-rate-20261205`, HEAD `b670c159c644ef44c77fd0f3bce08ebf798bf3f5`; contiene cambios rastreados previos y no se usa como base ni se sincroniza.
+- GitHub `main` verificado en `7b8cbe0bb0726c377bcb20eca193ae46dcca31f4`, integración de PR #75. Actions #357, intento 2, aprobó suite y Chrome para HEAD exacto `10f958c71bda2c1cf19fb2c70012ceab0537afd9`; revisión Codex del mismo SHA sin hallazgos ni hilos abiertos. Issue #70 permanece abierto.
+- La tasa bruta anual Plata es informativa: falta/conflicto se conserva como desconocido con aviso; no genera estimación ni bloquea si movimientos, rendimiento bruto publicado, evidencia y saldos concilian. Rendimiento bruto ausente/ambiguo y cualquier diferencia monetaria siguen bloqueando.
+- Siguiente incremento en rama remota `codex/plata-multipage-tiff-ocr-20261206`, creada exactamente desde `7b8cbe0bb0726c377bcb20eca193ae46dcca31f4`: OCR local de TIFF multipágina para Plata, con página y línea ligadas a cada evidencia; otras instituciones seguirán pendientes para este formato.
+- El worktree local `codex/plata-identical-rate-20261205`, HEAD `b670c159c644ef44c77fd0f3bce08ebf798bf3f5`, conserva cambios rastreados y nuevos archivos previos. Se mantiene intacto y fuera de la base de publicación.
 
 ## Continuidad vigente — 2026-12-05
 
