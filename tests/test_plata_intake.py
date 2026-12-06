@@ -20,6 +20,10 @@ class PlataIntakeTests(unittest.TestCase):
         self.assertEqual([product['summary']['final'] for product in products],['120.80','61.00'])
         self.assertEqual([len(product['rows']) for product in products],[4,2])
         self.assertEqual(data['aggregate']['final'],'181.80')
+        debit=result['views']['debit']['data']
+        self.assertNotIn('investment_accounts',debit)
+        self.assertNotIn('products',debit)
+        self.assertEqual(len(debit['rows']),2)
 
     def test_multiple_savings_image_preview_keeps_account_views_separate(self):
         pages=[page.replace('01 may 2026','30 abr 2026') for page in source_multiple_savings()[:3]]
@@ -32,6 +36,10 @@ class PlataIntakeTests(unittest.TestCase):
         self.assertEqual([len(product['rows']) for product in data['products']],[4,2])
         self.assertEqual(data['aggregate']['final'],'181.80')
         self.assertTrue(data['evidence']['lines'])
+        debit=result['views']['debit']['data']
+        self.assertNotIn('investment_accounts',debit)
+        self.assertNotIn('products',debit)
+        self.assertEqual(len(debit['rows']),2)
 
 
 if __name__=='__main__':unittest.main()
