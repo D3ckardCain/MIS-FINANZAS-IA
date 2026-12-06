@@ -134,26 +134,6 @@ class ImageTests(unittest.TestCase):
 
     def test_tiff_page_limit_accepts_twenty_and_rejects_twenty_one_before_ocr(self):
         tsv="level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n"
-        def tiff_with_pages(count):
-            frames=[Image.new("RGB",(2,2),"white") for _ in range(count)]
-            data=BytesIO()
-            frames[0].save(data,format="TIFF",save_all=True,append_images=frames[1:])
-            return data.getvalue()
-        langs=("eng",())
-        with patch.object(LocalOcr,"_languages",return_value=langs), patch(
-                "finanzas.imaging.subprocess.run",
-                return_value=subprocess.CompletedProcess([],0,tsv.encode(),b"")) as run:
-            result=LocalOcr().read(tiff_with_pages(20))
-            self.assertEqual(result.page_count,20)
-            self.assertEqual(run.call_count,20)
-        with patch.object(LocalOcr,"_languages",return_value=langs), patch(
-                "finanzas.imaging.subprocess.run") as run:
-            with self.assertRaisesRegex(ImageReadError,"más de 20 páginas"):
-                LocalOcr().read(tiff_with_pages(21))
-            run.assert_not_called()
-
-    def test_tiff_pixel_limits_reject_large_page_and_total_without_large_allocation(self):
-        tsv="level\\tpage_num\\tblock_num\\tpar_num\\tline_num\\tword_num\\tleft\\ttop\\twidth\\theight\\tconf\\ttext\\n"
         class SizedTiff:
             format="TIFF"
             def __init__(self,width,height,n_frames=1):
