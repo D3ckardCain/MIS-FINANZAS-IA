@@ -2,7 +2,7 @@
 
 ## Flujo
 
-1. Carga una imagen completa de **Cuenta Débito Open Light** o de **Apartado Open**.
+1. Carga una imagen completa de **Cuenta Débito Open Light** o de **Apartado Open**. Se admite PNG/JPEG/WebP/BMP de una página y TIFF multipágina (hasta 20 páginas).
 2. La aplicación ejecuta Tesseract local, muestra el original y prepara un plan financiero ligado a su SHA-256 y a la revisión del documento.
 3. Revisa período, identidad, saldo inicial/final, totales publicados, movimientos, columnas OCR y advertencias. Cada movimiento conserva su texto, coordenadas y confianza; las cifras del resumen conservan su línea OCR.
 4. Confirma solo si el plan concilia y corresponde a la imagen revisada. La confirmación transaccional registra movimientos, evidencia y auditoría; reintentar el mismo plan no duplica operaciones.
@@ -12,7 +12,8 @@ Una imagen solo puede contener una de las dos vistas. Si aparece Cuenta Débito,
 ## Criterios de aceptación
 
 - El OCR local conserva el original, su hash, formato, tamaño, orientación, idioma, líneas, palabras, coordenadas y confianza.
-- Las posiciones del encabezado **Concepto / Depósito / Retiro / Saldo** determinan las columnas. No se asignan importes por orden supuesto.
+- Las posiciones del encabezado **Concepto / Depósito / Retiro / Saldo** determinan las columnas por página física. Toda página con movimientos debe incluir un encabezado completo; no se reutilizan coordenadas de otra página.
+- Las filas conservan número de página y línea física OCR en el plan y en la auditoría.
 - Se vuelve a usar el lector Openbank para validar identidad, período, cada saldo, totales publicados y conceptos. El saldo no se ajusta para cuadrar.
 - Cada línea debe tener confianza OCR de al menos 85. Los importes publicados de resumen y tasa requieren evidencia OCR única y coincidente.
 - El plan no escribe en el libro. Confirmar exige la revisión y el hash exactos, preserva evidencias y es atómico, idempotente y reabrible.
@@ -38,6 +39,6 @@ Las pruebas crean estados ficticios y revisan débito, Apartado, importación HT
 
 ## Límites
 
-Se admite una sola imagen completa y un solo período por original. No se combinan recortes, varias páginas ni documentos; no se corrige perspectiva. La prueba con Tesseract usa un estado sintético y no certifica todos los diseños, cámaras, reflejos o calidades de captura. El OCR no sustituye la revisión humana del original. Impuestos, retenciones o comisiones no nulos y conceptos desconocidos siguen bloqueados mientras el lector PDF no los soporte con detalle.
+Se admite un solo período y una sola vista por original. TIFF puede contener hasta 20 páginas; cada página con movimientos requiere su propio encabezado de columnas completo y coordenadas legibles. Otras instituciones aún no pasan la barrera de seguridad TIFF multipágina. No se combinan documentos ni se corrige perspectiva. La prueba con Tesseract usa un estado sintético y no certifica todos los diseños, cámaras, reflejos o calidades de captura. El OCR no sustituye la revisión humana del original. Impuestos, retenciones o comisiones no nulos y conceptos desconocidos siguen bloqueados mientras el lector PDF no los soporte con detalle.
 
 No subir estados, capturas, nombres de archivo personales ni datos reales al repositorio o a los issues. Las capturas del ensayo Chrome son sintéticas y no forman parte del cambio.
