@@ -1,5 +1,13 @@
 ## 2026-12-03 — Verificación visual de tasas históricas
 
+## 2026-12-06 — Tasa Plata informativa sin bloquear movimientos conciliados
+
+- Separa la tasa bruta de los movimientos monetarios: ausencia o contradicción queda como desconocida, con aviso y sin estimación; no detiene una importación cuyo saldo, filas, rendimiento bruto publicado, retención, evidencia y agregado concilian exactamente.
+- Mantiene bloqueantes el rendimiento bruto ausente/ambiguo, conflictos monetarios entre resúmenes, líneas sin mapeo, OCR bajo umbral, falta de evidencia monetaria y diferencias. El comportamiento aplica a PDF e imagen; los originales y evidencias OCR se preservan.
+- Añade regresiones para tasas repetidas iguales/distintas, resúmenes repetidos con diferencia solo de tasa, rendimiento bruto faltante, confirmación HTTP y OCR, además de aceptación Chrome móvil/escritorio.
+- Base de trabajo publicada por API desde `main` `d325740322180a4614b50d6b7896fb086e9332d7`, sin tocar el worktree sucio. Validación local y Actions del SHA final pendientes.
+
+
 - PR #22 está integrado en GitHub `main` como `f77ff8fc775e7c52aae1740007c9598c0d10eb3c`; Actions #166 y revisión Codex aprobaron el HEAD exacto `627693d1100113dc61a542ab3ac101c766cf6eb4` sin hallazgos. El checkout local permanece en `867533a5cc7959da86119884c7c11fde3cc4d47c`; no se desarrolló sobre esas refs desactualizadas.
 - Se añade un smoke de Chrome para la ficha SuperTasas fechada: 12 condiciones, segmentos persona física/moral, vigencia abril de 2026, páginas oficiales 15/16 y ajuste escritorio/móvil sin desbordamiento. El fixture usa una base temporal vacía; ninguna cuenta queda asociada a la tasa.
 - Verificación local: `python -m unittest discover -v` **805/805** con Python 3.11.9 del `.venv`, Tesseract 5.5.5/Leptonica 1.87.0 e idiomas `eng`/`spa`; `tests.test_rate_conditions` **7/7**; Chrome smoke escritorio/móvil aprobado; `node --check` y `py_compile` aprobados. PATH, `TESSDATA_PREFIX` y `FINANZAS_TEST_PYTHON` se establecieron solo durante las pruebas y se restauraron.
