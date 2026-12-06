@@ -68,7 +68,7 @@ def _ocr_summary_citations(lines,span,summary,*,aggregate=False):
             return
         index,line=matches[0]
         citations[label]=dict(line=index+1,id=line.get('id'),text=line.get('text'),
-            confidence=line.get('confidence'),box=line.get('box'))
+            confidence=line.get('confidence'),box=line.get('box'),page_number=line.get('page_number',1))
     for label,field in (
         ('Saldo anterior','initial'),('Saldo final','final'),('Depósitos y rendimientos','deposits_and_income'),
         ('Retiros','withdrawals_printed'),('Comisiones','commissions_printed'),('IVA retenido','vat_withheld_printed'),
@@ -105,10 +105,26 @@ def prepare(book,doc,content):
             return plan,()
         if source.get('issues'):
             plan['issues'].extend(source['issues'])
+        try:page_count=int(source.get('page_count',1))
+        except (TypeError,ValueError):page_count=0
+        if not 1<=page_count<=20:
+            plan['issues'].append('Cantidad de páginas OCR Plata ausente o fuera de rango.')
+            return plan,()
+        ocr_page_lines=[[] for _ in range(page_count)]
+        for line in ocr_lines:
+            try:page_number=int(line.get('page_number',1))
+            except (TypeError,ValueError):
+                plan['issues'].append('Página OCR inválida en la imagen Plata.')
+                continue
+            if not 1<=page_number<=page_count:
+                plan['issues'].append('Página OCR fuera de rango en la imagen Plata.')
+                continue
+            ocr_page_lines[page_number-1].append(line)
+        if any('Página OCR' in issue for issue in plan['issues']):return plan,()
         plan['ocr_evidence']={'original_id':doc['id'],'image_format':source.get('image_format'),
             'original_size':source.get('original_size'),'working_size':source.get('working_size'),
             'orientation_applied':source.get('orientation_applied'),'languages':source.get('languages'),
-            'issues':source.get('issues',[]),'lines':ocr_lines}
+            'page_count':source.get('page_count',1),'issues':source.get('issues',[]),'lines':ocr_lines}
         for line in ocr_lines:
             try:confidence=Decimal(str(line['confidence']))
             except (KeyError,InvalidOperation,TypeError):
@@ -123,13 +139,16 @@ def prepare(book,doc,content):
             return plan,()
     try:
         if is_image:
-            preview=PlataReader().read_pages(['\n'.join(line.get('text','') for line in ocr_lines)],doc['id'],ocr=True)
+            page_texts=['\n'.join(line.get('text','') for line in page) for page in ocr_page_lines]
+            preview=PlataReader().read_pages(page_texts,doc['id'],ocr=True)
         else:preview=PlataReader().read_pdf(content)
     except ValueError as error:
         plan['issues'].append(str(error));return plan,()
     ocr_by_line={};ocr_summary_spans={};ocr_total_spans=[]
     if is_image:
-        ocr_by_line={index:line for index,line in enumerate(ocr_lines,1)}
+        ocr_by_line={(page_number,line_number):line
+            for page_number,page in enumerate(ocr_page_lines,1)
+            for line_number,line in enumerate(page,1)}
         ocr_summary_spans,ocr_total_spans=_ocr_summary_blocks(ocr_lines)
         if len(ocr_total_spans)!=1:
             plan['issues'].append('Total Plata requiere un bloque OCR único y revisable.')
@@ -212,10 +231,10 @@ def prepare(book,doc,content):
                 operation_date=str(row.operation_date),posting_date=str(row.posting_date),reference=row.reference,
                 outside_period=row.outside_period)
             if is_image:
-                line=ocr_by_line.get(row.line)
+                line=ocr_by_line.get((row.page,row.line))
                 if line is None:
                     plan['issues'].append('Falta vínculo entre movimiento Plata y línea OCR '+locator+'.')
-                else:movement_plan['ocr_evidence']={key:line.get(key) for key in ('id','text','confidence','box')}
+                else:movement_plan['ocr_evidence']={key:line.get(key) for key in ('id','text','confidence','box','page_number')}
             plan['movements'].append(movement_plan)
         if not any(m.kind==Kind.WITHHOLDING and m.account==account for m in movements):
             if summary.isr_withheld_printed==0:
