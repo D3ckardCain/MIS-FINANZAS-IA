@@ -90,7 +90,11 @@ def multipage_tiff_fixture(*, lane="debit", missing_second_header=False):
                 box=(20,24+local*50,2500,32),words=words))
         return result
     lines=tuple(physical(first,1)+physical(second,2))
-    font=ImageFont.truetype("DejaVuSansMono.ttf",20)
+    font=None
+    for candidate in ("DejaVuSansMono.ttf","C:/Windows/Fonts/consola.ttf","C:/Windows/Fonts/arial.ttf"):
+        try: font=ImageFont.truetype(candidate,20);break
+        except OSError: continue
+    if font is None: font=ImageFont.load_default()
     def render(lines):
         image=Image.new("RGB",(2600,1400),"white");draw=ImageDraw.Draw(image)
         for index,line in enumerate(lines):draw.text((20,20+index*28),line.text,font=font,fill="black")
