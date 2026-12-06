@@ -163,6 +163,7 @@ class ImageTests(unittest.TestCase):
             def __exit__(self,*args): self.frame.close()
             def seek(self,index): pass
             def load(self): self.frame.load()
+            def copy(self): return self
             def getexif(self): return {}
             @property
             def size(self): return self.frame.size
