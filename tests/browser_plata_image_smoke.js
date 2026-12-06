@@ -33,12 +33,15 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     assert.match(await ev('current.filename'),/varias cuentas/i);
     await until('busy===false');await ev('document.querySelector("#prepare").click()');await until('financialPlan?.can_confirm===true&&!document.querySelector("#confirm").hidden');
     const plan=await ev('financialPlan');assert.equal(plan.source_format,'image_ocr');assert.equal(plan.periods.length,3);
+    assert.equal(plan.ocr_evidence.page_count,3);assert.deepEqual([...new Set(plan.ocr_evidence.lines.map(line=>line.page_number))],[1,2,3]);
     const savings=plan.periods.filter(p=>p.lane==='investments');assert.equal(savings.length,2);
     assert.equal(new Set(savings.map(p=>p.account_fingerprint)).size,2);
     assert.deepEqual(savings.map(p=>p.final).sort(),['120.80','61.00']);
     assert.equal(plan.aggregate_ocr_evidence['Saldo final'].text,'Saldo final $181.80');
     assert.ok(plan.movements.every(m=>m.ocr_evidence?.id&&m.ocr_evidence?.text));
     assert.ok(plan.periods.every(p=>p.ocr_summary_evidence?.['Saldo final']?.id));
+    assert.ok(plan.periods.every(p=>p.ocr_summary_evidence?.['Saldo final']?.page_number===2));
+    assert.ok(plan.movements.every(m=>m.ocr_evidence?.page_number===3));
     const multiEvidence=await ev('[...document.querySelectorAll("#financial-plan details summary")].map(x=>x.textContent).join("|")');assert.match(multiEvidence,/evidencia OCR/i);
     const multiOriginal=await ev(`fetch(document.querySelector('#financial-plan details a').href).then(r=>({type:r.headers.get('content-type'),ok:r.ok}))`);assert.equal(multiOriginal.ok,true);assert.match(multiOriginal.type,/^image\//);
     assert.ok(await ev('document.documentElement.scrollWidth<=innerWidth'),'La revisión multi-CLABE desktop desborda el ancho');
@@ -50,7 +53,7 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     fs.writeFileSync('artifacts/plata-image-mobile.png',Buffer.from((await cmd('Page.captureScreenshot',{format:'png'})).data,'base64'));
     await ev('document.querySelector("#confirm").click()');await until('financialPlan?.status==="imported"');
     const multiAudit=await ev(`fetch('/api/documents/${setup.id}/confirmed').then(r=>r.json())`);
-    assert.equal(multiAudit.audit_only,true);assert.ok(multiAudit.ocr_evidence?.lines?.length);assert.equal(multiAudit.periods.length,3);
+    assert.equal(multiAudit.audit_only,true);assert.ok(multiAudit.ocr_evidence?.lines?.length);assert.equal(multiAudit.periods.length,3);assert.equal(multiAudit.ocr_evidence.page_count,3);
     assert.equal(await ev('document.querySelector("#confirm").hidden'),true);
     const pendingId=await ev("state.documents.find(x=>x.filename==='Plata tasa ambigua ficticio.pdf').id");
     await ev("openDocument("+JSON.stringify(pendingId)+")");
