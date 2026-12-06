@@ -40,16 +40,40 @@ class FinancialBook:
                 document_id TEXT NOT NULL REFERENCES documents(id), lane TEXT NOT NULL,
                 account TEXT NOT NULL, unit TEXT NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL,
                 initial TEXT NOT NULL, final TEXT NOT NULL,
-                PRIMARY KEY(document_id,lane)
+                PRIMARY KEY(document_id,lane,account)
             );
         ''')
+        self._migrate_book_periods_key()
+
+    def _migrate_book_periods_key(self):
+        info=self.db.execute('PRAGMA table_info(book_periods)').fetchall()
+        primary_key=tuple(row[1] for row in sorted((row for row in info if row[5]),key=lambda row:row[5]))
+        expected=('document_id','lane','account')
+        if primary_key==expected:return
+        self.db.execute('BEGIN IMMEDIATE')
+        try:
+            self.db.execute('''CREATE TABLE book_periods_new (
+                document_id TEXT NOT NULL REFERENCES documents(id), lane TEXT NOT NULL,
+                account TEXT NOT NULL, unit TEXT NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL,
+                initial TEXT NOT NULL, final TEXT NOT NULL,
+                PRIMARY KEY(document_id,lane,account)
+            )''')
+            self.db.execute('''INSERT INTO book_periods_new
+                (document_id,lane,account,unit,start,end,initial,final)
+                SELECT document_id,lane,account,unit,start,end,initial,final FROM book_periods''')
+            self.db.execute('DROP TABLE book_periods')
+            self.db.execute('ALTER TABLE book_periods_new RENAME TO book_periods')
+            self.db.execute('COMMIT')
+        except Exception:
+            self.db.execute('ROLLBACK')
+            raise
 
     def close(self): self.store.close()
     def __enter__(self): return self
     def __exit__(self, *args): self.close()
 
     def _state_hash(self):
-        return _hash(dict(periods=self.db.execute('SELECT * FROM book_periods ORDER BY document_id,lane').fetchall(),
+        return _hash(dict(periods=self.db.execute('SELECT * FROM book_periods ORDER BY document_id,lane,account').fetchall(),
             revisions=self.db.execute('SELECT movement_id,version,payload FROM revisions ORDER BY seq').fetchall()))
 
     def _existing(self, identifier):
@@ -613,7 +637,7 @@ class FinancialBook:
             charge_kinds=(Kind.FEE,Kind.FEE_REFUND,Kind.VAT_PAID,Kind.VAT_REFUND) if institution=='plata' else (Kind.FEE,Kind.FEE_REFUND)
             accounts.append(dict(account=account,institution=institution,lane=display_lane,unit=unit,shared_account=institution in ('mifel','didi'),
                 custodian='alpaca' if source_profile=='alpaca' else None,
-                portfolio=next((p.get('product_name') for b in batches for p in b.get('periods',[]) if p.get('account')==account and p.get('product_name')),None) if institution in ('nu','fondeadora') else 'Acciones USD' if source_profile=='alpaca' else 'Fondos MXN' if institution=='fintual' else None,
+                portfolio=next((p.get('product_name') for b in batches for p in b.get('periods',[]) if p.get('account')==account and p.get('product_name')),None) if institution in ('nu','fondeadora','plata') else 'Acciones USD' if source_profile=='alpaca' else 'Fondos MXN' if institution=='fintual' else None,
                 role=('cajitas_aggregate' if lane=='investments' else 'cajita' if lane.startswith('investments:') else 'collateral' if lane=='guarantee' else None) if institution=='nu' else 'transit' if institution=='bancoppel' else 'fund_cash' if institution in ('fintual','alpaca','cetesdirecto') else None,
                 first_period=periods[0][0],through=periods[-1][1],closing=periods[-1][3],
                 periods=len(periods),gaps=gaps,

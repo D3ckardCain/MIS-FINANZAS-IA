@@ -5,6 +5,7 @@ La aplicación prepara automáticamente el plan de ambos productos al abrir un P
 | Evidencia | Tratamiento financiero |
 | --- | --- |
 | Cuenta y ahorro con CLABE diferentes | Dos cuentas y dos períodos; el agregado sirve únicamente de control |
+| Varias cuentas Ahorro Flexible | Cada CLABE es una cuenta separada. Cada resumen debe tener su propia sección de movimientos, conciliar individualmente y cuadrar con el agregado. Falta de sección o conflicto deja el documento pendiente. |
 | Cashback abonado | Aportación con origen cashback, una sola vez |
 | Pareja explícita candidata entre débito y ahorro | Se muestran ambas filas y evidencias; al importar quedan como movimientos con origen pendiente, sin vínculo automático |
 | SPEI sin contrapartida acreditada | Aportación/reducción con origen pendiente, sin presumir capital externo |
@@ -37,10 +38,12 @@ Sin servicios ni dependencias nuevas: este procesamiento funciona localmente y s
 
 La vista de cobertura agrupa productos Plata bajo la misma institución y cuenta cada período solo tras confirmación. La aceptación Chrome usa dos estados sintéticos consecutivos (abril y mayo de 2026), verifica las dos cuentas/productos, cuatro enlaces de evidencia y el rango temporal, y abre el PDF de abril desde la cobertura. Se ejecuta en escritorio y móvil, sin estados personales.
 
-Reproducción en Windows PowerShell con Chrome y el entorno local ya preparado:
+Los estados PDF con varias cuentas Ahorro Flexible se importan como cuentas distintas mediante su CLABE y su nombre de producto. El resumen de cada CLABE necesita movimientos explícitos y conciliados; el `Total` general solo se usa como control. Los resúmenes repetidos de una CLABE deben ser idénticos. Tasas o rendimientos repetidos se aceptan solo si son exactamente iguales; conflictos y cuentas incompletas permanecen pendientes. El flujo de imagen OCR con más de una CLABE sigue pendiente hasta disponer de evidencia y mapeo por cuenta en ese camino.
 
-`$env:FINANZAS_TEST_PYTHON = ".venv\Scripts\python.exe"; node tests/browser_coverage_smoke.js plata`
+Al abrir el original desde el archivo, la vista de inversiones muestra una tabla por producto/cuenta. Expande cada fila para revisar su resumen y sus movimientos correspondientes; el total agregado aparece separado como control y nunca sustituye la evidencia individual.
 
-En Linux/macOS:
+La aceptación sintética revisa tres cuentas desde un solo original, evidencia individual y el plan en escritorio y móvil. Para reproducirla, inicia la aplicación local con el entorno gratuito del proyecto, carga un documento sintético completo de varias cuentas, compara cada cuenta con su detalle y el agregado, y revisa evidencia y cobertura en ambos tamaños de pantalla.
 
-`FINANZAS_TEST_PYTHON=.venv/bin/python node tests/browser_coverage_smoke.js plata`
+Para OCR real, el entorno de referencia usó Tesseract 5.4.0/Leptonica 1.84.1, Pillow 13.0.0, pypdf 6.10.0 y el modelo español oficial `tessdata_fast` con SHA-256 `6f2e04d02774a18f01bed44b1111f2cd7f3ba7ac9dc4373cd3f898a40ea6b464`. La suite de OCR requiere los idiomas `eng`, `spa`, `osd` y la configuración TSV de Tesseract, instalados localmente. El motor, sus idiomas y las dependencias gratuitas permanecen en el equipo; no se requieren servicios externos.
+
+La validación incluye lectura PDF, revisión/confirmación HTTP, regresiones de importación e idempotencia, aceptación Chrome escritorio/móvil para varias cuentas, cobertura temporal y Plata-imagen. Los documentos usados para reproducir son ficticios.

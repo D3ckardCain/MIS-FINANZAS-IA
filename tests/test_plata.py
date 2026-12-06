@@ -7,7 +7,7 @@ from finanzas.plata import PlataReader
 from finanzas.readers import reader_for,ReaderError
 from tests.test_openbank import synthetic_pdf
 
-A='111111111111111111';B='222222222222222222'
+A='111111111111111111';B='222222222222222222';C='333333333333333333'
 HEADER=f'{"Fecha de operación":<25}{"Fecha de cargo":<25}{"Descripción":<40}{"Moneda":<15}{"Tipo de Cambio":<15}{"Referencia":<17}Monto'
 
 
@@ -65,10 +65,130 @@ Saldo final $120.80
     return [debit,savings,movements,annex]
 
 
+def source_multiple_savings():
+    pages=source()
+    product,aggregate=pages[1].split('Total\n',1)
+    second=f'''Variación de saldo mensual Ahorro Flexible
+Ahorro Flexible CLABE: {C}
+Saldo anterior $50.00
+Retiros $0.00
+Comisiones $0.00
+IVA retenido $0.00
+Depósitos y rendimientos $11.00
+ISR retenido $0.00
+Saldo final $61.00
+Tasa bruta de interés 10%
+Rendimientos $1.00
+Variación de saldo mensual
+'''
+    aggregate=(aggregate.replace('Saldo anterior $100.00','Saldo anterior $150.00',1)
+        .replace('Depósitos y rendimientos $31.00','Depósitos y rendimientos $42.00',1)
+        .replace('Saldo final $120.80','Saldo final $181.80',1))
+    pages[1]=product+second+'Total\n'+aggregate
+    pages[2]+=f'''Movimientos de Ahorro Flexible CLABE: {C}
+{HEADER}
+'''+row('20 abr 2026','20 abr 2026','Pago por transferencia SPEI','$10.00')+'\n'+row(
+        '20 abr 2026','20 abr 2026','Rendimientos','$1.00')+'\n'
+    return pages
+
+
 def read(pages=None,lane='investments'):return PlataReader(lane).read_pages(pages or source(),'fictitious')
 
 
 class PlataTests(unittest.TestCase):
+    def test_multiple_savings_accounts_remain_distinct_and_reconcile(self):
+        result=read(source_multiple_savings())
+        self.assertEqual(len(result.investment_accounts),2)
+        self.assertEqual(len({p.account_fingerprint for p in result.investment_accounts}),2)
+        self.assertTrue(result.summary_reconciled,result.issues)
+        self.assertEqual([p.summary.final for p in result.investment_accounts],[D('120.80'),D('61.00')])
+        self.assertEqual(sum(len(p.rows) for p in result.investment_accounts),6)
+
+    def test_multiple_savings_account_without_movement_section_stays_pending(self):
+        pages=source_multiple_savings()
+        start=pages[2].index(f'Movimientos de Ahorro Flexible CLABE: {C}')
+        pages[2]=pages[2][:start]
+        with self.assertRaisesRegex(ReaderError,'Faltan movimientos completos'):
+            read(pages)
+
+    def test_same_savings_clabe_with_conflicting_summaries_is_rejected(self):
+        pages=source()
+        _,aggregate=pages[1].split('Total\n',1)
+        duplicate=f'''Variación de saldo mensual Ahorro Flexible
+Ahorro Flexible CLABE: {B}
+Saldo anterior $100.00
+Retiros $0.00
+Comisiones $0.00
+IVA retenido $0.00
+Depósitos y rendimientos $21.00
+ISR retenido −$0.20
+Saldo final $121.80
+Tasa bruta de interés 12%
+Rendimientos $2.00
+Variación de saldo mensual
+'''
+        pages[1]=pages[1].split('Total\n',1)[0]+duplicate
+        pages.insert(2,'Total\n'+aggregate)
+        with self.assertRaisesRegex(ReaderError,'Resumen Plata repetido con datos contradictorios'):
+            read(pages)
+
+    def test_identical_repeated_rate_is_unambiguous(self):
+        pages=source()
+        pages[1]=pages[1].replace(
+            'Tasa bruta de interés 12%',
+            'Tasa bruta de interés 12%\nTasa bruta de interés 12.0%',
+            1,
+        )
+        result=read(pages)
+        self.assertTrue(result.summary_reconciled,result.issues)
+        self.assertEqual(result.summary.annual_rate_reported, D('12'))
+
+    def test_monthly_variation_is_not_parsed_as_a_second_product_summary(self):
+        pages=source()
+        historical='''Variación de saldo mensual
+Saldo anterior $200.00
+Retiros $0.00
+Comisiones $0.00
+IVA retenido $0.00
+Depósitos y rendimientos $30.00
+ISR retenido $0.00
+Saldo final $230.00
+Tasa bruta de interés 11%
+Rendimientos $30.00
+'''
+        pages[1]=pages[1].replace('Comportamiento\n',historical+'Comportamiento\n',1)
+        result=read(pages)
+        self.assertTrue(result.summary_reconciled,result.issues)
+        self.assertEqual(result.summary.annual_rate_reported,D('12'))
+        self.assertEqual(result.summary.gross_income_reported,D('2'))
+
+    def test_product_variation_and_aggregate_on_separate_pages_reconcile(self):
+        pages=source()
+        product,aggregate=pages[1].split('Total\n',1)
+        product=product.replace(
+            'Tasa bruta de interés 12%\nRendimientos $2.00\n',
+            'Tasa bruta de interés 12%\nRendimientos $2.00\n'
+            'Variación de saldo mensual\n'
+            'Tasa bruta de interés 11%\nRendimientos $30.00\n',
+            1,
+        )
+        pages[1]=product
+        pages.insert(2,'Total\n'+aggregate)
+        result=read(pages)
+        self.assertTrue(result.summary_reconciled,result.issues)
+        self.assertEqual(result.summary.gross_income_reported,D('2.00'))
+        self.assertEqual(result.aggregate.final,D('120.80'))
+
+    def test_conflicting_repeated_rates_remain_blocked(self):
+        pages=source()
+        pages[1]=pages[1].replace(
+            'Tasa bruta de interés 12%',
+            'Tasa bruta de interés 12%\nTasa bruta de interés 11%',
+            1,
+        )
+        with self.assertRaisesRegex(ReaderError,'Tasa Plata ausente/ambigua'):
+            read(pages)
+
     def test_two_products_distinct_identities_one_relationship(self):
         a=read();b=read(lane='debit')
         self.assertNotEqual(a.account_fingerprint,b.account_fingerprint)
