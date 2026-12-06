@@ -78,6 +78,19 @@ class ImageTests(unittest.TestCase):
         with self.assertRaises(ImageReadError):
             LocalOcr().read(b"not an image")
 
+    def test_multipage_tiff_stays_pending_for_other_institutions(self):
+        from finanzas.intake import analyze
+        identifier="fixture-multipage"
+        raw=ImageEvidence(identifier,(1200,200),(1200,200),False,"TIFF","eng",
+            (OcrLine("page-one","Banca Mifel",D("99"),(0,0,200,30),(),1),
+             OcrLine("page-two","Estado de cuenta",D("99"),(0,0,200,30),(),2)),(),2)
+        frames=[Image.new("RGB",(50,50),"white"),Image.new("RGB",(50,50),"white")]
+        data=BytesIO();frames[0].save(data,format="TIFF",save_all=True,append_images=frames[1:])
+        result=analyze(data.getvalue(),institution="mifel",engine=FixedEngine(raw))
+        self.assertEqual(result["status"],"pending_review")
+        self.assertTrue(all(view["status"]=="pending_review" for view in result["views"].values()))
+        self.assertTrue(any("validada solo para Plata" in issue for issue in result["issues"]))
+
     def test_all_30_statement_views_expose_image_preview_without_import(self):
         for profile in PROFILES:
             for lane in ("debit", "investments"):
@@ -119,12 +132,21 @@ class ImageTests(unittest.TestCase):
             with self.assertRaisesRegex(ImageReadError, "agotó"):
                 LocalOcr(timeout=1).read(picture(["TEST"]))
 
-    def test_multiframe_tiff_requires_separate_pages(self):
-        data = BytesIO()
-        Image.new("RGB", (50, 50), "white").save(data, format="TIFF", save_all=True,
-                                               append_images=[Image.new("RGB", (50, 50), "black")])
-        with self.assertRaisesRegex(ImageReadError, "varias imágenes"):
-            LocalOcr().read(data.getvalue())
+    def test_multipage_tiff_ocr_preserves_page_numbers_and_distinct_evidence(self):
+        frames=[]
+        for label in ("TIFF PAGE ONE TOKEN", "TIFF PAGE TWO TOKEN"):
+            with Image.open(BytesIO(picture([label]))) as page:
+                frames.append(page.copy())
+        data=BytesIO()
+        frames[0].save(data,format="TIFF",save_all=True,append_images=frames[1:])
+        result=LocalOcr(languages="eng").read(data.getvalue())
+        self.assertEqual(result.page_count,2)
+        self.assertEqual(result.image_format,"TIFF")
+        self.assertEqual({line.page_number for line in result.lines},{1,2})
+        self.assertEqual(len({line.id for line in result.lines}),len(result.lines))
+        for page_number,token in ((1,"ONE"),(2,"TWO")):
+            page_text=" ".join(line.text for line in result.lines if line.page_number==page_number)
+            self.assertIn(token,page_text.upper())
 
     def test_exif_orientation_recorded_with_coordinate_space(self):
         data = BytesIO()
