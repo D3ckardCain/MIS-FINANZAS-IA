@@ -162,6 +162,7 @@ class ImageTests(unittest.TestCase):
             def __enter__(self): return self
             def __exit__(self,*args): self.frame.close()
             def seek(self,index): pass
+            def load(self): self.frame.load()
             def getexif(self): return {}
             @property
             def size(self): return self.frame.size
