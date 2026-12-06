@@ -140,7 +140,8 @@ class OpenbankImageTests(unittest.TestCase):
         with FinancialBook(self.path) as book:
             plan=book.preview(doc["id"]);self.assertTrue(plan["can_confirm"],plan["issues"])
             self.assertEqual({move["ocr_evidence"]["page_number"] for move in plan["movements"]},{1,2})
-            self.assertTrue(all("página "+str(move["ocr_evidence"]["page_number"]) in move["evidence"]["locator"] for move in plan["movements"]))
+            citations=[(move.get("ocr_evidence",{}).get("page_number"),move.get("evidence",{}).get("locator")) for move in plan["movements"]]
+            self.assertTrue(all("página "+str(page) in locator for page,locator in citations),repr(citations))
             confirmed=book.confirm(doc["id"],revision=plan["revision"],plan_hash=plan["plan_hash"])
             self.assertEqual(confirmed["status"],"imported")
             with FinancialBook(self.path) as reopened:
