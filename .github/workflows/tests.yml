@@ -48,6 +48,9 @@ jobs:
           echo 'Chrome smoke: importación financiera BanCoppel desde imagen OCR'
           node --check tests/browser_bancoppel_image_smoke.js
           node tests/browser_bancoppel_image_smoke.js
+          echo 'Chrome smoke: importación financiera Openbank TIFF multipágina'
+          node --check tests/browser_openbank_image_smoke.js
+          node tests/browser_openbank_image_smoke.js
           echo 'Chrome smoke: Nu'
           node --check tests/browser_nu_smoke.js
           node tests/browser_nu_smoke.js
