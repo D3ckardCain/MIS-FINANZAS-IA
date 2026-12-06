@@ -1,3 +1,11 @@
+## 2026-12-06 — Regresión de OCR débil en TIFF Plata (PR #77)
+
+- PR #77 se integró por squash como `37d621f1a6fb53683ef11be1fdf4d2f6c1096dc1`, desde HEAD validado `b32969afca8f3d34d4863b294af6372342c30bce`.
+- Actions #374, segundo intento: **899 pruebas aprobadas**, JavaScript y Chrome completo; los flujos Plata de imagen OCR, períodos y varias cuentas por CLABE pasaron en escritorio/móvil. El primer intento falló en el smoke general de cobertura institucional; el segundo completó aprobado.
+- Codex Review del HEAD exacto sin hallazgos y sin hilos abiertos.
+- Nueva regresión sintética: confianza OCR 72 en una página del TIFF de tres páginas bloquea el lote completo, preserva evidencia/hash de todas las páginas y no registra documentos ni movimientos.
+- Issue #70 sigue abierto: imágenes parciales, páginas sin texto, OCR/evidencia ambigua, layouts no compatibles y multipágina de otras instituciones quedan pendientes. Checkout local divergente conservado sin cambios.
+
 ## 2026-12-06 — TIFF multipágina de Plata integrado
 
 - PR #76 se integró en `main` como `7372c3b2ec5dab2d62ebe834dbe513d9ba336e2c`; HEAD revisado `4931a5a316868b2cf4c1756c8546159422942a1b). Actions #369, intento 2, aprobó 898 pruebas, JavaScript y todos los flujos Chrome; el humo de Plata confirmó escritorio/móvil y PNG navegador por página. Codex Review del HEAD exacto sin hallazgos; ambos hilos resueltos.
