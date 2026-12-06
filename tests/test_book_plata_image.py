@@ -9,6 +9,7 @@ from unittest.mock import patch
 from io import BytesIO
 import re
 from urllib.error import HTTPError
+from urllib.request import urlopen
 from PIL import Image,ImageDraw,ImageFont
 
 from finanzas.book import FinancialBook
@@ -255,6 +256,20 @@ class PlataImageHttpTests(unittest.TestCase):
     setUp=test_intake.LocalHttpTests.setUp
     tearDown=test_intake.LocalHttpTests.tearDown
     request=test_intake.LocalHttpTests.request
+
+    def test_multipage_tiff_exposes_browser_viewable_png_per_page(self):
+        data,evidence=image_fixture(multipage_tiff=True)
+        with patch('finanzas.imaging.LocalOcr',return_value=FixedEngine(evidence)):
+            doc=self.request('/api/upload',data,raw=True,headers={'X-Filename':'plata-multipagina-ficticio.tiff'})
+        with urlopen(self.url+'/api/documents/'+doc['id']+'/image/page/2') as response:
+            rendered=response.read()
+            self.assertEqual(response.headers.get_content_type(),'image/png')
+        self.assertTrue(rendered.startswith(b'\\x89PNG\\r\\n\\x1a\\n'))
+        with Image.open(BytesIO(rendered)) as page:self.assertEqual(page.size,(1200,200))
+        with urlopen(self.url+'/api/documents/'+doc['id']+'/original') as response:
+            self.assertEqual(response.read(),data)
+        with self.assertRaises(HTTPError):
+            urlopen(self.url+'/api/documents/'+doc['id']+'/image/page/4')
 
     def test_review_and_confirm_complete_image_over_http(self):
         data,evidence=image_fixture()
