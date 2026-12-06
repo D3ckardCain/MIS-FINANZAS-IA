@@ -1,3 +1,7 @@
+## Estado vigente — 2026-12-06 — TIFF Plata: página OCR vacía
+
+PR #78 integrado por squash como `44b79e7041ee96449582214c16d55427d2db6390`. Actions #380 aprobó 900 pruebas, JavaScript y Chrome; Codex Review del HEAD exacto `40da78be972e837deac46501e8f292bed622841f` sin hallazgos y cero hilos abiertos. La regresión usa un cuadro blanco real de la fixture TIFF y OCR sin líneas en página 2; comprueba bloqueo de lote durante ingesta, hash/original y evidencia de páginas 1/3 preservados, y ningún movimiento/documento guardado. Issue #70 sigue abierto para parciales, OCR ambiguo, otros layouts y TIFF multipágina de otras instituciones.
+
 ## Estado vigente — 2026-12-06 — Regresión de OCR Plata
 
 PR #77 integrado por squash como `37d621f1a6fb53683ef11be1fdf4d2f6c1096dc1`, HEAD validado `b32969afca8f3d34d4863b294af6372342c30bce`. Actions #374 intento 2 aprobó 899 pruebas, JavaScript y Chrome completo, incluidos los flujos Plata escritorio/móvil; Codex Review limpio y cero hilos abiertos. La regresión verifica que una página con OCR 72 bloquee atómicamente un TIFF de tres páginas y conserve evidencia sin confirmar documentos/movimientos. Issue #70 continúa abierto por imágenes parciales, páginas mudas, OCR ambiguo y layouts/multipágina no soportados. Checkout local divergente intacto.
