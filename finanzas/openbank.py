@@ -207,8 +207,8 @@ class _Reader:
             text=getattr(line,"text",line.get("text","") if isinstance(line,dict) else "")
             words=getattr(line,"words",line.get("words",()) if isinstance(line,dict) else ())
             page_number=page_numbers[index]
-            if previous_page is not None and page_number!=previous_page and page_number in headers:
-                # Cierra la tabla anterior sin exigir pie ni sumar otra vista.
+            if previous_page is not None and page_number!=previous_page:
+                # Cierra la tabla anterior; la página siguiente puede ser informativa.
                 page.append("Fecha Comisiones")
             previous_page=page_number
             if page_number in headers and index==headers[page_number][0]:
