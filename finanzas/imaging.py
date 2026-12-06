@@ -209,6 +209,14 @@ def read_statement_image(content, institution, lane, *, engine=None):
             issues.extend(preview.detail_issues)
         except ValueError as error:
             issues.append("Texto OCR incompatible con el estado Hey completo: "+str(error))
+    elif institution == "plata":
+        try:
+            from .plata import PlataReader
+            preview=PlataReader(lane).read_pages([text],evidence.document_id,ocr=True)
+            issues.extend(preview.issues)
+            issues.extend(preview.detail_issues)
+        except ValueError as error:
+            issues.append("Texto OCR incompatible con el estado Plata completo: "+str(error))
     else:
         try:
             preview = reader.read_pages([text], evidence.document_id)
@@ -216,3 +224,4 @@ def read_statement_image(content, institution, lane, *, engine=None):
             issues.append("Texto OCR incompatible con el perfil; revisar contra la imagen")
     issues.append("Revisar importes, signos, fechas y campos faltantes; OCR no autoriza importación")
     return StatementImagePreview(institution, lane, evidence, detected, preview, tuple(issues))
+

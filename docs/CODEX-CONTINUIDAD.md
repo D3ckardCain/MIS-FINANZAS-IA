@@ -1,3 +1,12 @@
+## Estado vigente — 2026-12-06
+
+- Base remota verificada: `main` `1096b9827cbdddc01146a6cbce2d6e14d5552b4b` (PR #71 integrado). Rama remota de trabajo: `codex/plata-multi-clabe-image-20261206`, creada exactamente desde esa base. Issue #70 sigue abierto.
+- El incremento amplía Plata imagen para varias CLABE: el despacho OCR usa el lector financiero Plata, conserva resumen y filas por cuenta, exige citas OCR de cada total por CLABE y del bloque agregado, y concilia todas las cuentas en un plan único atómico. La prueba Chrome usa un original sintético con Plata Cuenta y dos cuentas de ahorro; el archivo, las cuentas y las evidencias se muestran separadas.
+- Validación local (Windows, procesamiento ficticio): 12/12 pruebas Plata imagen/intake; Chrome headless de Plata multi-CLABE aprobó escritorio/móvil, evidencia original, citas por cuenta, agregado, confirmación y auditoría; node --check y py_compile aprobados. Suite completa: 880 ejecutadas, 877 OK, con 2 fallos/errores dependientes de OCR Hey por confianza baja y 1 reset de conexión HTTP Fondeadora; el caso HTTP Fondeadora pasó aislado, mientras que los 2 casos Hey se reprodujeron aislados. Tesseract 5.4.0/Leptonica 1.84.1, modelos locales eng/spa/osd; Python 3.11.9, Pillow 13.0.0 y pypdf 6.10.0. Actions para el SHA final aún pendiente.
+- Límites: solo la imagen completa de un layout reconocido. OCR con confianza menor a 85, CLABE/identidad ambigua, resumen o detalle faltante, cita repetida, conflicto de tasa/rendimiento o diferencia contra el agregado permanecen pendientes. No hay inferencia de agrupaciones, tasa histórica externa, fiscalidad anual ni conversión. No se usaron ni publicaron documentos personales.
+- El worktree Windows continúa en el snapshot local `b670c159c644ef44c77fd0f3bce08ebf798bf3f5` con cambios rastreados preexistentes; se conserva intacto y no se ha sincronizado. El código aislado se publica por la rama arriba indicada.
+- Siguiente: esperar Actions/revisión del HEAD final, corregir hallazgos y registrar resolución/límites del issue #70. No fusionar hasta obtener validación remota del SHA exacto.
+
 # Continuidad MIS FINANZAS-IA — 2026-12-04
 
 ## Estado vigente al 2026-12-04
