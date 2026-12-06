@@ -264,9 +264,15 @@ class FinancialBook:
                 linked['debit',source]=transfer;linked['investments',target]=transfer
                 plan['transfers'].append(dict(id=transfer,source=source,destination=target))
         ocr_by_line={index:line for index,line in enumerate(ocr_lines,1)}
+        ocr_by_page_line={}
+        page_line_counts={}
+        for line in ocr_lines:
+            page_number=int(line.get('page_number') or 1)
+            page_line_counts[page_number]=page_line_counts.get(page_number,0)+1
+            ocr_by_page_line[page_number,page_line_counts[page_number]]=line
         def ocr_payload(line):
             if not line:return None
-            return {key:line.get(key) for key in ('id','text','confidence','box','words')}
+            return {key:line.get(key) for key in ('id','text','confidence','box','words','page_number')}
         if is_image:
             summary_labels={
                 'saldo_inicial':('saldo inicial','initial'), 'depositos':('depositos','deposits'),
@@ -314,9 +320,9 @@ class FinancialBook:
                 if preview.period_end+timedelta(days=1)==date.fromisoformat(start) and Decimal(initial)!=preview.summary.final:
                     plan['issues'].append('Saldo final no coincide con apertura siguiente en '+lane+'.')
             for row in preview.rows:
-                source_line=ocr_by_line.get(row.line) if is_image else None
+                source_line=ocr_by_page_line.get((row.page,row.line)) if is_image else None
                 if is_image and source_line is None:
-                    plan['issues'].append('Falta vínculo de evidencia OCR para movimiento Openbank, línea '+str(row.line)+'.')
+                    plan['issues'].append('Falta vínculo de evidencia OCR para movimiento Openbank, página '+str(row.page)+', línea '+str(row.line)+'.')
                     continue
                 outgoing=row.withdrawal>0
                 kind=Kind.WITHDRAWAL if outgoing else Kind.CONTRIBUTION
@@ -331,7 +337,7 @@ class FinancialBook:
                     origin=Origin.OWN_TRANSFER
                 elif row.category!='debit_movement':
                     plan['issues'].append('Concepto sin normalización: '+row.locator);continue
-                locator='imagen OCR, línea '+str(row.line) if is_image else row.locator
+                locator='imagen OCR, página '+str(row.page)+', línea '+str(row.line) if is_image else row.locator
                 reference='document:'+identifier+':'+locator
                 movement=Movement(movement_id('openbank',account,reference),account,'MXN',row.effective_date,
                     kind,row.withdrawal if outgoing else row.deposit,Evidence(identifier,locator),origin,transfer)
