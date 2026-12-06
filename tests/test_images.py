@@ -132,6 +132,27 @@ class ImageTests(unittest.TestCase):
             with self.assertRaisesRegex(ImageReadError, "agotó"):
                 LocalOcr(timeout=1).read(picture(["TEST"]))
 
+    def test_tiff_page_limit_accepts_twenty_and_rejects_twenty_one_before_ocr(self):
+        tsv=("level\\tpage_num\\tblock_num\\tpar_num\\tline_num\\tword_num\\tleft\\t"
+             "top\\twidth\\theight\\tconf\\ttext\\n")
+        def tiff_with_pages(count):
+            frames=[Image.new("RGB",(2,2),"white") for _ in range(count)]
+            data=BytesIO()
+            frames[0].save(data,format="TIFF",save_all=True,append_images=frames[1:])
+            return data.getvalue()
+        langs=("eng",())
+        with patch.object(LocalOcr,"_languages",return_value=langs), patch(
+                "finanzas.imaging.subprocess.run",
+                return_value=subprocess.CompletedProcess([],0,tsv.encode(),b"")) as run:
+            result=LocalOcr().read(tiff_with_pages(20))
+            self.assertEqual(result.page_count,20)
+            self.assertEqual(run.call_count,20)
+        with patch.object(LocalOcr,"_languages",return_value=langs), patch(
+                "finanzas.imaging.subprocess.run") as run:
+            with self.assertRaisesRegex(ImageReadError,"más de 20 páginas"):
+                LocalOcr().read(tiff_with_pages(21))
+            run.assert_not_called()
+
     def test_multipage_tiff_ocr_preserves_page_numbers_and_distinct_evidence(self):
         frames=[]
         for label in ("TIFF PAGE ONE TOKEN", "TIFF PAGE TWO TOKEN"):
