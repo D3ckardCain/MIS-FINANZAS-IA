@@ -74,7 +74,7 @@ const labels = {
   aggregate_isr_basis:'Base observada del ISR global', annex_pages:'Páginas de anexo excluidas',
   issues:'Alertas', detail_issues:'Alertas de detalle', cash_issues:'Alertas de efectivo',
   contract_issues:'Alertas de contratos', document_preview:'Lectura documental', evidence:'Evidencia',
-  confidence:'Confianza OCR', text:'Texto', unit:'Unidad', value:'Valor', raw_value:'Valor original',
+  confidence:'Confianza OCR', page_number:'Página OCR', text:'Texto', unit:'Unidad', value:'Valor', raw_value:'Valor original',
   status:'Estado', periods:'Períodos detectados', account_fingerprint:'Huella de cuenta',
   term_snapshots:'Posiciones a plazo · observaciones documentales',
   renewal_proposals:'Propuestas de reinversión pendientes', investment_summary_observation:'Resumen de inversiones observado',
@@ -457,7 +457,7 @@ function showPlan(plan) {
   if(plan.ocr_evidence) {
     const evidence=el('details',undefined,'data-section');
     evidence.append(el('summary','Consultar evidencia OCR del original'));
-    evidence.append(el('p',`Original ${plan.ocr_evidence.original_id} · ${plan.ocr_evidence.image_format||'imagen'} · OCR ${plan.ocr_evidence.languages||'sin idioma declarado'}`,'footnote'));
+    evidence.append(el('p',`Original ${plan.ocr_evidence.original_id} · ${plan.ocr_evidence.image_format||'imagen'} · ${plan.ocr_evidence.page_count||1} páginas · OCR ${plan.ocr_evidence.languages||'sin idioma declarado'}`,'footnote'));
     renderObject({lines:plan.ocr_evidence.lines},evidence);
     const original=el('a','Abrir imagen original');original.href='/api/documents/'+plan.document_id+'/image';original.target='_blank';original.rel='noopener noreferrer';original.className='button';
     evidence.append(original);panel.append(evidence);
