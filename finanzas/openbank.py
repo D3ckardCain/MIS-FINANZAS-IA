@@ -228,7 +228,7 @@ class _Reader:
                 line_number=int(match.group(1))
                 physical=physical_lines.get(line_number)
                 return f"pagina {physical[0]}, linea {physical[1]}" if physical else match.group(0)
-            return re.sub(r"pagina 1, linea (\\d+)",substitute,issue)
+            return re.sub(r"pagina 1, linea (\d+)",substitute,issue)
         return replace(preview,rows=tuple(mapped),issues=tuple(physical_issue(issue) for issue in preview.issues))
 
     def read_pages(self, pages, identifier, *, raw_pages=None):
