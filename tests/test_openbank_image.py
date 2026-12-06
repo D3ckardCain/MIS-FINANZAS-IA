@@ -73,8 +73,8 @@ def image_fixture(*, lane="debit", low_confidence=False, final="110.00", broken_
     return raw,FixedEngine()
 
 
-def multipage_tiff_fixture(*, lane="debit", missing_second_header=False, repeat_title=False):
-    """Original TIFF de dos páginas con OCR sintético ligado a página y línea."""
+def multipage_tiff_fixture(*, lane="debit", missing_second_header=False, repeat_title=False, info_page=False):
+    """Original TIFF de varias páginas con OCR sintético ligado a página y línea."""
     from dataclasses import replace
     data,engine=image_fixture(lane=lane);base=engine.read(data);source=list(base.lines)
     header_index=next(i for i,line in enumerate(source) if line.text.startswith("Fecha"))
@@ -92,7 +92,11 @@ def multipage_tiff_fixture(*, lane="debit", missing_second_header=False, repeat_
             result.append(replace(line,id=f"{base.document_id}:p{page_number}:l{local}",page_number=page_number,
                 box=(20,24+local*50,2500,32),words=words))
         return result
-    lines=tuple(physical(first,1)+physical(second,2))
+    third=[]
+    if info_page:
+        third=[OcrLine(f"{base.document_id}:info", "Aviso informativo Openbank", Decimal("99"),
+            (20,74,700,30), (dict(text="Aviso",confidence=Decimal("99"),box=(20,74,60,30)),), 3)]
+    lines=tuple(physical(first,1)+physical(second,2)+physical(third,3))
     font=None
     for candidate in ("DejaVuSansMono.ttf","C:/Windows/Fonts/consola.ttf","C:/Windows/Fonts/arial.ttf"):
         try: font=ImageFont.truetype(candidate,20);break
@@ -102,10 +106,11 @@ def multipage_tiff_fixture(*, lane="debit", missing_second_header=False, repeat_
         image=Image.new("RGB",(2600,1400),"white");draw=ImageDraw.Draw(image)
         for index,line in enumerate(lines):draw.text((20,20+index*28),line.text,font=font,fill="black")
         return image
-    page1=render(first);page2=render(second)
-    output=BytesIO();page1.save(output,format="TIFF",save_all=True,append_images=[page2])
+    page1=render(first);page2=render(second);frames=[page1,page2]
+    if info_page: frames.append(render(third))
+    output=BytesIO();page1.save(output,format="TIFF",save_all=True,append_images=frames[1:])
     raw=output.getvalue();identifier=sha256(raw).hexdigest()
-    evidence=replace(base,document_id=identifier,original_size=page1.size,working_size=page1.size,image_format="TIFF",lines=lines,page_count=2)
+    evidence=replace(base,document_id=identifier,original_size=page1.size,working_size=page1.size,image_format="TIFF",lines=lines,page_count=len(frames))
     class FixedEngine:
         def read(self,content):
             if sha256(content).hexdigest()!=identifier:raise AssertionError("Cambió el original TIFF sintético")
@@ -170,6 +175,16 @@ class OpenbankImageTests(unittest.TestCase):
         with FinancialBook(self.path) as book:
             plan=book.preview(doc["id"])
             self.assertTrue(plan["can_confirm"],plan["issues"])
+            self.assertEqual({move["ocr_evidence"]["page_number"] for move in plan["movements"]},{1,2})
+
+    def test_multipage_informational_tail_page_does_not_corrupt_table(self):
+        data,engine=multipage_tiff_fixture(repeat_title=True,info_page=True)
+        with Inbox(self.path) as inbox:
+            doc=inbox.upload(data,"Openbank TIFF informativo ficticio.tiff",institution="openbank",engine=engine)
+        with FinancialBook(self.path) as book:
+            plan=book.preview(doc["id"])
+            self.assertTrue(plan["can_confirm"],plan["issues"])
+            self.assertEqual(plan["ocr_evidence"]["page_count"],3)
             self.assertEqual({move["ocr_evidence"]["page_number"] for move in plan["movements"]},{1,2})
 
     def test_multipage_balance_error_points_to_physical_page_and_line(self):
