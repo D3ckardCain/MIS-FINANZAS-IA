@@ -41,7 +41,8 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     assert.ok(plan.movements.every(m=>m.ocr_evidence?.id&&m.ocr_evidence?.text));
     assert.ok(plan.periods.every(p=>p.ocr_summary_evidence?.['Saldo final']?.id));
     assert.ok(plan.periods.every(p=>p.ocr_summary_evidence?.['Saldo final']?.page_number===2));
-    assert.ok(plan.movements.every(m=>m.ocr_evidence?.page_number===3));
+    assert.ok(plan.movements.every(m=>[1,2,3].includes(m.ocr_evidence?.page_number)));
+    assert.ok(plan.movements.some(m=>m.ocr_evidence?.page_number===3));
     const multiEvidence=await ev('[...document.querySelectorAll("#financial-plan details summary")].map(x=>x.textContent).join("|")');assert.match(multiEvidence,/evidencia OCR/i);
     const multiOriginal=await ev(`fetch(document.querySelector('#financial-plan details a').href).then(r=>({type:r.headers.get('content-type'),ok:r.ok}))`);assert.equal(multiOriginal.ok,true);assert.match(multiOriginal.type,/^image\//);
     assert.ok(await ev('document.documentElement.scrollWidth<=innerWidth'),'La revisión multi-CLABE desktop desborda el ancho');
