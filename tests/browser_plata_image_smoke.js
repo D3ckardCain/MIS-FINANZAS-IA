@@ -52,19 +52,30 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     const multiAudit=await ev(`fetch('/api/documents/${setup.id}/confirmed').then(r=>r.json())`);
     assert.equal(multiAudit.audit_only,true);assert.ok(multiAudit.ocr_evidence?.lines?.length);assert.equal(multiAudit.periods.length,3);
     assert.equal(await ev('document.querySelector("#confirm").hidden'),true);
-    const pendingId=await ev("state.documents.find(x=>x.filename==='Plata resumen pendiente ficticio.pdf').id");
+    const pendingId=await ev("state.documents.find(x=>x.filename==='Plata tasa ambigua ficticio.pdf').id");
     await ev("openDocument("+JSON.stringify(pendingId)+")");
     await until("current?.id==="+JSON.stringify(pendingId)+"&&document.querySelector('#detail').hidden===false");
     await until('financialPlan?.documentary_summaries?.length===2');
-    const blocked=await ev('financialPlan');assert.equal(blocked.can_confirm,false);
-    const pendingSavings=blocked.documentary_summaries.find(item=>item.product==='Ahorro Flexible');
+    const advisory=await ev('financialPlan');assert.equal(advisory.can_confirm,true,advisory.issues);
+    const pendingSavings=advisory.documentary_summaries.find(item=>item.product==='Ahorro Flexible');
     assert.equal(pendingSavings.closing_balance_reported,'120.80');assert.equal(pendingSavings.annual_rate_reported,null);
     const snapshotText=await ev('document.querySelector("#financial-plan").textContent');
-    assert.match(snapshotText,/Cifras del estado · sin confirmar/);assert.match(snapshotText,/Saldo al corte/);
+    assert.match(snapshotText,/Tasa bruta anual/);assert.match(snapshotText,/No publicada o ambigua/);
     assert.ok(snapshotText.includes('Tasa Plata ausente/ambigua'));
+    assert.equal(await ev('document.querySelector("#confirm").disabled'),false);
+    assert.ok(await ev('document.documentElement.scrollWidth<=innerWidth'),'La revisión con tasa desconocida desborda el ancho móvil');
+    await ev('document.querySelector("#confirm").click()');await until('financialPlan?.status==="imported"');
+    const rateAudit=await ev(`fetch('/api/documents/${pendingId}/confirmed').then(r=>r.json())`);
+    assert.equal(rateAudit.audit_only,true);assert.equal(rateAudit.periods.length,2);
+    const missingId=await ev("state.documents.find(x=>x.filename==='Plata rendimiento faltante ficticio.pdf').id");
+    await ev("openDocument("+JSON.stringify(missingId)+")");
+    await until("current?.id==="+JSON.stringify(missingId)+"&&document.querySelector('#detail').hidden===false");
+    await until('financialPlan?.documentary_summaries?.length===2');
+    const blocked=await ev('financialPlan');assert.equal(blocked.can_confirm,false);
+    assert.ok(blocked.issues.some(issue=>issue.includes('Rendimiento Plata ausente/ambiguo')));
     assert.equal(await ev('document.querySelector("#confirm").disabled'),true);
-    assert.ok(await ev('document.documentElement.scrollWidth<=innerWidth'),'La vista documental pendiente desborda el ancho móvil');
-    assert.deepEqual(errors,[]);console.log('Plata Chrome: cifras documentales sin confirmar visibles; tasa ambigua bloquea; multi-CLABE OCR, confirmación y móvil sin desbordamiento.');
+    assert.ok(await ev('document.documentElement.scrollWidth<=innerWidth'),'La revisión con rendimiento faltante desborda el ancho móvil');
+    assert.deepEqual(errors,[]);console.log('Plata Chrome: tasa ambigua permanece desconocida pero permite importar con conciliación completa; rendimiento faltante bloquea; multi-CLABE OCR y móvil aprobados.');
   } finally {
     try{ws?.close();}catch{}
     try{browser?.kill();}catch{}
