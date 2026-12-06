@@ -10,6 +10,7 @@ from unittest.mock import patch
 from PIL import Image, ImageDraw, ImageFont
 
 from finanzas.book import FinancialBook
+from finanzas.bancoppel import BanCoppelDebitReader
 from finanzas.imaging import ImageEvidence, LocalOcr, OcrLine
 from finanzas.intake import Inbox
 from tests.test_bancoppel import statement
@@ -68,6 +69,44 @@ class BanCoppelImageBookTests(unittest.TestCase):
         self.assertEqual(audit['ocr_evidence'],plan['ocr_evidence'])
         self.assertEqual(audit['summary_ocr_evidence'],plan['summary_ocr_evidence'])
         self.assertEqual(self.book.summary()['documents'],1)
+
+    def test_summary_after_detail_does_not_reclassify_oldest_withdrawal(self):
+        text=statement()
+        changes=(
+            ("01/11 0.25 124.70","01/11 0.25 64.70"),
+            ("01/05 0.80 124.45","01/05 0.80 64.45"),
+            ("01/05 4.75 125.25","01/05 4.75 65.25"),
+            ("12/20 20.00 130.00","12/20 20.00 70.00"),
+            ("12/15 50.00 150.00\\nDEPOSITO EN EFECTIVO",
+             "12/15 10.00 90.00\\nRETIRO SPEI Referencia: BC-20251215-0001"),
+            ("100.00\\n50.00\\n20.00\\n0.25\\n4.75\\n0.80\\n124.70",
+             "100.00\\n0.00\\n30.00\\n0.25\\n4.75\\n0.80\\n64.70"),
+        )
+        for old,new in changes:
+            self.assertIn(old,text)
+            text=text.replace(old,new,1)
+        _,evidence=image_fixture(text=text)
+        preview=BanCoppelDebitReader().read_ocr_lines(evidence.lines,evidence.document_id)
+        self.assertTrue(preview.reconciled,(preview.issues,preview.detail_issues))
+        oldest=preview.entries[0]
+        self.assertEqual(oldest.direction,"withdrawal")
+        self.assertEqual(oldest.category,"transfer")
+        self.assertNotIn("Menos IVA Comisiones",oldest.description)
+        row_number=next(i for i,line in enumerate(evidence.lines,1)
+                        if line.text=="12/15 10.00 90.00")
+        self.assertEqual((oldest.page,oldest.line),(1,row_number))
+
+    def test_bancoppel_investment_image_keeps_document_observations(self):
+        text="Período: 12/DIC./2025 AL 11/ENE./2026\\nInversiones Vigentes\\nPagaré 123 1,000.00"
+        data,evidence=image_fixture(text=text)
+        preview=read_statement_image(data,"bancoppel","investments",engine=FixedEngine(evidence))
+        document=preview.document_preview
+        self.assertEqual(preview.lane,"investments")
+        self.assertEqual(document.lane,"investments")
+        self.assertEqual(document.status,"review_required")
+        self.assertTrue(any(row.section=="inversiones vigentes" for row in document.observations))
+        self.assertTrue(any("Pagaré" in " ".join(row.cells) for row in document.observations))
+        self.assertFalse(any("BanCoppel completo" in issue for issue in preview.issues))
 
     def test_low_confidence_ocr_stays_pending_without_movement_writes(self):
         doc=self.upload(confidence=Decimal('70'));plan=self.book.preview(doc['id'])
