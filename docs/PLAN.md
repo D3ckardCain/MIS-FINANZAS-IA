@@ -1,3 +1,7 @@
+## Estado vigente — 2026-12-06 — Topes TIFF probados
+
+PR #80 integrado como `555c762e26783e2e3f534fe4c7ebd1b02e590182`. Actions #393 aprobó 902 pruebas, JavaScript y Chrome para HEAD `72fb976474304f05026a995486acba9794337ebe`; Codex Review limpio, hilo del doble Pillow respondido y resuelto. Pruebas sintéticas verifican 20/21 páginas y topes de 30M píxeles por página/60M total sin asignar imágenes grandes. Issue #70 permanece abierto para layouts/imagenes parciales o ambiguos y TIFF multipágina fuera de Plata.
+
 ## Estado vigente — 2026-12-06 — Límite TIFF verificado
 
 PR #79 integrado como `3587f15a9f0c1630d4006273ec8f305db535ba67`. Actions #386 intento 2 aprobó 901 pruebas, JavaScript y Chrome completo sobre HEAD `f515471216e4cc6691c6fb7f59b3648f30f85ee3`; Codex Review limpio, hilo del fixture corregido y resuelto. Regresión sintética acepta 20 páginas TIFF y rechaza 21 antes de OCR. Issue #70 sigue abierto para imágenes incompletas/ambiguas, otros layouts y multipágina fuera de Plata.
