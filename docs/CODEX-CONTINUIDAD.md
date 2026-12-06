@@ -39,6 +39,12 @@
 - Auditoría del inventario contra los 15 perfiles de `PROFILES`, el despacho contable, adaptadores y pruebas de `main`: todas las instituciones tienen extracción/OCR documental de imagen; solo Fondeadora conecta imagen a confirmación financiera. Los otros adaptadores financieros se despachan solo para PDF. Plata ya tiene `PlataReader.read_image`, por lo que es el siguiente incremento de imagen financiera compatible y acotado: admitir un original sintético completo con ambos productos y resumen agregado, conservando revisión OCR por fila y toda la conciliación actual.
 - Pendientes: formatos fuera de cobertura; documentos/imágenes parciales, OCR ambiguo o identidad incompleta; cargos no desglosados; casos cripto del issue #24 que carecen de evidencia compatible. Sin servicios/costos, datos personales ni uso del checkout divergente.
 
+## Estado vigente — 2026-12-06
+
+- `main` verificado en `7b8cbe0bb0726c377bcb20eca193ae46dcca31f4`; PR #75 integrado, Actions del HEAD exacto aprobado y revisión sin hallazgos. Issue #70 permanece abierto.
+- En curso: `codex/plata-multipage-tiff-ocr-20261206`, desde ese SHA. TIFF multipágina se habilita solo para Plata, con OCR local por página, hash de un solo original, citas numeradas y límites de 20 páginas/30M px por página/60M total/45 s por archivo. Página sin texto o evidencia incompleta queda pendiente. Se añadieron pruebas de aceptación y bloqueo por página ausente.
+- Validación local no ejecutada: el checkout divergente/sucio queda intacto. Suite/Chrome/Actions/revisión del SHA final aún por comprobar. Ningún documento o dato personal se publica.
+
 ## Estado remoto verificado
 
 - GitHub `main` estaba en `7f9ad39332a2d50223de632ce80dfa7e110ea35e` antes del PR #54. El checkout principal conserva cambios preexistentes y no se sincronizó; el incremento Plata se trabajó desde un clon aislado. Este resumen histórico se conserva; ver el estado vigente al inicio del documento.
