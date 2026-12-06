@@ -2,6 +2,8 @@
 
 La importación financiera admite un estado de débito completo del diseño cubierto, guardado como una sola imagen. El procesamiento usa Tesseract local. El original, su hash y las citas OCR se conservan en el plan y la auditoría.
 
+La vista de inversiones conserva la extracción documental general y muestra observaciones para revisión; este incremento financiero confirma únicamente la vista de débito.
+
 ## Revisión
 
 1. Sube una imagen nítida del estado completo y abre el documento BanCoppel.
