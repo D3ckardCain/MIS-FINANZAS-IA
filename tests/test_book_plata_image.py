@@ -109,7 +109,8 @@ class PlataImageBookTests(unittest.TestCase):
         self.assertEqual(confirmed['plan_hash'],plan['plan_hash'])
         audit=self.book.confirmed_plan(doc['id'])
         self.assertEqual(audit['ocr_evidence']['page_count'],3)
-        self.assertEqual(audit['periods'][1]['ocr_summary_evidence']['Saldo final']['page_number'],2)
+        savings_audit=next(period for period in audit['periods'] if period['lane']=='investments')
+        self.assertEqual(savings_audit['ocr_summary_evidence']['Saldo final']['page_number'],2)
 
     def test_complete_image_reviews_both_products_and_persists_ocr_line_evidence(self):
         doc=self.upload()
