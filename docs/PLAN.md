@@ -1,8 +1,10 @@
 # Plan y pendientes
 
-## Estado vigente — 2026-12-06 — Plata: tasas informativas
+## Estado vigente — 2026-12-06 — Plata TIFF multipágina
 
-PR #74 está integrado en `main` como `d325740322180a4614b50d6b7896fb086e9332d7`; issue #70 sigue abierto por formatos parciales, OCR/evidencia ambigua y movimientos no conciliados. Incremento actual: permitir que una tasa bruta ausente/contradictoria permanezca desconocida y genere aviso, sin estimar rendimiento ni impedir la importación de movimientos que sí concilian. Rendimiento bruto ausente/ambiguo, sumas, citas monetarias, identidad, OCR bajo umbral y cierres contradictorios siguen bloqueando. Rama de trabajo `codex/plata-rate-advisory-20261206` creada desde ese SHA; Actions y revisión del nuevo HEAD pendientes.
+PR #75 quedó integrado en `main` como `7b8cbe0bb0726c377bcb20eca193ae46dcca31f4`; tasa bruta anual ausente/contradictoria permanece desconocida y no bloquea solo si todos los importes y evidencia concilian. Issue #70 sigue abierto. Incremento actual: admitir TIFF multipágina para imágenes Plata mediante páginas OCR separadas, con identificador/hash del original, citas por página y fila, confirmación atómica e idempotente. PNG/JPEG y otras imágenes de una página conservan el flujo existente; otras instituciones siguen pendientes para TIFF multipágina. PDF escaneados y páginas/cuentas incompletas no se interpretan como completas.
+
+Rama `codex/plata-multipage-tiff-ocr-20261206`, creada desde el SHA integrado de PR #75. Checkout local divergente preservado sin modificaciones; Actions/revisión del HEAD final pendientes.
 
 ## Prioridad vigente — aclaración del titular, 5 de noviembre de 2026
 
