@@ -296,10 +296,60 @@ Rendimientos $30.00
         self.assertEqual(read(s).transfer_candidates,())
 
     def test_unknown_currency_or_concept_stays_pending(self):
-        for old,new in [('MXN','USD'),('Pago por','Otro concepto')]:
-            r=read([p.replace(old,new) for p in source()])
-            self.assertFalse(r.reconciled)
-            self.assertTrue(r.issues)
+        r=read([p.replace('MXN','USD') for p in source()])
+        self.assertFalse(r.reconciled)
+        self.assertTrue(r.issues)
+
+    def test_unknown_description_is_preserved_without_financial_classification(self):
+        pages=[page.replace('Pago por','Concepto nuevo') for page in source()]
+        result=read(pages)
+        movement=next(row for row in result.investments.rows if row.amount>0)
+        self.assertEqual(movement.category,'unmapped')
+        self.assertEqual(movement.description,'Concepto nuevo transferencia SPEI')
+        self.assertFalse(result.issues)
+        self.assertTrue(any('origen desconocido' in warning for warning in result.warnings))
+        contradictory=[page.replace('01 may 2026','30 abr 2026') for page in pages]
+        original=next(line for line in contradictory[2].splitlines() if '$9.00' in line)
+        contradictory[2]=contradictory[2].replace(original,original.replace('$9.00','$8.00'),1)
+        self.assertFalse(read(contradictory).reconciled)
+
+    def test_absent_movement_section_requires_explicit_zero_flows_and_unchanged_balance(self):
+        pages=source()
+        pages[0]=(pages[0].replace('Depósitos y rendimientos $10.00','Depósitos y rendimientos $0.00')
+            .replace('Otros cargos −$10.00','Otros cargos $0.00'))
+        pages[1]=(pages[1].replace('Otros cargos −$10.20','Otros cargos −$0.20')
+            .replace('Depósitos y rendimientos $31.00','Depósitos y rendimientos $21.00'))
+        start=pages[2].index(f'Movimientos de Plata Cuenta CLABE: {A}')
+        end=pages[2].index(f'Movimientos de Ahorro Flexible CLABE: {B}')
+        pages[2]=pages[2][:start]+pages[2][end:]
+        result=read(pages)
+        self.assertEqual(result.debit.rows,())
+        self.assertFalse(result.issues)
+        self.assertTrue(any('todos los flujos en cero' in warning for warning in result.debit.warnings))
+        omitted=pages.copy()
+        omitted[0]=omitted[0].replace('Otros cargos $0.00','')
+        with self.assertRaisesRegex(ReaderError,'Faltan movimientos completos'):
+            read(omitted)
+        nonzero=pages.copy()
+        nonzero[0]=nonzero[0].replace('Comisiones $0.00','Comisiones −$1.00')
+        with self.assertRaisesRegex(ReaderError,'Faltan movimientos completos'):
+            read(nonzero)
+
+    def test_operation_before_period_with_in_period_posting_is_not_outside_cutoff(self):
+        pages=[page.replace('01 may 2026','30 abr 2026') for page in source()]
+        pages[2]=pages[2].replace('15 abr 2026','31 mar 2026',1)
+        result=read(pages)
+        row=next(item for item in result.investments.rows if item.amount==D('9.00'))
+        self.assertEqual(row.operation_date,date(2026,3,31))
+        self.assertEqual(row.posting_date,date(2026,4,15))
+        self.assertFalse(row.outside_period)
+        self.assertTrue(row.operation_date_outside_period)
+        self.assertTrue(any('cargo dentro' in warning for warning in result.warnings))
+        after=[page.replace('01 may 2026','30 abr 2026') for page in source()]
+        after[2]=after[2].replace(f"{'15 abr 2026':<25}{'15 abr 2026':<25}",
+            f"{'02 may 2026':<25}{'30 abr 2026':<25}",1)
+        self.assertFalse(read(after).reconciled)
+        self.assertTrue(read(after).detail_issues)
 
     def test_contradictory_clabe_missing_summary_or_bad_row_rejected(self):
         s=source();s[2]=s[2].replace('CLABE: '+B,'CLABE: '+A)

@@ -83,6 +83,29 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     assert.ok(blocked.issues.some(issue=>issue.includes('Rendimiento Plata ausente/ambiguo')));
     assert.equal(await ev('document.querySelector("#confirm").disabled'),true);
     assert.ok(await ev('document.documentElement.scrollWidth<=innerWidth'),'La revisión con rendimiento faltante desborda el ancho móvil');
+    await cmd('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});await delay(100);
+    const datedId=await ev("state.documents.find(x=>x.filename==='Plata fechas y concepto pendiente ficticio.pdf').id");
+    await ev('openDocument('+JSON.stringify(datedId)+')');
+    await until('current?.id==='+JSON.stringify(datedId)+'&&financialPlan!==null');
+    const datedPlan=await ev('financialPlan');
+    assert.equal(datedPlan.can_confirm,true,JSON.stringify(datedPlan.issues));
+    const unknown=datedPlan.movements.find(m=>m.category==='unmapped');assert.ok(unknown);
+    assert.equal(unknown.origin,'pendiente');assert.equal(unknown.operation_date,'2026-05-31');assert.equal(unknown.posting_date,'2026-06-15');
+    assert.ok(datedPlan.warnings.some(w=>w.includes('origen desconocido')));
+    assert.ok(datedPlan.warnings.some(w=>w.includes('cargo dentro')));
+    assert.equal(await ev('document.querySelector("#confirm").disabled'),false);
+    assert.ok(await ev('document.documentElement.scrollWidth<=innerWidth'),'La revisión de conceptos pendientes desborda escritorio');
+    await ev('document.querySelector("#confirm").click()');await until('financialPlan?.status==="imported"');
+    await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await delay(100);
+    const emptyId=await ev("state.documents.find(x=>x.filename==='Plata sin movimientos explícitos ficticio.pdf').id");
+    await ev('openDocument('+JSON.stringify(emptyId)+')');
+    await until('current?.id==='+JSON.stringify(emptyId)+'&&financialPlan!==null');
+    const emptyPlan=await ev('financialPlan');
+    assert.equal(emptyPlan.can_confirm,true,JSON.stringify(emptyPlan.issues));
+    assert.ok(emptyPlan.warnings.some(w=>w.includes('todos los flujos en cero')));
+    assert.equal(emptyPlan.periods.length,2);
+    assert.ok(await ev('document.documentElement.scrollWidth<=innerWidth'),'La revisión de sección vacía desborda el ancho móvil');
+    await ev('document.querySelector("#confirm").click()');await until('financialPlan?.status==="imported"');
     assert.deepEqual(errors,[]);console.log('Plata Chrome: tasa ambigua permanece desconocida pero permite importar con conciliación completa; rendimiento faltante bloquea; multi-CLABE OCR y móvil aprobados.');
   } finally {
     try{ws?.close();}catch{}
