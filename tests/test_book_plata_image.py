@@ -264,7 +264,7 @@ class PlataImageHttpTests(unittest.TestCase):
         with urlopen(self.url+'/api/documents/'+doc['id']+'/image/page/2') as response:
             rendered=response.read()
             self.assertEqual(response.headers.get_content_type(),'image/png')
-        self.assertTrue(rendered.startswith(b'\\x89PNG\\r\\n\\x1a\\n'))
+        self.assertTrue(rendered.startswith(b'\x89PNG\r\n\x1a\n'))
         with Image.open(BytesIO(rendered)) as page:self.assertEqual(page.size,(1200,200))
         with urlopen(self.url+'/api/documents/'+doc['id']+'/original') as response:
             self.assertEqual(response.read(),data)
