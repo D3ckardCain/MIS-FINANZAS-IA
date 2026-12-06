@@ -183,6 +183,7 @@ def prepare(book,doc,content):
         lane=product.lane
         summary=product.summary
         plan['issues'].extend(product.issues+product.timing_issues)
+        plan['warnings'].extend(product.warnings)
         if any(a.posting_date>b.posting_date for a,b in zip(product.rows,product.rows[1:])):
             plan['issues'].append('Fechas de cargo Plata no cronológicas en '+lane+'.')
         account='plata:'+product.account_fingerprint
@@ -229,7 +230,9 @@ def prepare(book,doc,content):
                 # Igualdad de fecha/importe solo sugiere una pareja; el usuario debe
                 # revisar ambas evidencias y declarar propiedad en el conciliador común.
             elif row.category not in ('spei_in','spei_out'):
-                plan['issues'].append('Concepto Plata sin normalización: '+locator);continue
+                # Se conserva el efecto firmado para conciliar saldo, sin
+                # adjudicar origen externo ni reinterpretar el concepto.
+                origin=Origin.UNKNOWN
             if row.amount==0 and kind!=Kind.WITHHOLDING:
                 plan['issues'].append('Importe cero Plata sin tipo admitido: '+locator);continue
             movement=Movement(movement_id('plata',account,'document:'+identifier+':'+locator),account,'MXN',
@@ -238,7 +241,7 @@ def prepare(book,doc,content):
             movement_plan=plain(movement)|dict(institution='plata',lane=lane,account_fingerprint=product.account_fingerprint,
                 product_name=product_name,description=row.description,category=row.category,
                 operation_date=str(row.operation_date),posting_date=str(row.posting_date),reference=row.reference,
-                outside_period=row.outside_period)
+                outside_period=row.outside_period,operation_date_outside_period=row.operation_date_outside_period)
             if is_image:
                 line=ocr_by_line.get((row.page,row.line))
                 if line is None:

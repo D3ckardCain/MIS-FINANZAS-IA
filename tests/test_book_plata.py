@@ -223,13 +223,55 @@ class PlataBookTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.book.confirm(doc['id'],revision=1,plan_hash=plan['plan_hash'])
         self.assertEqual(self.book.summary()['movements'],0)
 
+    def test_unknown_category_confirms_as_pending_origin_not_external_capital(self):
+        pages=[page.replace('01 may 2026','30 abr 2026').replace('Pago por','Concepto nuevo') for page in source()]
+        doc=self.upload(content(pages));plan=self.book.preview(doc['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        unknown=next(m for m in plan['movements'] if m.get('category')=='unmapped')
+        self.assertEqual(unknown['origin'],Origin.UNKNOWN.value)
+        self.assertTrue(any('origen desconocido' in warning for warning in plan['warnings']))
+        result=self.book.confirm(doc['id'],revision=plan['revision'],plan_hash=plan['plan_hash'])
+        ledger=self.book.store.load_ledger()
+        self.assertIn(unknown['id'],ledger.pending_origins())
+        self.assertEqual(ledger.external_contributions('MXN'),D('10'))
+        self.assertEqual(self.book.summary()['movements'],7)
+
+    def test_empty_product_section_confirms_only_from_explicit_zero_summary(self):
+        pages=[page.replace('01 may 2026','30 abr 2026') for page in source()]
+        pages[0]=(pages[0].replace('Depósitos y rendimientos $10.00','Depósitos y rendimientos $0.00')
+            .replace('Otros cargos −$10.00','Otros cargos $0.00'))
+        pages[1]=(pages[1].replace('Otros cargos −$10.20','Otros cargos −$0.20')
+            .replace('Depósitos y rendimientos $31.00','Depósitos y rendimientos $21.00'))
+        start=pages[2].index('Movimientos de Plata Cuenta CLABE:')
+        end=pages[2].index('Movimientos de Ahorro Flexible CLABE:')
+        pages[2]=pages[2][:start]+pages[2][end:]
+        transfer=row('20 abr 2026','20 abr 2026','Depósito desde','$10.00')+'\n'+' '*50+'cuenta propia\n'
+        pages[2]=pages[2].replace(transfer,row('20 abr 2026','20 abr 2026','Pago por transferencia SPEI','$10.00')+'\n')
+        doc=self.upload(content(pages));plan=self.book.preview(doc['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.assertTrue(any('todos los flujos en cero' in warning for warning in plan['warnings']))
+        result=self.book.confirm(doc['id'],revision=plan['revision'],plan_hash=plan['plan_hash'])
+        self.assertEqual(len(result['periods']),2)
+        self.assertEqual(self.book.summary()['movements'],5)
+        self.assertEqual(self.book.store.load_ledger().external_contributions('MXN'),D('0'))
+
     def test_operation_and_posting_preserved_effective_date_is_posting(self):
         pages=[p.replace('01 may 2026','30 abr 2026') for p in source()]
         pages[2]=pages[2].replace(f"{'20 abr 2026':<25}{'20 abr 2026':<25}",f"{'20 abr 2026':<25}{'21 abr 2026':<25}")
-        result=self.confirm(self.upload(content(pages)))
+        doc=self.upload(content(pages));result=self.confirm(doc)
         moved=[m for m in result['movements'] if m.get('operation_date')=='2026-04-20']
         self.assertEqual(len(moved),3)
         self.assertTrue(all(m['posting_date']=='2026-04-21' and m['effective_date']=='2026-04-21' for m in moved))
+
+    def test_preperiod_operation_with_inperiod_posting_is_imported_on_posting_date(self):
+        pages=[page.replace('01 may 2026','30 abr 2026') for page in source()]
+        pages[2]=pages[2].replace('15 abr 2026','31 mar 2026',1)
+        doc=self.upload(content(pages));result=self.confirm(doc)
+        moved=next(m for m in result['movements'] if m.get('description','').startswith('Pago por'))
+        self.assertEqual(moved['operation_date'],'2026-03-31')
+        self.assertEqual(moved['posting_date'],'2026-04-15')
+        self.assertEqual(moved['effective_date'],'2026-04-15')
+        self.assertTrue(any('cargo dentro' in warning for warning in self.book.preview(doc['id'])['warnings']))
 
     def test_equal_spei_amounts_preserve_distinct_evidence(self):
         pages=[p.replace('01 may 2026','30 abr 2026') for p in source()]
@@ -259,9 +301,13 @@ class PlataBookTests(unittest.TestCase):
             if m.get('category','').startswith('own_transfer')))
 
     def test_foreign_currency_unknown_concept_and_fee_block(self):
-        for old,new in [('MXN','USD'),('Pago por','Otro concepto'),('Comisiones $0.00','Comisiones $1.00')]:
+        for old,new in [('MXN','USD'),('Comisiones $0.00','Comisiones $1.00')]:
             pages=[p.replace(old,new).replace('01 may 2026','30 abr 2026') for p in source()]
             self.assertFalse(self.book.preview(self.upload(content(pages))['id'])['can_confirm'])
+        pages=[p.replace('Pago por','Otro concepto').replace('01 may 2026','30 abr 2026') for p in source()]
+        plan=self.book.preview(self.upload(content(pages))['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.assertTrue(any(m.get('category')=='unmapped' and m['origin']==Origin.UNKNOWN.value for m in plan['movements']))
 
     def test_zero_retention_keeps_explicit_evidence(self):
         pages=[p.replace('01 may 2026','30 abr 2026').replace('−$0.20','$0.00')

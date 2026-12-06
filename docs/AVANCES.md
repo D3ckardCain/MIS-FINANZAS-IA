@@ -1,3 +1,9 @@
+## 2026-12-06 — Plata: movimiento vacío con evidencia explícita y origen pendiente
+
+- Se cierra el flujo seguro para productos sin sección de movimientos solo si todos los flujos publicados son cero, apertura=cierre y el agregado concilia. El plan avisa y conserva el resumen original.
+- Los conceptos sin clasificación se guardan con origen `pendiente`, no se suman como capital externo y requieren conciliación exacta. Se conserva la operación previa al período cuando la fecha de cargo cae dentro; cargos fuera y operación posterior siguen bloqueados.
+- Pruebas focalizadas Plata 72/72; Chrome con fixtures ficticios aprobado en escritorio/móvil; JS y diff-check aprobados. La suite de 914 pruebas registró dos fallos de OCR Hey con Tesseract local 5.4.0, ajenos al cambio; no se movieron umbrales. Issue #70 sigue abierto. PR y Actions pendientes; base `main` `b8571e1d91b9bb8d17ea27ee293c6a01bd8c3a5c` verificada por API. Checkout divergente preservado.
+
 ## 2026-12-06 — Límites de tamaño TIFF verificados (PR #80)
 
 - PR #80 integrado por squash como `555c762e26783e2e3f534fe4c7ebd1b02e590182`, desde HEAD validado `72fb976474304f05026a995486acba9794337ebe`.

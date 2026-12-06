@@ -55,6 +55,7 @@ class PlataMovement:
     amount: Decimal
     category: str
     outside_period: bool
+    operation_date_outside_period: bool
     page: int
     line: int
 
@@ -68,6 +69,7 @@ class PlataProduct:
     issues: tuple[str,...]
     timing_issues: tuple[str,...]
     summary_page: int | None = None
+    warnings: tuple[str,...] = ()
 
 
 @dataclass(frozen=True)
@@ -113,6 +115,8 @@ class PlataPreview:
     def composition_issues(self):return self.aggregate_issues
     @property
     def detail_issues(self):return tuple(issue for product in self.lane_products for issue in product.timing_issues)
+    @property
+    def warnings(self):return tuple(warning for product in self.lane_products for warning in (*product.summary.warnings,*product.warnings))
     @property
     def summary_reconciled(self):return not self.issues
     @property
@@ -260,9 +264,10 @@ class PlataReader:
             printed=' '.join(chunks).strip()
             if not re.fullmatch(_MONEY,printed):raise ReaderError('Importe/signo Plata ausente o ambiguo')
             amount=money(printed);description=' '.join(desc)
-            outside=not(start<=op<=end and start<=post<=end)
+            outside=not(start<=post<=end)
+            operation_outside=not(start<=op<=end)
             rows[section].append(PlataMovement(sha256(f'{identifier}:{page}:{line}'.encode()).hexdigest(),op,post,description,
-                unit,fx,None if ref in ('—','–','-') else ref,amount,classify(description,amount),outside,page,line))
+                unit,fx,None if ref in ('—','–','-') else ref,amount,classify(description,amount),outside,operation_outside,page,line))
             current=None
         for pno,page in enumerate(pages,1):
             if pno in annex:finish();section=None;continue
@@ -304,12 +309,22 @@ class PlataReader:
                     if money_matches:current[6].append(money_matches[0][0])
             # Keep an unfinished multi-line movement until next row or section.
         finish()
-        if movement_sections!=set(rows):
-            raise ReaderError('Faltan movimientos completos para una o más cuentas Plata; revisión por CLABE pendiente')
+        empty_products=set(rows)-movement_sections
+        def explicitly_empty(product_summary):
+            zeros=(product_summary.deposits_and_income,product_summary.withdrawals_printed,
+                product_summary.commissions_printed,product_summary.vat_withheld_printed,
+                product_summary.other_charges_printed,product_summary.isr_withheld_printed,
+                product_summary.gross_income_reported)
+            return product_summary.initial==product_summary.final and all(value==0 for value in zeros)
+        for lane,clabe in empty_products:
+            if not explicitly_empty(summaries[lane][clabe]):
+                raise ReaderError('Faltan movimientos completos para una o más cuentas Plata; revisión por CLABE pendiente')
         products={'debit':{},'investments':{}}
         for lane,accounts_by_clabe in summaries.items():
           for clabe,s in accounts_by_clabe.items():
-            rr=tuple(rows[(lane,clabe)]);issues=list(s.issues);timing=[]
+            rr=tuple(rows[(lane,clabe)]);issues=list(s.issues);timing=[];warnings=[]
+            if (lane,clabe) in empty_products:
+                warnings.append('Sección de movimientos ausente; el resumen publica todos los flujos en cero y saldo inicial igual al final.')
             def check(label,a,b):
                 if a!=b:issues.append(label)
             incoming=_sum(r.amount for r in rr if r.amount>0);outgoing=_sum(r.amount for r in rr if r.amount<0)
@@ -317,9 +332,13 @@ class PlataReader:
             check('Saldo Plata no concilia con filas publicadas',s.final,_sum((s.initial,incoming,outgoing)))
             check('Rendimiento Plata no coincide con resumen',s.gross_income_reported,_sum(r.amount for r in rr if r.category=='interest_received'))
             check('ISR Plata no coincide con detalle',-abs(s.isr_withheld_printed),_sum(r.amount for r in rr if r.category=='isr_withholding'))
-            if any(r.category=='unmapped' for r in rr):issues.append('Concepto Plata sin mapeo')
+            if any(r.category=='unmapped' for r in rr):warnings.append('Hay conceptos sin clasificación; se conservarán como movimientos de origen desconocido y no se contarán como capital externo.')
             if any(r.currency!='MXN' or r.exchange_rate!=1 for r in rr):issues.append('Moneda/tipo de cambio Plata requiere mapeo específico')
-            if any(r.outside_period for r in rr):timing.append('Filas publicadas con operación/cargo fuera del período: conservar fecha y atribución documental por separado')
+            if any(r.outside_period for r in rr):timing.append('Hay fechas de cargo fuera del período; el documento permanece pendiente.')
+            if any(r.operation_date_outside_period and not r.outside_period for r in rr):
+                warnings.append('Hay operaciones fuera del período con fecha de cargo dentro; se conserva la operación original y el cargo determina el período efectivo.')
+            if any(r.operation_date>end and not r.outside_period for r in rr):
+                timing.append('Hay operación posterior al período aunque el cargo esté dentro; requiere revisión.')
             if any(a.operation_date>b.operation_date for a,b in zip(rr,rr[1:])):timing.append('Orden de operaciones Plata no cronológico')
             # Test only the fields actually printed for this product.
             if s.other_charges_printed is not None:
@@ -327,7 +346,7 @@ class PlataReader:
                     -abs(s.commissions_printed),-abs(s.vat_withheld_printed),-abs(s.isr_withheld_printed)))
                 check('Ecuación de campos publicados del producto Plata no concilia',s.final,equation)
             products[lane][clabe]=PlataProduct(lane,sha256(('plata-clabe:'+clabe).encode()).hexdigest(),s,rr,
-                tuple(dict.fromkeys(issues)),tuple(dict.fromkeys(timing)),summary_pages.get((lane,clabe)))
+                tuple(dict.fromkeys(issues)),tuple(dict.fromkeys(timing)),summary_pages.get((lane,clabe)),tuple(dict.fromkeys(warnings)))
         agg_issues=list(aggregate.issues)
         all_summaries=[s for lane_summaries in summaries.values() for s in lane_summaries.values()]
         for key in ('initial','final','deposits_and_income'):

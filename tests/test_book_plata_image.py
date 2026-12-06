@@ -35,7 +35,7 @@ def image_fixture(*, confidence=Decimal('99'), pages=None, label='Banco Plata es
                 ImageDraw.Draw(frame).text((12,20),f'{label} página {page_number+1}',fill='black')
             frames.append(frame)
         output=BytesIO()
-        frames[0].save(output,format='TIFF',save_all=True,append_images=frames[1:])
+        frames[0].save(output,format='TIFF',save_all=True,append_images=frames[1:],compression='tiff_deflate')
         data=output.getvalue()
         lines=tuple(OcrLine(f'ocr-{page_number}-{index}',line,confidence,
             (12,index*20,900,18),(),page_number)
