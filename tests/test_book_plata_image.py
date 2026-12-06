@@ -102,6 +102,9 @@ class PlataImageBookTests(unittest.TestCase):
         self.assertEqual({line['page_number'] for line in plan['ocr_evidence']['lines']},{1,2,3})
         savings=next(period for period in plan['periods'] if period['lane']=='investments')
         self.assertEqual(savings['ocr_summary_evidence']['Saldo final']['page_number'],2)
+        savings_lines=[line for line in plan['ocr_evidence']['lines'] if line['page_number']==2]
+        expected_line=next(index for index,line in enumerate(savings_lines,1) if line['text'].startswith('Saldo final $120.80'))
+        self.assertEqual(savings['ocr_summary_evidence']['Saldo final']['line'],expected_line)
         self.assertTrue(all(m['ocr_evidence']['page_number'] in (1,2,3) for m in plan['movements']))
         self.assertTrue(any(m['ocr_evidence']['page_number']==3 for m in plan['movements']))
         self.assertEqual(len({line['id'] for line in plan['ocr_evidence']['lines']}),len(plan['ocr_evidence']['lines']))
