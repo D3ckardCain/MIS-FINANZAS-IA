@@ -90,7 +90,7 @@ def _ocr_summary_citations(lines,span,summary,*,aggregate=False):
 def prepare(book,doc,content):
     identifier=doc['id']
     plan=dict(document_id=identifier,institution='plata',revision=doc['revision'],status='blocked',can_confirm=False,
-              issues=[],warnings=[],periods=[],movements=[],transfers=[],transfer_candidates=[])
+              issues=[],warnings=[],periods=[],movements=[],transfers=[],transfer_candidates=[],documentary_summaries=[])
     is_image=doc['result'].get('format')=='image'
     ocr_lines=[]
     if is_image:
@@ -167,6 +167,16 @@ def prepare(book,doc,content):
             else:
                 summary_citations,citation_issues=_ocr_summary_citations(ocr_lines,spans[0],summary)
                 plan['issues'].extend(product_name+' '+product.account_fingerprint[:12]+': '+issue for issue in citation_issues)
+        plan['documentary_summaries'].append(dict(
+            product=product_name,
+            period=f'{preview.period_start} → {preview.period_end}',
+            opening_balance_reported=str(summary.initial),
+            closing_balance_reported=str(summary.final),
+            gross_income_reported=str(summary.gross_income_reported) if summary.gross_income_reported is not None else None,
+            annual_rate_reported=str(summary.annual_rate_reported) if summary.annual_rate_reported is not None else None,
+            isr_withheld_reported=str(summary.isr_withheld_printed),
+            status='pending_review',
+            evidence_locator=f'página {product.summary_page}: resumen publicado' if product.summary_page else 'resumen del original'))
         period=dict(document_id=identifier,institution='plata',lane=lane,account=account,
             account_fingerprint=product.account_fingerprint,product_name=product_name,unit='MXN',start=str(preview.period_start),
             end=str(preview.period_end),initial=str(summary.initial),final=str(summary.final))

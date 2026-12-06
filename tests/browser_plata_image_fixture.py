@@ -8,7 +8,8 @@ from finanzas.app import make_server
 from finanzas.intake import Inbox
 from tests.test_book_plata_image import image_fixture
 from tests.test_images import FixedEngine
-from tests.test_plata import source_multiple_savings
+from tests.test_plata import source,source_multiple_savings
+from tests.test_openbank import synthetic_pdf
 
 
 if __name__=='__main__':
@@ -18,6 +19,14 @@ if __name__=='__main__':
     with Inbox(path) as inbox:
         with patch('finanzas.imaging.LocalOcr',return_value=FixedEngine(evidence)):
             doc=inbox.upload(data,'Plata varias cuentas ficticio.png')
+        pending_pages=[page.replace('01 may 2026','30 abr 2026') for page in source()]
+        pending_pages[1]=pending_pages[1].replace(
+            'Tasa bruta de interés 12%',
+            'Tasa bruta de interés 12%\nTasa bruta de interés 11%',
+            1,
+        )
+        pending_pdf=synthetic_pdf([page.replace('−','-') for page in pending_pages])
+        inbox.upload(pending_pdf,'Plata resumen pendiente ficticio.pdf')
     with make_server(path) as server:
         print('PLATA_IMAGE_DOC='+json.dumps(doc['id']),flush=True)
         print('PLATA_IMAGE_URL=http://127.0.0.1:'+str(server.server_port),flush=True)

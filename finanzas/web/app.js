@@ -426,6 +426,32 @@ function showPlan(plan) {
   financialPlanSuperTasasSelectionVersion=supertasasReinvestmentSelectionVersion;
   const panel=$('financial-plan');panel.hidden=false;panel.replaceChildren();
   panel.append(el('h2',plan.status==='imported'?'Importación confirmada':plan.can_confirm?'Plan listo para confirmar':'Plan pendiente de resolver'));
+  if(plan.documentary_summaries?.length) {
+    const snapshot=el('section',undefined,'panel');
+    snapshot.append(el('h3','Cifras del estado · '+(plan.status==='imported'?'registradas':'sin confirmar')));
+    const explanation=plan.status==='imported'
+      ? 'Valores publicados en el documento de origen del lote confirmado.'
+      : plan.can_confirm ? 'Valores conciliados, aún no incorporados al libro hasta confirmar el plan.'
+      : 'Valores publicados, no incorporados al libro porque la conciliación está pendiente.';
+    snapshot.append(el('p',explanation,'footnote'));
+    const cards=el('div',undefined,'dashboard-cards');
+    for(const item of plan.documentary_summaries) {
+      const card=el('article',undefined,'dashboard-currency');
+      card.append(el('h2',item.product));
+      card.append(el('p',item.period,'footnote'));
+      const metrics=el('dl',undefined,'dashboard-metrics');
+      const metric=(title,shown)=>{const row=el('div');row.append(el('dt',title),el('dd',shown));metrics.append(row);};
+      const moneyShown=amount=>amount===null||amount===undefined?'No publicado o ambiguo':amount+' MXN';
+      metric('Saldo inicial',moneyShown(item.opening_balance_reported));
+      metric('Saldo al corte',moneyShown(item.closing_balance_reported));
+      metric('Rendimiento bruto',moneyShown(item.gross_income_reported));
+      metric('Tasa bruta anual',item.annual_rate_reported===null||item.annual_rate_reported===undefined?'No publicada o ambigua':item.annual_rate_reported+'%');
+      metric('ISR retenido',moneyShown(item.isr_withheld_reported));
+      card.append(metrics,el('p','Pendiente de conciliación · '+item.evidence_locator,'footnote'));
+      cards.append(card);
+    }
+    snapshot.append(cards);panel.append(snapshot);
+  }
   for(const issue of plan.issues)panel.append(el('p',issue,'alert'));
   for(const warning of plan.warnings)panel.append(el('p',warning,'footnote'));
   if(plan.ocr_evidence) {

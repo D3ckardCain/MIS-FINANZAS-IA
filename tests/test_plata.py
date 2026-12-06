@@ -186,8 +186,26 @@ Rendimientos $30.00
             'Tasa bruta de interés 12%\nTasa bruta de interés 11%',
             1,
         )
-        with self.assertRaisesRegex(ReaderError,'Tasa Plata ausente/ambigua'):
-            read(pages)
+        result=read(pages)
+        self.assertFalse(result.summary_reconciled)
+        self.assertIsNone(result.summary.annual_rate_reported)
+        self.assertIn('Tasa Plata ausente/ambigua',result.issues)
+        self.assertEqual(result.summary.final,D('120.80'))
+
+    def test_missing_rate_preserves_reported_balances_as_unknown_rate(self):
+        pages=source()
+        pages[1]=pages[1].replace('Tasa bruta de interés 12%\n','',1)
+        result=read(pages)
+        self.assertIsNone(result.summary.annual_rate_reported)
+        self.assertIn('Tasa Plata ausente/ambigua',result.issues)
+        self.assertEqual(result.summary.final,D('120.80'))
+
+    def test_missing_income_stays_unknown_instead_of_zero(self):
+        pages=source()
+        pages[1]=pages[1].replace('Rendimientos $2.00\n','',1)
+        result=read(pages)
+        self.assertIsNone(result.summary.gross_income_reported)
+        self.assertIn('Rendimiento Plata ausente/ambiguo',result.issues)
 
     def test_two_products_distinct_identities_one_relationship(self):
         a=read();b=read(lane='debit')
