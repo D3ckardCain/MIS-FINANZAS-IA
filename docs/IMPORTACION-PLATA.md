@@ -50,3 +50,8 @@ Para OCR real, el entorno de referencia usó Tesseract 5.4.0/Leptonica 1.84.1, P
 
 La validación incluye lectura PDF e imagen, revisión/confirmación HTTP, regresiones de citas individuales/agregadas, baja confianza, rollback/reintento/idempotencia, y aceptación Chrome escritorio/móvil para varias cuentas. Los documentos usados para reproducir son ficticios. Para repetir el smoke local: `$env:FINANZAS_TEST_PYTHON = (Resolve-Path '.venv\Scripts\python.exe').Path; node --check tests/browser_plata_image_smoke.js; node tests/browser_plata_image_smoke.js`.
 
+
+
+## Cifras reportadas mientras la revisión está pendiente
+
+Si el lector puede recuperar los saldos del producto pero la tasa o el rendimiento falta o es ambiguo, la revisión muestra los valores publicados del período y su página de evidencia, rotulados como **sin confirmar**. Una tasa o rendimiento desconocido aparece como no publicado/ambiguo, nunca como cero. El plan sigue bloqueado si hay diferencias de conciliación, filas sin mapear o fechas fuera de período; estas cifras no se incorporan al libro ni al resumen global hasta que el lote completo esté conciliado y confirmado.
