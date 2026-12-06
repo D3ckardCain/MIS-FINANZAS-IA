@@ -90,7 +90,12 @@ def multipage_tiff_fixture(*, lane="debit", missing_second_header=False):
                 box=(20,24+local*50,2500,32),words=words))
         return result
     lines=tuple(physical(first,1)+physical(second,2))
-    page1=Image.new("RGB",(2600,1400),"white");page2=Image.new("RGB",(2600,1400),"white")
+    font=ImageFont.truetype("DejaVuSansMono.ttf",20)
+    def render(lines):
+        image=Image.new("RGB",(2600,1400),"white");draw=ImageDraw.Draw(image)
+        for index,line in enumerate(lines):draw.text((20,20+index*28),line.text,font=font,fill="black")
+        return image
+    page1=render(first);page2=render(second)
     output=BytesIO();page1.save(output,format="TIFF",save_all=True,append_images=[page2])
     raw=output.getvalue();identifier=sha256(raw).hexdigest()
     evidence=replace(base,document_id=identifier,original_size=page1.size,working_size=page1.size,image_format="TIFF",lines=lines,page_count=2)
@@ -139,6 +144,7 @@ class OpenbankImageTests(unittest.TestCase):
         with Inbox(self.path) as inbox: doc=inbox.upload(data,"Openbank TIFF ficticio.tiff",institution="openbank",engine=engine)
         with FinancialBook(self.path) as book:
             plan=book.preview(doc["id"]);self.assertTrue(plan["can_confirm"],plan["issues"])
+            self.assertEqual(plan["ocr_evidence"]["page_count"],2)
             self.assertEqual({move["ocr_evidence"]["page_number"] for move in plan["movements"]},{1,2})
             citations=[(move["ocr_evidence"]["page_number"],move["evidence"]["locator"]) for move in plan["movements"]
                        if move["evidence"]["locator"].startswith("imagen OCR,")]
