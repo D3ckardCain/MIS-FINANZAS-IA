@@ -79,6 +79,22 @@ class PlataImageBookTests(unittest.TestCase):
         self.assertTrue(self.book.confirm(doc['id'],revision=doc['revision'],plan_hash=plan_hash)['duplicate'])
         self.assertEqual(self.book.summary()['documents'],1)
 
+    def test_ambiguous_rate_image_confirms_with_unknown_rate_and_money_evidence(self):
+        pages=[page.replace('01 may 2026','30 abr 2026') for page in source()[:3]]
+        pages[1]=pages[1].replace('Tasa bruta de interés 12%',
+            'Tasa bruta de interés 12%\nTasa bruta de interés 11%',1)
+        doc=self.upload(pages=pages);plan=self.book.preview(doc['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        savings=next(period for period in plan['periods'] if period['lane']=='investments')
+        snapshot=next(item for item in plan['documentary_summaries'] if item['product']=='Ahorro Flexible')
+        self.assertIsNone(snapshot['annual_rate_reported'])
+        self.assertNotIn('Tasa bruta de interés',savings['ocr_summary_evidence'])
+        self.assertTrue(savings['ocr_summary_evidence']['Saldo final']['id'])
+        self.assertTrue(any('Tasa Plata ausente/ambigua' in warning for warning in plan['warnings']))
+        confirmed=self.book.confirm(doc['id'],revision=doc['revision'],plan_hash=plan['plan_hash'])
+        self.assertEqual(confirmed['plan_hash'],plan['plan_hash'])
+        self.assertEqual(self.book.summary()['documents'],1)
+
     def test_multiple_savings_image_cites_each_account_and_aggregate_atomically(self):
         pages=[page.replace('01 may 2026','30 abr 2026') for page in source_multiple_savings()[:3]]
         doc=self.upload(pages=pages);plan=self.book.preview(doc['id'])

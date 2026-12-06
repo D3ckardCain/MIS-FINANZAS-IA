@@ -78,7 +78,7 @@ class PlataBookTests(unittest.TestCase):
         self.assertTrue(duplicate['duplicate'])
         self.assertEqual(self.book.summary()['movements'],10)
 
-    def test_ambiguous_rate_shows_documentary_balance_without_importing(self):
+    def test_ambiguous_rate_keeps_unknown_rate_but_allows_reconciled_import(self):
         pages=[page.replace('01 may 2026','30 abr 2026') for page in source()]
         pages[1]=pages[1].replace(
             'Tasa bruta de interés 12%',
@@ -86,16 +86,24 @@ class PlataBookTests(unittest.TestCase):
             1,
         )
         doc=self.upload(content(pages));plan=self.book.preview(doc['id'])
-        self.assertFalse(plan['can_confirm'])
-        self.assertIn('Tasa Plata ausente/ambigua',plan['issues'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.assertNotIn('Tasa Plata ausente/ambigua',plan['issues'])
+        self.assertTrue(any('Tasa Plata ausente/ambigua' in warning for warning in plan['warnings']))
         snapshot=next(item for item in plan['documentary_summaries'] if item['product']=='Ahorro Flexible')
         self.assertEqual(snapshot['closing_balance_reported'],'120.80')
         self.assertEqual(snapshot['gross_income_reported'],'2.00')
         self.assertIsNone(snapshot['annual_rate_reported'])
-        self.assertEqual(snapshot['status'],'pending_review')
         self.assertTrue(snapshot['evidence_locator'].startswith('página '))
-        with self.assertRaisesRegex(ValueError,'problemas pendientes'):
-            self.book.confirm(doc['id'],revision=plan['revision'],plan_hash=plan['plan_hash'])
+        result=self.book.confirm(doc['id'],revision=plan['revision'],plan_hash=plan['plan_hash'])
+        self.assertEqual(len(result['movements']),7)
+        self.assertEqual(self.book.summary()['movements'],7)
+
+    def test_missing_gross_income_still_blocks_import(self):
+        pages=[page.replace('01 may 2026','30 abr 2026') for page in source()]
+        pages[1]=pages[1].replace('Rendimientos $2.00\n','',1)
+        doc=self.upload(content(pages));plan=self.book.preview(doc['id'])
+        self.assertFalse(plan['can_confirm'])
+        self.assertTrue(any('Rendimiento Plata ausente/ambiguo' in issue for issue in plan['issues']))
         self.assertEqual(self.book.summary()['movements'],0)
 
     def test_old_period_key_migrates_without_losing_records(self):
@@ -305,6 +313,19 @@ class PlataFinancialHttpTests(unittest.TestCase):
     setUp=test_intake.LocalHttpTests.setUp
     tearDown=test_intake.LocalHttpTests.tearDown
     request=test_intake.LocalHttpTests.request
+
+    def test_ambiguous_rate_can_confirm_over_http_but_remains_unknown(self):
+        pages=[page.replace('01 may 2026','30 abr 2026') for page in source()]
+        pages[1]=pages[1].replace('Tasa bruta de interés 12%',
+            'Tasa bruta de interés 12%\nTasa bruta de interés 11%',1)
+        doc=self.request('/api/upload',content(pages),raw=True)
+        plan=self.request('/api/documents/'+doc['id']+'/plan')
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        snapshot=next(p for p in plan['documentary_summaries'] if p['product']=='Ahorro Flexible')
+        self.assertIsNone(snapshot['annual_rate_reported'])
+        self.assertTrue(any('Tasa Plata ausente/ambigua' in warning for warning in plan['warnings']))
+        self.request('/api/documents/'+doc['id']+'/confirm',dict(revision=plan['revision'],plan_hash=plan['plan_hash']))
+        self.assertEqual(self.request('/api/book')['documents'],1)
 
     def test_upload_prepare_confirm_http(self):
         doc=self.request('/api/upload',content(),raw=True)

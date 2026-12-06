@@ -1,5 +1,5 @@
 """Plata: two products, cashback provenance and explicit post-cutoff bookings."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 from hashlib import sha256
@@ -40,6 +40,7 @@ class PlataSummary:
     gat_nominal_reported: Decimal | None = None
     gat_real_reported: Decimal | None = None
     issues: tuple[str,...] = ()
+    warnings: tuple[str,...] = ()
 
 
 @dataclass(frozen=True)
@@ -125,10 +126,10 @@ class PlataPreview:
 def summary(text,*,aggregate=False):
     rate=re.findall(r'Tasa bruta de interés\s+([\d.]+)%',text,re.M)
     parsed_rates=[Decimal(value) for value in rate]
-    issues=[]
+    issues=[];warnings=[]
     rate_value=parsed_rates[0] if parsed_rates and len(set(parsed_rates))==1 else None
     if len(set(parsed_rates))>1 or (not aggregate and not parsed_rates):
-        issues.append('Tasa Plata ausente/ambigua')
+        warnings.append('Tasa Plata ausente/ambigua; no se calcula una estimación.')
     income=re.findall(r'(?<!\w)Rendimientos\s+('+_MONEY+r')',text)
     parsed_income=[money(value) for value in income]
     income_value=parsed_income[0] if parsed_income and len(set(parsed_income))==1 else None
@@ -145,7 +146,7 @@ def summary(text,*,aggregate=False):
     return PlataSummary(take(text,'Saldo anterior'),take(text,'Saldo final'),take(text,'Depósitos y rendimientos'),
         take(text,'Retiros'),take(text,'Comisiones'),take(text,'IVA retenido'),take(text,'Otros cargos',optional=True),
         take(text,'ISR retenido'),income_value,rate_value,
-        optional_money("Saldo promedio mensual"),percent("GAT nominal"),percent("GAT real"),tuple(issues))
+        optional_money("Saldo promedio mensual"),percent("GAT nominal"),percent("GAT real"),tuple(issues),tuple(warnings))
 
 
 def classify(description,amount):
@@ -211,8 +212,14 @@ class PlataReader:
                     boundary=re.search(r'^\s*(?:Total\s*$|Comportamiento\b|Variación de saldo mensual\b|(?:Plata Cuenta|Ahorro Flexible)\s+CLABE:)',body,re.M|re.I)
                     product_summary=summary(body[:boundary.start()] if boundary else body)
                     if head[1] in summaries[lane]:
-                        if summaries[lane][head[1]]!=product_summary:
-                            raise ReaderError('Resumen Plata repetido con datos contradictorios para la misma cuenta')
+                        existing=summaries[lane][head[1]]
+                        if existing!=product_summary:
+                            if replace(existing,annual_rate_reported=None,warnings=())!=replace(
+                                product_summary,annual_rate_reported=None,warnings=()):
+                                raise ReaderError('Resumen Plata repetido con datos contradictorios para la misma cuenta')
+                            summaries[lane][head[1]]=replace(existing,annual_rate_reported=None,
+                                warnings=tuple(dict.fromkeys((*existing.warnings,*product_summary.warnings,
+                                    'Tasa Plata ausente/ambigua; no se calcula una estimación.'))))
                         continue
                     summaries[lane][head[1]]=product_summary
                     summary_pages[(lane,head[1])]=pno
