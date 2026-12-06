@@ -67,7 +67,7 @@ Una imagen sin texto no significa saldo cero. Identidad institucional no visible
 
 ## Formatos y límites
 
-Se admiten PNG, JPEG, WebP, BMP y TIFF de una sola imagen, hasta 30 millones de píxeles. TIFF multipágina se admite únicamente para Plata: hasta 20 páginas, 30 millones de píxeles por página y 60 millones en total; cada página se procesa con OCR local y sus citas conservan el número de página. El límite es 45 segundos por página. Las demás instituciones permanecen pendientes para TIFF multipágina. HEIC, corrección automática de perspectiva y reconstrucción de tablas OCR no están implementados.
+Se admiten PNG, JPEG, WebP, BMP y TIFF de una sola imagen, hasta 30 millones de píxeles. TIFF multipágina se admite únicamente para Plata: hasta 20 páginas, 30 millones de píxeles por página y 60 millones en total; cada página se procesa con OCR local y sus citas conservan el número de página. El OCR completo del archivo tiene un límite de 45 segundos. Si una página no produce texto reconocible, el documento permanece pendiente; no se trata como una página vacía. Las demás instituciones permanecen pendientes para TIFF multipágina. HEIC, corrección automática de perspectiva y reconstrucción de tablas OCR no están implementados.
 
 Las fotos pueden tener desenfoque, reflejos, rotaciones sin EXIF, recortes o fondos oscuros. El motor intenta leerlas, pero esos casos requieren comprobar el original. No se promete exactitud por detectar texto con confianza alta.
 
