@@ -133,8 +133,7 @@ class ImageTests(unittest.TestCase):
                 LocalOcr(timeout=1).read(picture(["TEST"]))
 
     def test_tiff_page_limit_accepts_twenty_and_rejects_twenty_one_before_ocr(self):
-        tsv=("level\\tpage_num\\tblock_num\\tpar_num\\tline_num\\tword_num\\tleft\\t"
-             "top\\twidth\\theight\\tconf\\ttext\\n")
+        tsv="level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n"
         def tiff_with_pages(count):
             frames=[Image.new("RGB",(2,2),"white") for _ in range(count)]
             data=BytesIO()
