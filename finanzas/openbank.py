@@ -223,7 +223,13 @@ class _Reader:
             if row.line not in physical_lines: raise FormatError("No se pudo vincular movimiento con página OCR original")
             physical_page,physical_line=physical_lines[row.line]
             mapped.append(replace(row,page=physical_page,line=physical_line))
-        return replace(preview,rows=tuple(mapped))
+        def physical_issue(issue):
+            def substitute(match):
+                line_number=int(match.group(1))
+                physical=physical_lines.get(line_number)
+                return f"pagina {physical[0]}, linea {physical[1]}" if physical else match.group(0)
+            return re.sub(r"pagina 1, linea (\\d+)",substitute,issue)
+        return replace(preview,rows=tuple(mapped),issues=tuple(physical_issue(issue) for issue in preview.issues))
 
     def read_pages(self, pages, identifier, *, raw_pages=None):
         """Texto por página conservando columnas; no registra movimientos."""
