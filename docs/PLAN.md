@@ -1,3 +1,7 @@
+## Estado vigente — 2026-12-06 — Límite TIFF verificado
+
+PR #79 integrado como `3587f15a9f0c1630d4006273ec8f305db535ba67`. Actions #386 intento 2 aprobó 901 pruebas, JavaScript y Chrome completo sobre HEAD `f515471216e4cc6691c6fb7f59b3648f30f85ee3`; Codex Review limpio, hilo del fixture corregido y resuelto. Regresión sintética acepta 20 páginas TIFF y rechaza 21 antes de OCR. Issue #70 sigue abierto para imágenes incompletas/ambiguas, otros layouts y multipágina fuera de Plata.
+
 ## Estado vigente — 2026-12-06 — TIFF Plata: página OCR vacía
 
 PR #78 integrado por squash como `44b79e7041ee96449582214c16d55427d2db6390`. Actions #380 aprobó 900 pruebas, JavaScript y Chrome; Codex Review del HEAD exacto `40da78be972e837deac46501e8f292bed622841f` sin hallazgos y cero hilos abiertos. La regresión usa un cuadro blanco real de la fixture TIFF y OCR sin líneas en página 2; comprueba bloqueo de lote durante ingesta, hash/original y evidencia de páginas 1/3 preservados, y ningún movimiento/documento guardado. Issue #70 sigue abierto para parciales, OCR ambiguo, otros layouts y TIFF multipágina de otras instituciones.
