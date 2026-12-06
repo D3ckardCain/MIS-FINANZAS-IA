@@ -77,6 +77,20 @@ class PlataImageBookTests(unittest.TestCase):
             with Inbox(self.path) as inbox:doc=inbox.upload(data,filename)
         return doc
 
+    def test_missing_ocr_page_keeps_multipage_plan_pending(self):
+        doc=self.upload(multipage_tiff=True)
+        from copy import deepcopy
+        engine=deepcopy(doc['result']['ocr'])
+        engine['lines']=[line for line in engine['lines'] if line['page_number']!=2]
+        original=self.book._ocr_evidence
+        with patch.object(self.book,'_ocr_evidence',return_value=engine):
+            plan=self.book.preview(doc['id'])
+        self.assertFalse(plan['can_confirm'])
+        self.assertTrue(any('página 2' in issue for issue in plan['issues']))
+        with self.assertRaises(ValueError):
+            self.book.confirm(doc['id'],revision=doc['revision'],plan_hash=plan['plan_hash'])
+        self.assertEqual(self.book.summary()['documents'],0)
+
     def test_multipage_tiff_imports_all_pages_with_page_specific_evidence(self):
         doc=self.upload(multipage_tiff=True)
         self.assertEqual(doc['result']['ocr']['page_count'],3)
