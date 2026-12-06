@@ -31,7 +31,7 @@ El original, revisión y estado del libro se comprueban otra vez al confirmar. D
 
 La retención no determina el ISR anual definitivo. No se infiere reinversión por dejar intereses en ahorro. Quedan pendientes otros productos/plazos, conciliación entre instituciones, correcciones y diseños incompletos. La imagen completa PNG/JPEG/WebP/BMP/TIFF de una página y el TIFF multipágina cubierto pueden confirmar con el mismo plan OCR revisable.
 
-Para TIFF multipágina se admiten hasta 20 páginas, 30 millones de píxeles por página y 60 millones en total, con un límite OCR de 45 segundos para todo el archivo. Cada página debe producir texto verificable; una página sin texto, resumen o movimientos suficientes se deja pendiente. Citas y auditoría incluyen número de página y línea. No se combinan imágenes distintas ni se aplica este soporte a otras instituciones.
+Para TIFF multipágina se admiten hasta 20 páginas, 30 millones de píxeles por página y 60 millones en total, con un límite OCR de 45 segundos para todo el archivo. Cada página debe producir texto verificable; una página sin texto, resumen o movimientos suficientes se deja pendiente. Citas y auditoría incluyen número de página y línea. La revisión en navegador permite abrir cada página renderizada como PNG; el original TIFF permanece descargable e inalterado. No se combinan imágenes distintas ni se aplica este soporte a otras instituciones.
 
 Sin servicios ni dependencias nuevas: este procesamiento funciona localmente y sin conexión después de instalar la aplicación y sus dependencias. Las pruebas usan documentos ficticios; la muestra real se utiliza solo para comprobar el bloqueo temporal, sin confirmar movimientos personales.
 
