@@ -40,7 +40,8 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     assert.equal(plan.aggregate_ocr_evidence['Saldo final'].text,'Saldo final $181.80');
     assert.ok(plan.movements.every(m=>m.ocr_evidence?.id&&m.ocr_evidence?.text));
     assert.ok(plan.periods.every(p=>p.ocr_summary_evidence?.['Saldo final']?.id));
-    assert.ok(plan.periods.every(p=>p.ocr_summary_evidence?.['Saldo final']?.page_number===2));
+    assert.ok(plan.periods.filter(p=>p.lane==='investments').every(p=>p.ocr_summary_evidence?.['Saldo final']?.page_number===2));
+    assert.equal(plan.periods.find(p=>p.lane==='debit').ocr_summary_evidence['Saldo final'].page_number,1);
     assert.ok(plan.movements.every(m=>[1,2,3].includes(m.ocr_evidence?.page_number)));
     assert.ok(plan.movements.some(m=>m.ocr_evidence?.page_number===3));
     const multiEvidence=await ev('[...document.querySelectorAll("#financial-plan details summary")].map(x=>x.textContent).join("|")');assert.match(multiEvidence,/evidencia OCR/i);
