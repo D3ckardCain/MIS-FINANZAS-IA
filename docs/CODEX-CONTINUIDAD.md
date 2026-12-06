@@ -1,9 +1,9 @@
 ## Continuidad vigente — 2026-12-06
 
-- GitHub `main` verificado en `d325740322180a4614b50d6b7896fb086e9332d7`, integración de PR #74. Actions #352 aprobó suite completa y smokes Chrome del workflow para HEAD `dceb51ebf0c7253b5b8e31e909d78ab374995d26`; revisión automática completada sin hallazgos. Issue #70 continúa abierto.
-- El PR #74 muestra cifras publicadas no confirmadas cuando hay conflictos y mantiene el bloqueo. El siguiente ajuste separa la tasa bruta (informativa) del control monetario: tasa ausente/ambigua permanece desconocida, sin estimación, pero puede permitir importar filas solo si la conciliación financiera y evidencias requeridas pasan. Rendimiento bruto no publicado, incertidumbre OCR y diferencias siguen bloqueando.
-- Rama remota `codex/plata-rate-advisory-20261206` creada desde `d325740322180a4614b50d6b7896fb086e9332d7`; PR #75 abierto y vinculado al issue #70. Implementación, documentación y regresiones publicadas. Actions y revisión del HEAD final pendientes; el checkout local divergente no se usó para validar.
-- Se conserva intacto el worktree local `codex/plata-identical-rate-20261205`, HEAD `b670c159c644ef44c77fd0f3bce08ebf798bf3f5`; contiene cambios rastreados previos y no se usa como base ni se sincroniza.
+- GitHub `main` verificado en `7b8cbe0bb0726c377bcb20eca193ae46dcca31f4`, integración de PR #75. Actions #357, intento 2, aprobó suite y Chrome para HEAD exacto `10f958c71bda2c1cf19fb2c70012ceab0537afd9`; revisión Codex del mismo SHA sin hallazgos ni hilos abiertos. Issue #70 permanece abierto.
+- La tasa bruta anual Plata es informativa: falta/conflicto se conserva como desconocido con aviso; no genera estimación ni bloquea si movimientos, rendimiento bruto publicado, evidencia y saldos concilian. Rendimiento bruto ausente/ambiguo y cualquier diferencia monetaria siguen bloqueando.
+- Incremento en curso: rama remota `codex/plata-multipage-tiff-ocr-20261206`, creada desde main exacto. OCR local TIFF multipágina para Plata, citas por página, máximo 20 páginas/30M píxeles por página/60M total y límite de 45 segundos por archivo; páginas sin texto o evidencia incompleta permanecen pendientes. Otras instituciones siguen sin soporte multipágina.
+- Checkout local `codex/plata-identical-rate-20261205`, HEAD `b670c159c644ef44c77fd0f3bce08ebf798bf3f5`, conserva cambios rastreados y nuevos archivos previos. Sigue intacto y fuera de la base de publicación. Pruebas, Actions y revisión del SHA final del nuevo incremento están pendientes.
 
 ## Continuidad vigente — 2026-12-05
 
@@ -38,6 +38,12 @@
 - La suite local Windows tuvo 827/828 por un reset de conexión en un test HTTP grande de Fondeadora; ese test y sus 33 pruebas de módulo pasan aislados. Actions aprobó la suite remota completa. Plata+libro: 47/47; Chrome Plata escritorio/móvil aprobado. El smoke de `iniciar.bat` en un clon aislado y con datos temporales devolvió HTTP 200; los datos se eliminaron. No se sincronizó ni se modificó el checkout principal divergente y con cambios locales.
 - Auditoría del inventario contra los 15 perfiles de `PROFILES`, el despacho contable, adaptadores y pruebas de `main`: todas las instituciones tienen extracción/OCR documental de imagen; solo Fondeadora conecta imagen a confirmación financiera. Los otros adaptadores financieros se despachan solo para PDF. Plata ya tiene `PlataReader.read_image`, por lo que es el siguiente incremento de imagen financiera compatible y acotado: admitir un original sintético completo con ambos productos y resumen agregado, conservando revisión OCR por fila y toda la conciliación actual.
 - Pendientes: formatos fuera de cobertura; documentos/imágenes parciales, OCR ambiguo o identidad incompleta; cargos no desglosados; casos cripto del issue #24 que carecen de evidencia compatible. Sin servicios/costos, datos personales ni uso del checkout divergente.
+
+## Estado vigente — 2026-12-06
+
+- `main` verificado en `7b8cbe0bb0726c377bcb20eca193ae46dcca31f4`; PR #75 integrado, Actions del HEAD exacto aprobado y revisión sin hallazgos. Issue #70 permanece abierto.
+- En curso: `codex/plata-multipage-tiff-ocr-20261206`, desde ese SHA. TIFF multipágina se habilita solo para Plata, con OCR local por página, hash de un solo original, citas numeradas y límites de 20 páginas/30M px por página/60M total/45 s por archivo. Página sin texto o evidencia incompleta queda pendiente. Se añadieron pruebas de aceptación y bloqueo por página ausente.
+- Validación local no ejecutada: el checkout divergente/sucio queda intacto. Suite/Chrome/Actions/revisión del SHA final aún por comprobar. Ningún documento o dato personal se publica.
 
 ## Estado remoto verificado
 

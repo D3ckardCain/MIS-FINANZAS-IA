@@ -15,7 +15,7 @@ from tests.test_openbank import synthetic_pdf
 if __name__=='__main__':
     tmp=tempfile.TemporaryDirectory();path=Path(tmp.name)/'inbox.sqlite3'
     pages=[page.replace('01 may 2026','30 abr 2026') for page in source_multiple_savings()[:3]]
-    data,evidence=image_fixture(pages=pages,label='Banco Plata varias cuentas Ahorro Flexible')
+    data,evidence=image_fixture(pages=pages,label='Banco Plata multipágina varias cuentas Ahorro Flexible',multipage_tiff=True)
     with Inbox(path) as inbox:
         with patch('finanzas.imaging.LocalOcr',return_value=FixedEngine(evidence)):
             doc=inbox.upload(data,'Plata varias cuentas ficticio.png')

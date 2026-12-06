@@ -121,6 +121,13 @@ def analyze(content, *, institution=None, password=None, engine=None):
         result['issues'] = ['Institución no reconocida o ambigua: selecciona una para verificarla.']
         return result
     result['institution'] = institution
+    if evidence is not None and getattr(evidence,'page_count',1)>1 and institution!='plata':
+        notice='TIFF multipágina identificado; importación OCR multipágina está validada solo para Plata.'
+        result['issues'].append(notice)
+        for lane in ('debit','investments'):
+            result['views'][lane]=dict(status='pending_review',mode='ocr',issues=[notice],reconciled=False)
+        result['status']='pending_review'
+        return result
     if institution == 'fondeadora':
         sections = fold(text)
         components = []

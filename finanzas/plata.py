@@ -175,13 +175,29 @@ class PlataReader:
         from .imaging import LocalOcr,StatementImagePreview
         from .readers import fold
         evidence=(engine or LocalOcr()).read(content)
-        text='\n'.join(line.text for line in evidence.lines)
         issues=list(evidence.issues);preview=None
+        try:page_count=int(getattr(evidence,'page_count',1))
+        except (TypeError,ValueError):page_count=0
+        if not 1<=page_count<=20:
+            issues.append('Cantidad de páginas OCR Plata ausente o fuera de rango.')
+            page_count=1
+        pages=[[] for _ in range(page_count)]
+        for line in evidence.lines:
+            try:page_number=int(getattr(line,'page_number',1))
+            except (TypeError,ValueError):
+                issues.append('Página OCR inválida en la imagen Plata.')
+                continue
+            if not 1<=page_number<=page_count:
+                issues.append('Página OCR fuera de rango en la imagen Plata.')
+                continue
+            pages[page_number-1].append(line.text)
+        page_texts=['\n'.join(lines) for lines in pages]
+        text='\n'.join(page_texts)
         identity=bool(re.search(r'banco plata',fold(text)))
         if not identity:
             issues.append('Identidad Plata ausente o no reconocida en la imagen.')
-        else:
-            try:preview=self.read_pages([text],evidence.document_id,ocr=True)
+        elif not any('Página OCR' in issue for issue in issues):
+            try:preview=self.read_pages(page_texts,evidence.document_id,ocr=True)
             except ValueError as error:issues.append(str(error))
         if preview is not None:issues.extend(preview.issues+preview.detail_issues)
         issues.append('Revisa la imagen original y cada línea OCR; confirmar requiere conciliación completa.')

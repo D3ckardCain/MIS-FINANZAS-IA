@@ -88,6 +88,25 @@ def make_server(path, port=0):
                         if len(parts) == 5 and parts[4] == 'confirmed':
                             with FinancialBook(path) as book: self.reply(200, book.confirmed_plan(identifier) or {})
                             return
+                        if len(parts) == 7 and parts[4] == 'image' and parts[5] == 'page':
+                            data=inbox.original(identifier)
+                            if inbox.get(identifier)['result'].get('format')!='image':raise ValueError('El documento no es una imagen.')
+                            from PIL import Image
+                            from io import BytesIO
+                            try:
+                                with Image.open(BytesIO(data)) as image:
+                                    page_count=int(getattr(image,'n_frames',1))
+                                    if image.format!='TIFF' or not 1<page_count<=20:
+                                        raise ValueError('El original no es un TIFF multipágina admitido.')
+                                    page_number=int(parts[6])
+                                    if not 1<=page_number<=page_count:raise ValueError('Número de página fuera de rango.')
+                                    image.seek(page_number-1)
+                                    if image.width*image.height>30_000_000:raise ValueError('Página demasiado grande para previsualizar.')
+                                    page=image.convert('RGBA')
+                                    white=Image.new('RGBA',page.size,'white');white.alpha_composite(page)
+                                    output=BytesIO();white.convert('RGB').save(output,format='PNG')
+                            except OSError as error:raise ValueError('Imagen original no legible.') from error
+                            self.reply(200,output.getvalue(),'image/png');return
                         if len(parts) == 5 and parts[4] == 'image':
                             data=inbox.original(identifier)
                             if inbox.get(identifier)['result'].get('format')!='image':raise ValueError('El documento no es una imagen.')

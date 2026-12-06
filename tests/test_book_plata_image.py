@@ -9,6 +9,7 @@ from unittest.mock import patch
 from io import BytesIO
 import re
 from urllib.error import HTTPError
+from urllib.request import urlopen
 from PIL import Image,ImageDraw,ImageFont
 
 from finanzas.book import FinancialBook
@@ -23,15 +24,32 @@ from tests.test_plata import source_multiple_savings
 from tests.test_book_plata import pages_with_explicit_fees
 
 
-def image_fixture(*, confidence=Decimal('99'), pages=None, label='Banco Plata estado completo'):
-    data=picture([label])
+def image_fixture(*, confidence=Decimal('99'), pages=None, label='Banco Plata estado completo',multipage_tiff=False):
     complete=[page.replace('01 may 2026','30 abr 2026') for page in source()[:3]]
-    text='\n'.join(pages if pages is not None else complete)
-    lines=tuple(OcrLine(f'ocr-{index}',line,confidence,(12,index*20,900,18))
-        for index,line in enumerate(text.splitlines(),1))
-    evidence=ImageEvidence(sha256(data).hexdigest(),(1200,200),(1200,200),False,'PNG','spa+eng',lines,())
+    page_texts=pages if pages is not None else complete
+    if multipage_tiff:
+        frames=[]
+        for page_number in range(len(page_texts)):
+            frame=Image.new('RGB',(1200,200),'white')
+            ImageDraw.Draw(frame).text((12,20),f'{label} página {page_number+1}',fill='black')
+            frames.append(frame)
+        output=BytesIO()
+        frames[0].save(output,format='TIFF',save_all=True,append_images=frames[1:])
+        data=output.getvalue()
+        lines=tuple(OcrLine(f'ocr-{page_number}-{index}',line,confidence,
+            (12,index*20,900,18),(),page_number)
+            for page_number,page in enumerate(page_texts,1)
+            for index,line in enumerate(page.splitlines(),1))
+        image_format='TIFF';page_count=len(page_texts)
+    else:
+        data=picture([label])
+        text='\n'.join(page_texts)
+        lines=tuple(OcrLine(f'ocr-{index}',line,confidence,(12,index*20,900,18))
+            for index,line in enumerate(text.splitlines(),1))
+        image_format='PNG';page_count=1
+    evidence=ImageEvidence(sha256(data).hexdigest(),(1200,200),(1200,200),False,
+        image_format,'spa+eng',lines,(),page_count)
     return data,evidence
-
 
 def rendered_statement():
     pages=[page.replace('01 may 2026','30 abr 2026') for page in source()[:3]]
@@ -53,11 +71,50 @@ class PlataImageBookTests(unittest.TestCase):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
         self.path=Path(self.tmp.name)/'inbox.sqlite3';self.book=FinancialBook(self.path);self.addCleanup(self.book.close)
 
-    def upload(self,*,confidence=Decimal('99'),pages=None):
-        data,evidence=image_fixture(confidence=confidence,pages=pages)
+    def upload(self,*,confidence=Decimal('99'),pages=None,multipage_tiff=False):
+        data,evidence=image_fixture(confidence=confidence,pages=pages,multipage_tiff=multipage_tiff)
+        filename='estado-plata-ficticio.tiff' if multipage_tiff else 'estado-plata-ficticio.png'
         with patch('finanzas.imaging.LocalOcr',return_value=FixedEngine(evidence)):
-            with Inbox(self.path) as inbox:doc=inbox.upload(data,'estado-plata-ficticio.png')
+            with Inbox(self.path) as inbox:doc=inbox.upload(data,filename)
         return doc
+
+    def test_missing_ocr_page_keeps_multipage_plan_pending(self):
+        from copy import deepcopy
+        from finanzas.book_plata import prepare
+        data,evidence=image_fixture(multipage_tiff=True)
+        with patch('finanzas.imaging.LocalOcr',return_value=FixedEngine(evidence)):
+            with Inbox(self.path) as inbox:
+                doc=inbox.upload(data,'estado-plata-ficticio.tiff')
+        doc=deepcopy(doc)
+        doc['result']['ocr']['lines']=[line for line in doc['result']['ocr']['lines'] if line['page_number']!=2]
+        plan,movements=prepare(self.book,doc,data)
+        self.assertFalse(plan['can_confirm'])
+        self.assertTrue(any('página 2' in issue for issue in plan['issues']))
+        self.assertEqual(movements,())
+        self.assertEqual(self.book.summary()['documents'],0)
+
+    def test_multipage_tiff_imports_all_pages_with_page_specific_evidence(self):
+        doc=self.upload(multipage_tiff=True)
+        self.assertEqual(doc['result']['ocr']['page_count'],3)
+        self.assertEqual(doc['result']['ocr']['image_format'],'TIFF')
+        plan=self.book.preview(doc['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.assertEqual(plan['ocr_evidence']['page_count'],3)
+        self.assertEqual({line['page_number'] for line in plan['ocr_evidence']['lines']},{1,2,3})
+        savings=next(period for period in plan['periods'] if period['lane']=='investments')
+        self.assertEqual(savings['ocr_summary_evidence']['Saldo final']['page_number'],2)
+        savings_lines=[line for line in plan['ocr_evidence']['lines'] if line['page_number']==2]
+        expected_line=next(index for index,line in enumerate(savings_lines,1) if line['text'].startswith('Saldo final $120.80'))
+        self.assertEqual(savings['ocr_summary_evidence']['Saldo final']['line'],expected_line)
+        self.assertTrue(all(m['ocr_evidence']['page_number'] in (1,2,3) for m in plan['movements']))
+        self.assertTrue(any(m['ocr_evidence']['page_number']==3 for m in plan['movements']))
+        self.assertEqual(len({line['id'] for line in plan['ocr_evidence']['lines']}),len(plan['ocr_evidence']['lines']))
+        confirmed=self.book.confirm(doc['id'],revision=doc['revision'],plan_hash=plan['plan_hash'])
+        self.assertEqual(confirmed['plan_hash'],plan['plan_hash'])
+        audit=self.book.confirmed_plan(doc['id'])
+        self.assertEqual(audit['ocr_evidence']['page_count'],3)
+        savings_audit=next(period for period in audit['periods'] if period['lane']=='investments')
+        self.assertEqual(savings_audit['ocr_summary_evidence']['Saldo final']['page_number'],2)
 
     def test_complete_image_reviews_both_products_and_persists_ocr_line_evidence(self):
         doc=self.upload()
@@ -199,6 +256,20 @@ class PlataImageHttpTests(unittest.TestCase):
     setUp=test_intake.LocalHttpTests.setUp
     tearDown=test_intake.LocalHttpTests.tearDown
     request=test_intake.LocalHttpTests.request
+
+    def test_multipage_tiff_exposes_browser_viewable_png_per_page(self):
+        data,evidence=image_fixture(multipage_tiff=True)
+        with patch('finanzas.imaging.LocalOcr',return_value=FixedEngine(evidence)):
+            doc=self.request('/api/upload',data,raw=True,headers={'X-Filename':'plata-multipagina-ficticio.tiff'})
+        with urlopen(self.url+'/api/documents/'+doc['id']+'/image/page/2') as response:
+            rendered=response.read()
+            self.assertEqual(response.headers.get_content_type(),'image/png')
+        self.assertTrue(rendered.startswith(b'\x89PNG\r\n\x1a\n'))
+        with Image.open(BytesIO(rendered)) as page:self.assertEqual(page.size,(1200,200))
+        with urlopen(self.url+'/api/documents/'+doc['id']+'/original') as response:
+            self.assertEqual(response.read(),data)
+        with self.assertRaises(HTTPError):
+            urlopen(self.url+'/api/documents/'+doc['id']+'/image/page/4')
 
     def test_review_and_confirm_complete_image_over_http(self):
         data,evidence=image_fixture()
