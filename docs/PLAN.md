@@ -1,5 +1,9 @@
 # Plan y pendientes
 
+## Estado vigente — 2026-12-06 — Plata: tasas informativas
+
+PR #74 está integrado en `main` como `d325740322180a4614b50d6b7896fb086e9332d7`; issue #70 sigue abierto por formatos parciales, OCR/evidencia ambigua y movimientos no conciliados. Incremento actual: permitir que una tasa bruta ausente/contradictoria permanezca desconocida y genere aviso, sin estimar rendimiento ni impedir la importación de movimientos que sí concilian. Rendimiento bruto ausente/ambiguo, sumas, citas monetarias, identidad, OCR bajo umbral y cierres contradictorios siguen bloqueando. Rama de trabajo `codex/plata-rate-advisory-20261206` creada desde ese SHA; Actions y revisión del nuevo HEAD pendientes.
+
 ## Prioridad vigente — aclaración del titular, 5 de noviembre de 2026
 
 Los estados compartidos son muestras para construir y probar el software. No se condiciona el desarrollo a completar estados faltantes ni a elaborar contabilidad personal en el chat. El orden anterior queda como histórico y se antepone el flujo de la aplicación.
