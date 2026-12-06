@@ -212,11 +212,25 @@ class BanCoppelDebitReader:
         summary = summaries[0]
         raw = []
         current = None
+        in_summary = False
         for number, page in enumerate(pages, 1):
             if "detalle de movimientos" not in fold(page):
                 continue
             for line_number, line in enumerate(page.splitlines(), 1):
                 line = line.replace("\xa0", " ")
+                compact = fold(line)
+                if (compact.startswith("resumen de la cuenta") or compact == "saldo anterior"
+                        or compact.startswith("menos iva comisiones")):
+                    if current:
+                        raw.append(current)
+                        current = None
+                    in_summary = True
+                    continue
+                if compact.startswith("detalle de movimientos"):
+                    in_summary = False
+                    continue
+                if in_summary:
+                    continue
                 found = _ROW.fullmatch(line)
                 if found:
                     if current:
