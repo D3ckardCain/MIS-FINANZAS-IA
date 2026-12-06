@@ -1,3 +1,9 @@
+## 2026-12-06 — Página TIFF vacía durante OCR Plata (PR #78)
+
+- PR #78 se integró por squash como `44b79e7041ee96449582214c16d55427d2db6390`, desde HEAD validado `40da78be972e837deac46501e8f292bed622841f`.
+- La fixture hace físicamente blanca la página 2 y devuelve OCR sin líneas para ella. La regresión comprueba que el lote se bloquea en la ingesta, preserva SHA-256/original y evidencia de páginas 1 y 3, sin registrar movimientos ni documentos.
+- Actions #380: **900 pruebas aprobadas**, JavaScript, suite Chrome completa y capturas sintéticas. Codex Review del SHA exacto sin hallazgos importantes y cero hilos abiertos.
+- Issue #70 sigue abierto para otros layouts, archivos parciales, OCR/evidencia ambiguos y multipágina en otras instituciones. No se modificó el checkout local divergente.
 ## 2026-12-06 — Regresión de OCR débil en TIFF Plata (PR #77)
 
 - PR #77 se integró por squash como `37d621f1a6fb53683ef11be1fdf4d2f6c1096dc1`, desde HEAD validado `b32969afca8f3d34d4863b294af6372342c30bce`.
