@@ -198,8 +198,17 @@ def analyze(content, *, institution=None, password=None, engine=None):
             # Plata contiene ambas vistas; guardar solo la seleccionada y el agregado.
             if institution == 'plata' and mode == 'specialized':
                 data = {k: v for k, v in data.items() if k not in ('debit', 'investments')}
-                data.update(summary=plain(preview.summary), rows=plain(preview.rows),
-                            account_fingerprint=preview.account_fingerprint)
+                lane_products=preview.lane_products
+                if len(lane_products)>1:
+                    data={k:v for k,v in data.items() if k not in ('investment_accounts','summary','rows','account_fingerprint')}
+                    data.update(products=[dict(product_name='Plata Cuenta' if product.lane=='debit' else 'Ahorro Flexible',
+                        account_fingerprint=product.account_fingerprint,summary=plain(product.summary),
+                        rows=plain(product.rows),issues=plain(product.issues+product.timing_issues))
+                        for product in lane_products],aggregate=plain(preview.aggregate))
+                else:
+                    product=lane_products[0]
+                    data.update(summary=plain(product.summary), rows=plain(product.rows),
+                                account_fingerprint=product.account_fingerprint)
             result['views'][lane] = dict(status='extracted', mode=mode, data=data,
                 issues=list(dict.fromkeys(issues)), reconciled=bool(getattr(preview, 'reconciled', False)),
                 ready_to_import=False)

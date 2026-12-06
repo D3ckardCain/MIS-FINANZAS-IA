@@ -12,6 +12,7 @@ const labels = {
   period_movement_count:'Movimientos del período',
   linked:'Vínculo propio confirmado',needs_review:'Revisión del vínculo necesaria',reviewed_origin_count:'Orígenes propios conciliados',
   summary:'Resumen publicado', rows:'Movimientos', entries:'Registros', observations:'Evidencia extraída',
+  products:'Productos por cuenta', aggregate:'Total agregado de control',
   initial:'Saldo inicial', final:'Saldo final', deposits:'Depósitos', withdrawals:'Retiros',
   deposits_and_income:'Depósitos y rendimientos', gross_income_reported:'Interés bruto publicado',
   isr_withheld_printed:'ISR retenido publicado', other_charges_printed:'Otros cargos publicados',

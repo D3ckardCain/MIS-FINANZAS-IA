@@ -40,6 +40,8 @@ La vista de cobertura agrupa productos Plata bajo la misma institución y cuenta
 
 Los estados PDF con varias cuentas Ahorro Flexible se importan como cuentas distintas mediante su CLABE y su nombre de producto. El resumen de cada CLABE necesita movimientos explícitos y conciliados; el `Total` general solo se usa como control. Los resúmenes repetidos de una CLABE deben ser idénticos. Tasas o rendimientos repetidos se aceptan solo si son exactamente iguales; conflictos y cuentas incompletas permanecen pendientes. El flujo de imagen OCR con más de una CLABE sigue pendiente hasta disponer de evidencia y mapeo por cuenta en ese camino.
 
+Al abrir el original desde el archivo, la vista de inversiones muestra una tabla por producto/cuenta. Expande cada fila para revisar su resumen y sus movimientos correspondientes; el total agregado aparece separado como control y nunca sustituye la evidencia individual.
+
 La aceptación sintética revisa tres cuentas desde un solo original, evidencia individual y el plan en escritorio y móvil. Para reproducirla, inicia la aplicación local con el entorno gratuito del proyecto, carga un documento sintético completo de varias cuentas, compara cada cuenta con su detalle y el agregado, y revisa evidencia y cobertura en ambos tamaños de pantalla.
 
 Para OCR real, el entorno de referencia usó Tesseract 5.4.0/Leptonica 1.84.1, Pillow 13.0.0, pypdf 6.10.0 y el modelo español oficial `tessdata_fast` con SHA-256 `6f2e04d02774a18f01bed44b1111f2cd7f3ba7ac9dc4373cd3f898a40ea6b464`. La suite de OCR requiere los idiomas `eng`, `spa`, `osd` y la configuración TSV de Tesseract, instalados localmente. El motor, sus idiomas y las dependencias gratuitas permanecen en el equipo; no se requieren servicios externos.

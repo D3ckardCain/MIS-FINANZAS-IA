@@ -203,6 +203,11 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));const timeout=(p,ms=30000)=>Pro
    else assert.equal(await ev('[...document.querySelectorAll(".coverage-account")].filter(x=>x.textContent.includes("2026-04-01")&&x.textContent.includes("2026-05-31")).length'),2);
    const sources=await ev('[...document.querySelectorAll(".coverage-source")].map(x=>x.textContent).join("|")');if(multi)assert.match(sources,/Plata varias cuentas ficticio.pdf/);else{assert.match(sources,/Plata abril 2026 ficticio.pdf/);assert.match(sources,/Plata mayo 2026 ficticio.pdf/);}
    await ev('document.querySelector(".coverage-source").click()');await until('document.querySelector("#detail-name")&&document.querySelector("#detail-name").textContent==='+JSON.stringify(filename));await until('busy===false');
+   if(multi){
+    await ev('document.querySelector("#tab-investments").click()');await until('document.querySelector("#view").textContent.includes("Productos por cuenta")');
+    const detail=await ev('(()=>{const section=[...document.querySelectorAll("#view details.data-section")].find(x=>x.firstElementChild?.textContent.includes("Productos por cuenta"));if(!section)throw Error("Falta revisión por producto");section.open=true;const body=section.querySelector(":scope > .nested > .panel .table-scroll > table > tbody");if(!body)throw Error("Falta tabla de productos");const rows=[...body.children];for(const row of rows){const summary=row.querySelector("td details");if(summary)summary.open=true;}return {count:rows.length,text:section.textContent}})()');
+    assert.equal(detail.count,2,JSON.stringify(detail));assert.match(detail.text,/120\.80/);assert.match(detail.text,/61\.00/);assert.equal((detail.text.match(/Ahorro Flexible/g)||[]).length,2);
+   }
    await ev('document.querySelector("#book-nav").click()');await until('busy===false&&!document.querySelector("#book").hidden&&document.querySelector(".coverage-panel")');
    fs.mkdirSync('artifacts',{recursive:true});fs.writeFileSync(`artifacts/plata${multi?'-multi':''}-coverage-desktop.png`,Buffer.from((await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
    await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await delay(150);
