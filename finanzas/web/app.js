@@ -459,8 +459,20 @@ function showPlan(plan) {
     evidence.append(el('summary','Consultar evidencia OCR del original'));
     evidence.append(el('p',`Original ${plan.ocr_evidence.original_id} · ${plan.ocr_evidence.image_format||'imagen'} · ${plan.ocr_evidence.page_count||1} páginas · OCR ${plan.ocr_evidence.languages||'sin idioma declarado'}`,'footnote'));
     renderObject({lines:plan.ocr_evidence.lines},evidence);
-    const original=el('a','Abrir imagen original');original.href='/api/documents/'+plan.document_id+'/image';original.target='_blank';original.rel='noopener noreferrer';original.className='button';
-    evidence.append(original);panel.append(evidence);
+    if((plan.ocr_evidence.image_format||'').toUpperCase()==='TIFF'&&(plan.ocr_evidence.page_count||1)>1) {
+      const pages=el('div',undefined,'ocr-pages');
+      for(let page=1;page<=plan.ocr_evidence.page_count;page++) {
+        const link=el('a','Ver página '+page);link.href='/api/documents/'+plan.document_id+'/image/page/'+page;link.target='_blank';link.rel='noopener noreferrer';link.className='button ocr-page-link';
+        pages.append(link);
+      }
+      evidence.append(pages);
+      const original=el('a','Descargar TIFF original');original.href='/api/documents/'+plan.document_id+'/original';original.className='button';
+      evidence.append(original);
+    } else {
+      const original=el('a','Abrir imagen original');original.href='/api/documents/'+plan.document_id+'/image';original.target='_blank';original.rel='noopener noreferrer';original.className='button';
+      evidence.append(original);
+    }
+    panel.append(evidence);
   }
   if(plan.summary_ocr_evidence?.length) {
     const summary=el('details',undefined,'data-section');
