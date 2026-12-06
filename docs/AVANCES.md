@@ -1,8 +1,9 @@
-## 2026-12-06 — Plata: movimiento vacío con evidencia explícita y origen pendiente
+## 2026-12-06 — Plata integrada: movimientos vacíos explícitos y conceptos sin clasificar
 
-- Se cierra el flujo seguro para productos sin sección de movimientos solo si todos los flujos publicados son cero, apertura=cierre y el agregado concilia. El plan avisa y conserva el resumen original.
-- Los conceptos sin clasificación se guardan con origen `pendiente`, no se suman como capital externo y requieren conciliación exacta. Se conserva la operación previa al período cuando la fecha de cargo cae dentro; cargos fuera y operación posterior siguen bloqueados.
-- Pruebas focalizadas Plata 72/72; Chrome con fixtures ficticios aprobado en escritorio/móvil; JS y diff-check aprobados. La suite de 914 pruebas registró dos fallos de OCR Hey con Tesseract local 5.4.0, ajenos al cambio; no se movieron umbrales. Issue #70 sigue abierto. PR y Actions pendientes; base `main` `b8571e1d91b9bb8d17ea27ee293c6a01bd8c3a5c` verificada por API. Checkout divergente preservado.
+- PR #84 integrado como `06105a4b80d1d3d8ce1f8b9185fa5c8d2b468e6a`; Actions #422 aprobó la suite completa y Chrome/JavaScript para el HEAD `ede832b5dc35157a5c4a70028fcff81b79cd34fd`. Codex Review: sin hallazgos, sin hilos abiertos.
+- Una sección ausente solo pasa si todos los flujos publicados son cero, apertura=cierre y el agregado concilia. Conceptos sin clasificación conservan signo, fecha y evidencia como origen `pendiente`; no se suman al capital externo. Operación previa con cargo dentro se conserva y advierte.
+- Plata focalizado 72/72; Chrome escritorio/móvil aprobado. Suite local 914 con dos fallos OCR de Hey por Tesseract 5.4.0; Actions remoto completo aprobó. No se alteraron umbrales.
+- Issue #70 permanece abierto para formatos y evidencias sin soporte, diferencias y cargos fuera del período. Checkout divergente preservado, sin datos personales publicados.
 
 ## 2026-12-06 — Límites de tamaño TIFF verificados (PR #80)
 

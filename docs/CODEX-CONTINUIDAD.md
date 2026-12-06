@@ -1,12 +1,11 @@
-## 2026-12-06 — Incremento Plata de movimientos vacíos y conceptos pendientes
+## 2026-12-06 — Plata integrada: vacíos explícitos y conceptos con origen pendiente
 
-- Base verificada con GitHub API: `main` `b8571e1d91b9bb8d17ea27ee293c6a01bd8c3a5c`; no había PR abiertos. El trabajo está en un clon limpio temporal en `codex/plata-sample-coverage-20261206`; el checkout divergente y sus archivos personales siguen intactos.
-- Un producto sin sección de movimientos solo se admite cuando el resumen publica explícitamente todos los flujos como cero, saldo inicial igual al final y el agregado concilia. La revisión lo advierte; campos ausentes, valores no cero o saldos distintos quedan pendientes.
-- Conceptos sin clasificación conservan signo, fechas y evidencia con origen `pendiente`; no se cuentan como capital externo. Solo se confirman con conciliación exacta. Fechas de operación previas con cargo dentro se preservan y advierten; cargo fuera u operación posterior al período permanece bloqueada.
-- Regresiones de Plata lector/libro/imagen: 72/72; Chrome Plata: confirmación y advertencias sintéticas en escritorio y móvil; `node --check` y `git diff --check` aprobados. Suite completa: 914 pruebas, con 912 aprobadas y dos fallos ajenos del OCR de Hey con Tesseract local 5.4.0 (confianza baja y un plan sin `plan_hash` como consecuencia). No se alteraron umbrales.
-- La prueba HTTP TIFF usa una fixture sintética comprimida, con páginas/dimensiones conservadas, para evitar el reset intermitente de la transmisión local. El clon es desde `main`; `git fetch` falló por DNS, y la fuente remota se verificó por API. PR/Actions aún pendientes. Issue #70 sigue abierto por otros layouts, evidencia incompleta/ambigua y casos sin conciliación.
-- Solo se usaron fixtures ficticios en cambios y pruebas publicados; no se añadió ningún documento ni dato financiero personal.
-
+- PR #84 se integró por squash en `main` como `06105a4b80d1d3d8ce1f8b9185fa5c8d2b468e6a`, tras validar HEAD `ede832b5dc35157a5c4a70028fcff81b79cd34fd`. Actions #422 aprobó la suite completa, JavaScript y todos los smokes Chrome; Codex Review del mismo SHA no encontró hallazgos ni hilos abiertos.
+- Si falta la sección de movimientos, solo se admite un producto cuando cada flujo está publicado explícitamente como cero, apertura=cierre y el agregado concilia. Los conceptos no clasificados conservan importe firmado, fechas y evidencia con origen `pendiente`; no se cuentan como capital externo y solo se confirman con conciliación exacta.
+- La fecha de cargo determina el período efectivo. Operación previa con cargo dentro se conserva y advierte; cargos fuera u operaciones posteriores siguen pendientes. Rollback e idempotencia preexistentes permanecen cubiertos.
+- Pruebas Plata lector/libro/imagen: 72/72; Chrome Plata con fixtures ficticios aprobó escritorio/móvil. La suite local de 914 pruebas tuvo dos fallos OCR ajenos de Hey con Tesseract 5.4.0; no se movieron umbrales. Actions remoto completo aprobado.
+- El fetch de Git falló por DNS; la integración se hizo mediante la API de GitHub. El checkout divergente original no se tocó. Issue #70 sigue abierto para variantes, evidencia incompleta/ambigua y casos que no concilian. Solo se publicaron fixtures ficticios.
+ 
 ## 2026-12-06 — Límites de tamaño TIFF verificados (PR #80)
 
 - PR #80 integrado por squash como `555c762e26783e2e3f534fe4c7ebd1b02e590182`, desde HEAD validado `72fb976474304f05026a995486acba9794337ebe`.
