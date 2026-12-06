@@ -121,6 +121,10 @@ def prepare(book,doc,content):
                 continue
             ocr_page_lines[page_number-1].append(line)
         if any('Página OCR' in issue for issue in plan['issues']):return plan,()
+        for page_index,page_lines in enumerate(ocr_page_lines,1):
+            if not page_lines:
+                plan['issues'].append(f'No hay líneas OCR verificables en página {page_index} de Plata.')
+        if plan['issues']:return plan,()
         plan['ocr_evidence']={'original_id':doc['id'],'image_format':source.get('image_format'),
             'original_size':source.get('original_size'),'working_size':source.get('working_size'),
             'orientation_applied':source.get('orientation_applied'),'languages':source.get('languages'),
