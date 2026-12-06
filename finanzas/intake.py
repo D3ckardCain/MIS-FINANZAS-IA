@@ -198,8 +198,32 @@ def analyze(content, *, institution=None, password=None, engine=None):
             # Plata contiene ambas vistas; guardar solo la seleccionada y el agregado.
             if institution == 'plata' and mode == 'specialized':
                 data = {k: v for k, v in data.items() if k not in ('debit', 'investments')}
-                data.update(summary=plain(preview.summary), rows=plain(preview.rows),
-                            account_fingerprint=preview.account_fingerprint)
+                lane_products=preview.lane_products
+                if len(lane_products)>1:
+                    data={k:v for k,v in data.items() if k not in ('investment_accounts','summary','rows','account_fingerprint')}
+                    data.update(products=[dict(product_name='Plata Cuenta' if product.lane=='debit' else 'Ahorro Flexible',
+                        account_fingerprint=product.account_fingerprint,summary=plain(product.summary),
+                        rows=plain(product.rows),issues=plain(product.issues+product.timing_issues))
+                        for product in lane_products],aggregate=plain(preview.aggregate))
+                else:
+                    product=lane_products[0]
+                    data.update(summary=plain(product.summary), rows=plain(product.rows),
+                                account_fingerprint=product.account_fingerprint)
+            if institution == 'plata' and mode == 'ocr' and preview.document_preview is not None:
+                document=preview.document_preview
+                lane_products=document.lane_products
+                data={k:v for k,v in data.items() if k!='document_preview'}
+                data['document_preview']=dict(period_start=str(document.period_start),period_end=str(document.period_end))
+                if len(lane_products)>1:
+                    data['products']=[dict(product_name='Plata Cuenta' if product.lane=='debit' else 'Ahorro Flexible',
+                        account_fingerprint=product.account_fingerprint,summary=plain(product.summary),
+                        rows=plain(product.rows),issues=plain(product.issues+product.timing_issues))
+                        for product in lane_products]
+                    data['aggregate']=plain(document.aggregate)
+                else:
+                    product=lane_products[0]
+                    data.update(summary=plain(product.summary),rows=plain(product.rows),
+                        account_fingerprint=product.account_fingerprint,aggregate=plain(document.aggregate))
             result['views'][lane] = dict(status='extracted', mode=mode, data=data,
                 issues=list(dict.fromkeys(issues)), reconciled=bool(getattr(preview, 'reconciled', False)),
                 ready_to_import=False)

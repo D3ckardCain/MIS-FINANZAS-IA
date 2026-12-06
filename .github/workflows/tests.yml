@@ -80,6 +80,8 @@ jobs:
           node tests/browser_coverage_smoke.js
           echo 'Chrome smoke: cobertura real Plata por período'
           node tests/browser_coverage_smoke.js plata
+          echo 'Chrome smoke: fixture sintético Plata con varias cuentas por CLABE'
+          node tests/browser_coverage_smoke.js plata-multi
           echo 'Chrome: cobertura real Openbank por período'
           node tests/browser_coverage_smoke.js openbank
           echo 'Chrome: cobertura real Doopla por período'

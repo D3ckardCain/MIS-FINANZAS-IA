@@ -39,6 +39,7 @@ class PlataSummary:
     average_balance_reported: Decimal | None = None
     gat_nominal_reported: Decimal | None = None
     gat_real_reported: Decimal | None = None
+    issues: tuple[str,...] = ()
 
 
 @dataclass(frozen=True)
@@ -65,6 +66,7 @@ class PlataProduct:
     rows: tuple[PlataMovement,...]
     issues: tuple[str,...]
     timing_issues: tuple[str,...]
+    summary_page: int | None = None
 
 
 @dataclass(frozen=True)
@@ -84,6 +86,7 @@ class PlataPreview:
     relationship_fingerprint: str
     debit: PlataProduct
     investments: PlataProduct
+    investment_accounts: tuple[PlataProduct,...]
     aggregate: PlataSummary
     aggregate_isr_basis: str
     aggregate_issues: tuple[str,...]
@@ -94,19 +97,21 @@ class PlataPreview:
     @property
     def product(self):return self.debit if self.lane=='debit' else self.investments
     @property
+    def lane_products(self):return (self.debit,) if self.lane=='debit' else self.investment_accounts
+    @property
     def account_fingerprint(self):return self.product.account_fingerprint
     @property
     def summary(self):return self.product.summary
     @property
-    def entries(self):return self.product.rows
+    def entries(self):return self.rows
     @property
-    def rows(self):return self.product.rows
+    def rows(self):return tuple(row for product in self.lane_products for row in product.rows)
     @property
-    def issues(self):return self.product.issues+self.aggregate_issues
+    def issues(self):return tuple(issue for product in self.lane_products for issue in product.issues)+self.aggregate_issues
     @property
     def composition_issues(self):return self.aggregate_issues
     @property
-    def detail_issues(self):return self.product.timing_issues
+    def detail_issues(self):return tuple(issue for product in self.lane_products for issue in product.timing_issues)
     @property
     def summary_reconciled(self):return not self.issues
     @property
@@ -119,9 +124,16 @@ class PlataPreview:
 
 def summary(text,*,aggregate=False):
     rate=re.findall(r'Tasa bruta de interés\s+([\d.]+)%',text,re.M)
-    if not aggregate and len(rate)!=1:raise ReaderError('Tasa Plata ausente/ambigua')
+    parsed_rates=[Decimal(value) for value in rate]
+    issues=[]
+    rate_value=parsed_rates[0] if parsed_rates and len(set(parsed_rates))==1 else None
+    if len(set(parsed_rates))>1 or (not aggregate and not parsed_rates):
+        issues.append('Tasa Plata ausente/ambigua')
     income=re.findall(r'(?<!\w)Rendimientos\s+('+_MONEY+r')',text)
-    if not aggregate and len(income)!=1:raise ReaderError('Rendimiento Plata ausente/ambiguo')
+    parsed_income=[money(value) for value in income]
+    income_value=parsed_income[0] if parsed_income and len(set(parsed_income))==1 else None
+    if len(set(parsed_income))>1 or (not aggregate and not parsed_income):
+        issues.append('Rendimiento Plata ausente/ambiguo')
     def optional_money(label):
         found=re.findall(re.escape(label)+r'\s+('+_MONEY+r')',text)
         if len(found)>1:raise ReaderError('Campo Plata repetido: '+label)
@@ -132,8 +144,8 @@ def summary(text,*,aggregate=False):
         return Decimal(found[0]) if found else None
     return PlataSummary(take(text,'Saldo anterior'),take(text,'Saldo final'),take(text,'Depósitos y rendimientos'),
         take(text,'Retiros'),take(text,'Comisiones'),take(text,'IVA retenido'),take(text,'Otros cargos',optional=True),
-        take(text,'ISR retenido'),(money(income[0]) if income else None),Decimal(rate[0]) if rate else None,
-        optional_money("Saldo promedio mensual"),percent("GAT nominal"),percent("GAT real"))
+        take(text,'ISR retenido'),income_value,rate_value,
+        optional_money("Saldo promedio mensual"),percent("GAT nominal"),percent("GAT real"),tuple(issues))
 
 
 def classify(description,amount):
@@ -170,7 +182,7 @@ class PlataReader:
         else:
             try:preview=self.read_pages([text],evidence.document_id,ocr=True)
             except ValueError as error:issues.append(str(error))
-        if preview is not None:issues.extend(preview.product.issues+preview.product.timing_issues+preview.aggregate_issues)
+        if preview is not None:issues.extend(preview.issues+preview.detail_issues)
         issues.append('Revisa la imagen original y cada línea OCR; confirmar requiere conciliación completa.')
         return StatementImagePreview('plata',self.lane,evidence,identity,preview,tuple(dict.fromkeys(issues)))
 
@@ -190,22 +202,34 @@ class PlataReader:
         ranges=periods(text);accounts=set(re.findall(r'No\.\s*de Cuenta:\s*(\d+)',text))
         if len(ranges)!=1 or len(accounts)!=1:raise ReaderError('Relación/período Plata ausente o ambiguo')
         start,end=ranges[0];relationship=sha256(('plata:'+accounts.pop()).encode()).hexdigest()
-        summaries={};clabes={};aggregate=None;annex=[]
+        summaries={'debit':{},'investments':{}};summary_pages={};aggregate=None;annex=[]
         for pno,page in enumerate(pages,1):
             if 'comprobante fiscal' in fold(page):annex.append(pno);continue
             for lane,title in [('debit','Plata Cuenta'),('investments','Ahorro Flexible')]:
-                head=re.search(r'^\s*'+title+r'\s+CLABE:\s*(\d{18})\s*$',page,re.M)
-                if head:
-                    if lane in summaries:raise ReaderError('Resumen de producto Plata repetido')
-                    body=page[head.end():].split('Comportamiento',1)[0]
-                    parts=re.split(r'^\s*Total\s*$',body,maxsplit=1,flags=re.M)
-                    summaries[lane]=summary(parts[0]);clabes[lane]=head[1]
-                    if len(parts)==2:
-                        if aggregate is not None:raise ReaderError('Total Plata repetido')
-                        aggregate=summary(parts[1],aggregate=True)
-        if set(summaries)!={'debit','investments'} or aggregate is None:raise ReaderError('Faltan las dos vistas o total Plata')
-        if len(set(clabes.values()))!=2:raise ReaderError('CLABE compartida inesperada entre productos Plata')
-        rows={'debit':[],'investments':[]};section=None;current=None;desc_start=None;desc_end=None
+                for head in re.finditer(r'^\s*'+title+r'\s+CLABE:\s*(\d{18})\s*$',page,re.M):
+                    body=page[head.end():]
+                    boundary=re.search(r'^\s*(?:Total\s*$|Comportamiento\b|Variación de saldo mensual\b|(?:Plata Cuenta|Ahorro Flexible)\s+CLABE:)',body,re.M|re.I)
+                    product_summary=summary(body[:boundary.start()] if boundary else body)
+                    if head[1] in summaries[lane]:
+                        if summaries[lane][head[1]]!=product_summary:
+                            raise ReaderError('Resumen Plata repetido con datos contradictorios para la misma cuenta')
+                        continue
+                    summaries[lane][head[1]]=product_summary
+                    summary_pages[(lane,head[1])]=pno
+        total_sections=[]
+        for pno,page in enumerate(pages,1):
+            if pno in annex:continue
+            for total in re.finditer(r'^\s*Total\s*$',page,re.M):
+                body=page[total.end():]
+                boundary=re.search(r'^\s*(?:Comportamiento\b|Variación de saldo mensual\b|Movimientos de (?:Plata Cuenta|Ahorro Flexible)\b)',body,re.M|re.I)
+                total_sections.append(body[:boundary.start()] if boundary else body)
+        if len(total_sections)>1:raise ReaderError('Total Plata repetido')
+        if total_sections:aggregate=summary(total_sections[0],aggregate=True)
+        if not summaries['debit'] or not summaries['investments'] or aggregate is None:raise ReaderError('Faltan las dos vistas o total Plata')
+        if len(summaries['debit'])!=1:raise ReaderError('Varias cuentas Plata Cuenta en un documento requieren revisión por CLABE')
+        clabes={(lane,clabe) for lane,accounts_by_clabe in summaries.items() for clabe in accounts_by_clabe}
+        if len({clabe for _,clabe in clabes})!=len(clabes):raise ReaderError('CLABE compartida inesperada entre productos Plata')
+        rows={key:[] for key in clabes};movement_sections=set();section=None;current=None;desc_start=None;desc_end=None
         def finish():
             nonlocal current
             if current is None:return
@@ -224,8 +248,10 @@ class PlataReader:
                 if c.startswith(('unicamente estan garantizados','banco plata, s.a.')):finish();section=None;continue
                 heading=re.match(r'^\s*Movimientos de (Plata Cuenta|Ahorro Flexible)\s+CLABE:\s*(\d{18})\s*$',line)
                 if heading:
-                    finish();section='debit' if heading[1]=='Plata Cuenta' else 'investments'
-                    if heading[2]!=clabes[section]:raise ReaderError('CLABE de movimientos difiere del resumen')
+                    finish();lane='debit' if heading[1]=='Plata Cuenta' else 'investments'
+                    section=(lane,heading[2])
+                    if section not in rows:raise ReaderError('La CLABE de movimientos Plata no tiene resumen de esa cuenta')
+                    movement_sections.add(section)
                     continue
                 if section is None:continue
                 if 'fecha de operacion' in c and 'fecha de cargo' in c and 'descripcion' in c:
@@ -255,9 +281,12 @@ class PlataReader:
                     if money_matches:current[6].append(money_matches[0][0])
             # Keep an unfinished multi-line movement until next row or section.
         finish()
-        products={}
-        for lane in ('debit','investments'):
-            s=summaries[lane];rr=tuple(rows[lane]);issues=[];timing=[]
+        if movement_sections!=set(rows):
+            raise ReaderError('Faltan movimientos completos para una o más cuentas Plata; revisión por CLABE pendiente')
+        products={'debit':{},'investments':{}}
+        for lane,accounts_by_clabe in summaries.items():
+          for clabe,s in accounts_by_clabe.items():
+            rr=tuple(rows[(lane,clabe)]);issues=list(s.issues);timing=[]
             def check(label,a,b):
                 if a!=b:issues.append(label)
             incoming=_sum(r.amount for r in rr if r.amount>0);outgoing=_sum(r.amount for r in rr if r.amount<0)
@@ -274,14 +303,16 @@ class PlataReader:
                 equation=_sum((s.initial,s.deposits_and_income,s.other_charges_printed,-abs(s.withdrawals_printed),
                     -abs(s.commissions_printed),-abs(s.vat_withheld_printed),-abs(s.isr_withheld_printed)))
                 check('Ecuación de campos publicados del producto Plata no concilia',s.final,equation)
-            products[lane]=PlataProduct(lane,sha256(('plata-clabe:'+clabes[lane]).encode()).hexdigest(),s,rr,tuple(dict.fromkeys(issues)),tuple(dict.fromkeys(timing)))
-        agg_issues=[]
+            products[lane][clabe]=PlataProduct(lane,sha256(('plata-clabe:'+clabe).encode()).hexdigest(),s,rr,
+                tuple(dict.fromkeys(issues)),tuple(dict.fromkeys(timing)),summary_pages.get((lane,clabe)))
+        agg_issues=list(aggregate.issues)
+        all_summaries=[s for lane_summaries in summaries.values() for s in lane_summaries.values()]
         for key in ('initial','final','deposits_and_income'):
-            if getattr(aggregate,key)!=_sum(getattr(s,key) for s in summaries.values()):agg_issues.append('Total Plata difiere de suma de productos: '+key)
+            if getattr(aggregate,key)!=_sum(getattr(s,key) for s in all_summaries):agg_issues.append('Total Plata difiere de suma de productos: '+key)
         for key,label in (('commissions_printed','Comisiones'),('vat_withheld_printed','IVA')):
-            if abs(getattr(aggregate,key))!=_sum(abs(getattr(s,key)) for s in summaries.values()):
+            if abs(getattr(aggregate,key))!=_sum(abs(getattr(s,key)) for s in all_summaries):
                 agg_issues.append('Total Plata difiere de suma de productos: '+label)
-        if aggregate.isr_withheld_printed!=_sum(s.isr_withheld_printed for s in summaries.values()):agg_issues.append('ISR informativo total difiere de productos')
+        if aggregate.isr_withheld_printed!=_sum(s.isr_withheld_printed for s in all_summaries):agg_issues.append('ISR informativo total difiere de productos')
         if aggregate.other_charges_printed is None:
             basis='unexplained';agg_issues.append('Otros cargos del total Plata no publicados; conciliación pendiente')
         else:
@@ -293,14 +324,19 @@ class PlataReader:
             elif with_extra==aggregate.final:basis='additional_to_other_charges'
             else:basis='unexplained';agg_issues.append('Base del total Plata no conciliada; no ajustar ISR')
         transfers=[]
-        outgoing=[r for r in rows['debit'] if r.category=='own_transfer_out']
-        incoming=[r for r in rows['investments'] if r.category=='own_transfer_in']
+        debit_rows=[r for (lane,_),account_rows in rows.items() if lane=='debit' for r in account_rows]
+        investment_rows=[r for (lane,_),account_rows in rows.items() if lane=='investments' for r in account_rows]
+        outgoing=[r for r in debit_rows if r.category=='own_transfer_out']
+        incoming=[r for r in investment_rows if r.category=='own_transfer_in']
         def match(a,b):return a.operation_date==b.operation_date and a.posting_date==b.posting_date and a.currency==b.currency and a.exchange_rate==b.exchange_rate and -a.amount==b.amount
         for a in outgoing:
             found=[b for b in incoming if match(a,b)]
             if len(found)==1 and sum(match(other,found[0]) for other in outgoing)==1:
-                cashback=[r for r in rows['debit'] if r.category=='cashback_contribution' and r.operation_date==a.operation_date and r.posting_date==a.posting_date and r.amount==-a.amount]
-                origin=cashback[0].evidence_id if len(cashback)==1 and len(rows['debit'])==2 and summaries['debit'].initial==0 else None
+                cashback=[r for r in debit_rows if r.category=='cashback_contribution' and r.operation_date==a.operation_date and r.posting_date==a.posting_date and r.amount==-a.amount]
+                debit_summary=next(iter(summaries['debit'].values()))
+                origin=cashback[0].evidence_id if len(cashback)==1 and len(debit_rows)==2 and debit_summary.initial==0 else None
                 transfers.append(PlataTransferCandidate(a.evidence_id,found[0].evidence_id,-a.amount,origin))
-        return PlataPreview(identifier,start,end,relationship,products['debit'],products['investments'],aggregate,basis,
+        debit_product=next(iter(products['debit'].values()))
+        investment_products=tuple(products['investments'].values())
+        return PlataPreview(identifier,start,end,relationship,debit_product,investment_products[0],investment_products,aggregate,basis,
             tuple(dict.fromkeys(agg_issues)),tuple(transfers),tuple(annex),self.lane)

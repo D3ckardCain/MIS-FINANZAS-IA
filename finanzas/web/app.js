@@ -12,6 +12,7 @@ const labels = {
   period_movement_count:'Movimientos del período',
   linked:'Vínculo propio confirmado',needs_review:'Revisión del vínculo necesaria',reviewed_origin_count:'Orígenes propios conciliados',
   summary:'Resumen publicado', rows:'Movimientos', entries:'Registros', observations:'Evidencia extraída',
+  products:'Productos por cuenta',
   initial:'Saldo inicial', final:'Saldo final', deposits:'Depósitos', withdrawals:'Retiros',
   deposits_and_income:'Depósitos y rendimientos', gross_income_reported:'Interés bruto publicado',
   isr_withheld_printed:'ISR retenido publicado', other_charges_printed:'Otros cargos publicados',
@@ -69,7 +70,7 @@ const labels = {
   origin_reference:'Referencia publicada en origen',destination_reference:'Referencia publicada en destino',
   page:'Página', line:'Línea', outside_period:'Fuera del período', contracts:'Contratos',
   positions:'Posiciones', portfolio:'Cartera', loans:'Préstamos', fields:'Campos extraídos',
-  transfer_candidates:'Transferencias candidatas', aggregate:'Resumen global del documento',
+  transfer_candidates:'Transferencias candidatas', aggregate:'Total agregado de control',
   aggregate_isr_basis:'Base observada del ISR global', annex_pages:'Páginas de anexo excluidas',
   issues:'Alertas', detail_issues:'Alertas de detalle', cash_issues:'Alertas de efectivo',
   contract_issues:'Alertas de contratos', document_preview:'Lectura documental', evidence:'Evidencia',
@@ -425,6 +426,31 @@ function showPlan(plan) {
   financialPlanSuperTasasSelectionVersion=supertasasReinvestmentSelectionVersion;
   const panel=$('financial-plan');panel.hidden=false;panel.replaceChildren();
   panel.append(el('h2',plan.status==='imported'?'Importación confirmada':plan.can_confirm?'Plan listo para confirmar':'Plan pendiente de resolver'));
+  if(plan.documentary_summaries?.length) {
+    const snapshot=el('section',undefined,'panel');
+    const imported=plan.status==='imported';
+    const ready=plan.can_confirm===true;
+    snapshot.append(el('h3',imported?'Cifras del documento · importadas':ready?'Cifras publicadas · plan conciliado':'Cifras publicadas · pendientes de conciliación'));
+    snapshot.append(el('p',imported?'Estas cifras y sus evidencias ya forman parte de la importación confirmada.':ready?'Las cifras concilian; aún no están guardadas en el libro. Confirma el plan si la evidencia corresponde.':'Son valores publicados por el documento. No se incorporan al libro mientras falte resolver la conciliación.','footnote'));
+    const cards=el('div',undefined,'dashboard-cards');
+    for(const item of plan.documentary_summaries) {
+      const card=el('article',undefined,'dashboard-currency');
+      card.append(el('h2',item.product));
+      card.append(el('p',item.period,'footnote'));
+      const metrics=el('dl',undefined,'dashboard-metrics');
+      const metric=(title,shown)=>{const row=el('div');row.append(el('dt',title),el('dd',shown));metrics.append(row);};
+      const moneyShown=amount=>amount===null||amount===undefined?'No publicado o ambiguo':amount+' MXN';
+      metric('Saldo inicial',moneyShown(item.opening_balance_reported));
+      metric('Saldo al corte',moneyShown(item.closing_balance_reported));
+      metric('Rendimiento bruto',moneyShown(item.gross_income_reported));
+      metric('Tasa bruta anual',item.annual_rate_reported===null||item.annual_rate_reported===undefined?'No publicada o ambigua':item.annual_rate_reported+'%');
+      metric('ISR retenido',moneyShown(item.isr_withheld_reported));
+      const reviewState=imported?'Importado':ready?'Conciliado · pendiente de confirmación':'Pendiente de conciliación';
+      card.append(metrics,el('p',reviewState+' · '+item.evidence_locator,'footnote'));
+      cards.append(card);
+    }
+    snapshot.append(cards);panel.append(snapshot);
+  }
   for(const issue of plan.issues)panel.append(el('p',issue,'alert'));
   for(const warning of plan.warnings)panel.append(el('p',warning,'footnote'));
   if(plan.ocr_evidence) {
@@ -661,7 +687,7 @@ function showPlan(plan) {
       showPlan(response);
     });group.append(apply);panel.append(group);
   }
-  const product=row=>row.institution==='fondeadora'&&row.product_name?'Bóveda/Apartados · '+row.product_name:row.role==='cajita'?'Cajita · '+row.product_name:row.role==='cajitas_aggregate'?'Cajitas · agregado':row.role==='collateral'?'Crédito con garantía':row.role==='fund_cash'?'Efectivo del portafolio':row.role==='transit'?'Cuenta de paso':row.shared_account?'Cuenta remunerada · ambas vistas':laneLabel(row.lane);
+  const product=row=>row.institution==='plata'&&row.product_name?row.product_name+' · cuenta '+String(row.account_fingerprint||'').slice(-8):row.institution==='fondeadora'&&row.product_name?'Bóveda/Apartados · '+row.product_name:row.role==='cajita'?'Cajita · '+row.product_name:row.role==='cajitas_aggregate'?'Cajitas · agregado':row.role==='collateral'?'Crédito con garantía':row.role==='fund_cash'?'Efectivo del portafolio':row.role==='transit'?'Cuenta de paso':row.shared_account?'Cuenta remunerada · ambas vistas':laneLabel(row.lane);
   renderObject({periods:plan.periods.map(p=>({product:product(p),...p})),
     movements:plan.movements.map(m=>({product:product(m),...m,origin:m.origin===null?'No aplica':m.origin})),
     ...(plan.term_snapshots?{term_snapshots:plan.term_snapshots}:{}),
@@ -724,7 +750,8 @@ $('confirm').onclick=()=>run(async()=>{
   showPlan(plan);message(plan.duplicate?'El documento ya estaba importado; no se duplicó.':'Importación confirmada. Los movimientos están guardados en el libro financiero.');
 });
 function accountTitle(account) {
-  return name(account.institution)+(account.portfolio?' · '+account.portfolio:'')+' · '+
+  return name(account.institution)+(account.portfolio?' · '+account.portfolio:'')+
+    (account.institution==='plata'&&account.account?' · cuenta '+account.account.slice(-8):'')+' · '+
     (account.role==='cajita'?'Cajita':account.role==='cajitas_aggregate'?'Cajitas · agregado':account.role==='collateral'?'Crédito con garantía':account.role==='fund_cash'?'Efectivo del portafolio':account.role==='transit'?'Cuenta de paso':account.shared_account?'Cuenta remunerada':laneLabel(account.lane));
 }
 function renderEvolution(data,target) {

@@ -4,7 +4,13 @@
 
 Los estados compartidos son muestras para construir y probar el software. No se condiciona el desarrollo a completar estados faltantes ni a elaborar contabilidad personal en el chat. El orden anterior queda como histórico y se antepone el flujo de la aplicación.
 
-### Incremento activo: DiDi desde imagen (issue #63)
+### Incremento activo: Plata OCR con varias cuentas por CLABE (issue #70)
+
+Base `main` verificada localmente: `b670c159c644ef44c77fd0f3bce08ebf798bf3f5`. El incremento mantiene cada cuenta Ahorro Flexible separada por CLABE en PDF e imagen OCR, conserva resumen, filas y citas por cuenta, y exige conciliación individual y agregado exacto antes de confirmar. Repeticiones numéricamente idénticas de tasas/rendimientos no son ambiguas; diferencias permanecen desconocidas y bloquean. La revisión muestra cifras publicadas y estado real (pendiente, listo para confirmar o importado).
+
+Validación local: 56 pruebas Plata/libro/imagen pasan con OCR real (Tesseract 5.4.0/Leptonica 1.84.1; modelos locales `eng`, `spa`, `osd`). Chrome escritorio/móvil confirmó revisión OCR, resumen pendiente por tasa contradictoria, multi-CLABE y cobertura. Suite completa: 883 pruebas; 881 aprobadas y dos errores de las pruebas OCR Hey existentes por confianza inferior al umbral en Tesseract local. Pendientes Actions y revisión para el HEAD publicado. Solo fixtures sintéticos.
+
+### Histórico: DiDi desde imagen (issue #63)
 
 PR #60 ya integró la confirmación de un estado Mifel completo desde una imagen mediante Tesseract local; HEAD `b138c7c8ce65ad643e94770a43836f10ddf14d19`, Actions aprobó 847 pruebas y Chrome escritorio/móvil, y la revisión no dejó hallazgos abiertos. El issue #59 permanece abierto para fotos parciales/múltiples, diseños no probados y movimientos ambiguos.
 

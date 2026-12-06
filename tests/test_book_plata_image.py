@@ -1,5 +1,6 @@
 """Confirmación OCR de Plata con imagen y evidencia completamente ficticias."""
 from decimal import Decimal
+from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
 import tempfile
@@ -18,11 +19,12 @@ from finanzas.plata import PlataReader
 from tests.test_images import FixedEngine, picture
 from tests import test_intake
 from tests.test_plata import source,row
+from tests.test_plata import source_multiple_savings
 from tests.test_book_plata import pages_with_explicit_fees
 
 
-def image_fixture(*, confidence=Decimal('99'), pages=None):
-    data=picture(['Banco Plata estado completo'])
+def image_fixture(*, confidence=Decimal('99'), pages=None, label='Banco Plata estado completo'):
+    data=picture([label])
     complete=[page.replace('01 may 2026','30 abr 2026') for page in source()[:3]]
     text='\n'.join(pages if pages is not None else complete)
     lines=tuple(OcrLine(f'ocr-{index}',line,confidence,(12,index*20,900,18))
@@ -76,6 +78,46 @@ class PlataImageBookTests(unittest.TestCase):
         self.assertEqual(audit['ocr_evidence'],plan['ocr_evidence'])
         self.assertTrue(self.book.confirm(doc['id'],revision=doc['revision'],plan_hash=plan_hash)['duplicate'])
         self.assertEqual(self.book.summary()['documents'],1)
+
+    def test_multiple_savings_image_cites_each_account_and_aggregate_atomically(self):
+        pages=[page.replace('01 may 2026','30 abr 2026') for page in source_multiple_savings()[:3]]
+        doc=self.upload(pages=pages);plan=self.book.preview(doc['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        savings=[period for period in plan['periods'] if period['lane']=='investments']
+        self.assertEqual(len(savings),2)
+        self.assertEqual({period['final'] for period in savings},{'120.80','61.00'})
+        self.assertEqual(len({period['account_fingerprint'] for period in savings}),2)
+        for period in savings:
+            citations=period['ocr_summary_evidence']
+            self.assertEqual(citations['Saldo final']['text'],'Saldo final $'+period['final'])
+            self.assertIn(citations['Saldo final']['id'],{line['id'] for line in plan['ocr_evidence']['lines']})
+        self.assertEqual(plan['aggregate_ocr_evidence']['Saldo final']['text'],'Saldo final $181.80')
+        self.assertTrue(all(m.get('ocr_evidence',{}).get('id') for m in plan['movements']))
+        original=self.book.store.record_many
+        def fail_after_write(rows):original(rows);raise ValueError('fallo ficticio tras escritura')
+        with patch.object(self.book.store,'record_many',side_effect=fail_after_write):
+            with self.assertRaises(ValueError):self.book.confirm(doc['id'],revision=doc['revision'],plan_hash=plan['plan_hash'])
+        self.assertEqual(self.book.summary()['documents'],0)
+        self.assertEqual(self.book.store.load_ledger().movements,())
+        result=self.book.confirm(doc['id'],revision=doc['revision'],plan_hash=plan['plan_hash'])
+        self.assertEqual(len(result['periods']),3)
+        self.assertTrue(self.book.confirm(doc['id'],revision=doc['revision'],plan_hash=plan['plan_hash'])['duplicate'])
+        self.assertEqual(self.book.summary()['documents'],1)
+        self.assertEqual(len(self.book.summary()['accounts']),3)
+
+    def test_low_confidence_in_second_account_summary_blocks_entire_image(self):
+        pages=[page.replace('01 may 2026','30 abr 2026') for page in source_multiple_savings()[:3]]
+        data,evidence=image_fixture(pages=pages)
+        lines=list(evidence.lines);index=next(i for i,line in enumerate(lines) if line.text=='Saldo final $61.00')
+        lines[index]=replace(lines[index],confidence=Decimal('72'))
+        evidence=replace(evidence,lines=tuple(lines))
+        with patch('finanzas.imaging.LocalOcr',return_value=FixedEngine(evidence)):
+            with Inbox(self.path) as inbox:doc=inbox.upload(data,'plata-varias-cuentas-ficticio.png')
+        plan=self.book.preview(doc['id'])
+        self.assertFalse(plan['can_confirm'])
+        self.assertTrue(any('Confianza OCR insuficiente' in issue for issue in plan['issues']))
+        self.assertEqual(self.book.summary()['documents'],0)
+        self.assertEqual(self.book.store.load_ledger().movements,())
 
     def test_image_import_keeps_explicit_commission_and_vat_separate_once(self):
         doc=self.upload(pages=pages_with_explicit_fees()[:3])

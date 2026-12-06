@@ -4,12 +4,13 @@ import tempfile
 import unittest
 from unittest.mock import patch
 from decimal import Decimal as D
+from datetime import date
 
 from finanzas.book import FinancialBook
 from finanzas.intake import Inbox
 from finanzas.ledger import Kind, Origin
 from tests import test_intake
-from tests.test_plata import B, HEADER, source, row
+from tests.test_plata import B, C, HEADER, source, source_multiple_savings, row
 from tests.test_openbank import synthetic_pdf
 
 
@@ -47,6 +48,76 @@ class PlataBookTests(unittest.TestCase):
     def confirm(self,doc=None):
         doc=doc or self.doc;plan=self.book.preview(doc['id']);self.assertTrue(plan['can_confirm'],plan['issues'])
         return self.book.confirm(doc['id'],revision=plan['revision'],plan_hash=plan['plan_hash'])
+
+    def test_multiple_savings_accounts_confirm_atomically_and_idempotently(self):
+        pages=[page.replace('01 may 2026','30 abr 2026') for page in source_multiple_savings()]
+        doc=self.upload(content(pages))
+        plan=self.book.preview(doc['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        periods=plan['periods']
+        self.assertEqual(len(periods),3)
+        investment_periods=[p for p in periods if p['lane']=='investments']
+        self.assertEqual(len(investment_periods),2)
+        self.assertEqual(len({p['account'] for p in investment_periods}),2)
+        original=self.book.store.record_many
+        def fail_after_write(movements):
+            original(movements)
+            raise RuntimeError('Fallo simulado al guardar varias cuentas')
+        with patch.object(self.book.store,'record_many',side_effect=fail_after_write):
+            with self.assertRaisesRegex(RuntimeError,'Fallo simulado'):
+                self.book.confirm(doc['id'],revision=plan['revision'],plan_hash=plan['plan_hash'])
+        self.assertEqual(self.book.summary()['movements'],0)
+        self.assertEqual(self.book.store.load_ledger().movements,())
+        result=self.book.confirm(doc['id'],revision=plan['revision'],plan_hash=plan['plan_hash'])
+        self.assertEqual(len(result['periods']),3)
+        accounts=self.book.summary()['accounts']
+        self.assertEqual(len(accounts),3)
+        self.assertEqual(sorted(a['portfolio'] for a in accounts),['Ahorro Flexible','Ahorro Flexible','Plata Cuenta'])
+        self.assertEqual(len({a['account'] for a in accounts}),3)
+        duplicate=self.book.confirm(doc['id'],revision=plan['revision'],plan_hash=plan['plan_hash'])
+        self.assertTrue(duplicate['duplicate'])
+        self.assertEqual(self.book.summary()['movements'],10)
+
+    def test_ambiguous_rate_shows_documentary_balance_without_importing(self):
+        pages=[page.replace('01 may 2026','30 abr 2026') for page in source()]
+        pages[1]=pages[1].replace(
+            'Tasa bruta de interés 12%',
+            'Tasa bruta de interés 12%\nTasa bruta de interés 11%',
+            1,
+        )
+        doc=self.upload(content(pages));plan=self.book.preview(doc['id'])
+        self.assertFalse(plan['can_confirm'])
+        self.assertIn('Tasa Plata ausente/ambigua',plan['issues'])
+        snapshot=next(item for item in plan['documentary_summaries'] if item['product']=='Ahorro Flexible')
+        self.assertEqual(snapshot['closing_balance_reported'],'120.80')
+        self.assertEqual(snapshot['gross_income_reported'],'2.00')
+        self.assertIsNone(snapshot['annual_rate_reported'])
+        self.assertEqual(snapshot['status'],'pending_review')
+        self.assertTrue(snapshot['evidence_locator'].startswith('página '))
+        with self.assertRaisesRegex(ValueError,'problemas pendientes'):
+            self.book.confirm(doc['id'],revision=plan['revision'],plan_hash=plan['plan_hash'])
+        self.assertEqual(self.book.summary()['movements'],0)
+
+    def test_old_period_key_migrates_without_losing_records(self):
+        db=self.book.db
+        db.execute('DROP TABLE book_periods')
+        db.execute('''CREATE TABLE book_periods (
+            document_id TEXT NOT NULL REFERENCES documents(id), lane TEXT NOT NULL,
+            account TEXT NOT NULL, unit TEXT NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL,
+            initial TEXT NOT NULL, final TEXT NOT NULL, PRIMARY KEY(document_id,lane)
+        )''')
+        document_id=self.book.store.register_document(content(),'plata',date(2026,4,1),date(2026,4,30))
+        row=(document_id,'investments','plata:legacy','MXN','2026-04-01','2026-04-30','100.00','120.00')
+        db.execute('INSERT INTO book_periods VALUES(?,?,?,?,?,?,?,?)',row)
+        self.book._migrate_book_periods_key()
+        self.assertEqual(db.execute('SELECT * FROM book_periods').fetchone(),row)
+        primary_key=tuple(item[1] for item in sorted((item for item in db.execute('PRAGMA table_info(book_periods)').fetchall()
+            if item[5]),key=lambda item:item[5]))
+        self.assertEqual(primary_key,('document_id','lane','account'))
+        db.execute('INSERT INTO book_periods VALUES(?,?,?,?,?,?,?,?)',
+            (document_id,'investments','plata:new','MXN','2026-04-01','2026-04-30','50.00','60.00'))
+        self.assertEqual(db.execute('SELECT COUNT(*) FROM book_periods WHERE document_id=? AND lane=?',
+            (document_id,'investments')).fetchone()[0],2)
 
     def test_two_accounts_without_aggregate_or_opening_contribution(self):
         result=self.confirm();ledger=self.book.store.load_ledger()

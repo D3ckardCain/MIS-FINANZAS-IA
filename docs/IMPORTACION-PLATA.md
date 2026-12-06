@@ -5,6 +5,7 @@ La aplicación prepara automáticamente el plan de ambos productos al abrir un P
 | Evidencia | Tratamiento financiero |
 | --- | --- |
 | Cuenta y ahorro con CLABE diferentes | Dos cuentas y dos períodos; el agregado sirve únicamente de control |
+| Varias cuentas Ahorro Flexible | Cada CLABE es una cuenta separada. Cada resumen debe tener su propia sección de movimientos, conciliar individualmente y cuadrar con el agregado. Falta de sección o conflicto deja el documento pendiente. |
 | Cashback abonado | Aportación con origen cashback, una sola vez |
 | Pareja explícita candidata entre débito y ahorro | Se muestran ambas filas y evidencias; al importar quedan como movimientos con origen pendiente, sin vínculo automático |
 | SPEI sin contrapartida acreditada | Aportación/reducción con origen pendiente, sin presumir capital externo |
@@ -37,10 +38,14 @@ Sin servicios ni dependencias nuevas: este procesamiento funciona localmente y s
 
 La vista de cobertura agrupa productos Plata bajo la misma institución y cuenta cada período solo tras confirmación. La aceptación Chrome usa dos estados sintéticos consecutivos (abril y mayo de 2026), verifica las dos cuentas/productos, cuatro enlaces de evidencia y el rango temporal, y abre el PDF de abril desde la cobertura. Se ejecuta en escritorio y móvil, sin estados personales.
 
-Reproducción en Windows PowerShell con Chrome y el entorno local ya preparado:
+Los estados PDF e imagen completa admitidos con varias cuentas Ahorro Flexible se importan como cuentas distintas mediante su CLABE y nombre de producto. Para imágenes, OCR local debe reconocer la CLABE, el resumen individual, sus filas y el bloque agregado; cada cita se vincula a la línea OCR correspondiente. El resumen de cada CLABE necesita movimientos explícitos y conciliados; el `Total` general solo se usa como control. Los resúmenes repetidos de una CLABE deben ser idénticos. Tasas o rendimientos repetidos se aceptan solo si son exactamente iguales; conflictos y cuentas incompletas permanecen pendientes.
 
-`$env:FINANZAS_TEST_PYTHON = ".venv\Scripts\python.exe"; node tests/browser_coverage_smoke.js plata`
+La revisión OCR conserva el original y muestra períodos/cuentas por separado. El usuario compara las citas por CLABE y el total agregado antes de confirmar el lote completo; no se asignan movimientos por coincidencia de importes. Baja confianza (<85), imagen incompleta, identidad/CLABE ambigua, citas ausentes o duplicadas, tasas/rendimientos contradictorios y cualquier diferencia de conciliación bloquean todas las cuentas del documento. La confirmación es atómica, idempotente y reintentable tras rollback; el original y la evidencia OCR quedan auditables.
 
-En Linux/macOS:
+Al abrir el original desde el archivo, la vista de inversiones muestra una tabla por producto/cuenta. Expande cada fila para revisar su resumen y sus movimientos correspondientes; el total agregado aparece separado como control y nunca sustituye la evidencia individual.
 
-`FINANZAS_TEST_PYTHON=.venv/bin/python node tests/browser_coverage_smoke.js plata`
+La aceptación sintética revisa tres cuentas desde un solo original, evidencia individual y el plan en escritorio y móvil. Para reproducirla, inicia la aplicación local con el entorno gratuito del proyecto, carga un documento sintético completo de varias cuentas, compara cada cuenta con su detalle y el agregado, y revisa evidencia y cobertura en ambos tamaños de pantalla.
+
+Para OCR real, el entorno de referencia usó Tesseract 5.4.0/Leptonica 1.84.1, Pillow 13.0.0, pypdf 6.10.0 y el modelo español oficial `tessdata_fast` con SHA-256 `6f2e04d02774a18f01bed44b1111f2cd7f3ba7ac9dc4373cd3f898a40ea6b464`. La suite de OCR requiere los idiomas `eng`, `spa`, `osd` y la configuración TSV de Tesseract, instalados localmente. El motor, sus idiomas y las dependencias gratuitas permanecen en el equipo; no se requieren servicios externos.
+
+La validación incluye lectura PDF e imagen, revisión/confirmación HTTP, regresiones de citas individuales/agregadas, baja confianza, rollback/reintento/idempotencia, y aceptación Chrome escritorio/móvil para varias cuentas. Los documentos usados para reproducir son ficticios. Para repetir el smoke local: `$env:FINANZAS_TEST_PYTHON = (Resolve-Path '.venv\Scripts\python.exe').Path; node --check tests/browser_plata_image_smoke.js; node tests/browser_plata_image_smoke.js`.
