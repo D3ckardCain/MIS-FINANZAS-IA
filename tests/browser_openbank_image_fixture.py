@@ -13,7 +13,7 @@ if __name__=="__main__":
     temp=tempfile.TemporaryDirectory(prefix="openbank-image-fixture-")
     path=Path(temp.name)/"inbox.sqlite3"
     from tests.test_openbank_image import multipage_tiff_fixture
-    data,engine=multipage_tiff_fixture()
+    data,engine=multipage_tiff_fixture(repeat_title=True)
     with patch("finanzas.imaging.LocalOcr",return_value=engine):
         with Inbox(path) as inbox:
             doc=inbox.upload(data,"Openbank estado completo ficticio.tiff",institution="openbank")
