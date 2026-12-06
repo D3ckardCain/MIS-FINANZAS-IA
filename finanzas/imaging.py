@@ -7,6 +7,7 @@ import csv
 import re
 import shutil
 import subprocess
+import time
 import warnings
 
 
@@ -126,6 +127,7 @@ class LocalOcr:
         languages, setup_issues = self._languages()
         lines, quality_issues = [], []
         original_size = working_size = None
+        ocr_deadline = time.monotonic() + self.timeout
         oriented_any = False
         try:
             with warnings.catch_warnings():
@@ -157,12 +159,15 @@ class LocalOcr:
                         if original_size is None:
                             original_size, working_size = page_original, working.size
                         oriented_any = oriented_any or page_oriented
+                        remaining = ocr_deadline - time.monotonic()
+                        if remaining <= 0:
+                            raise ImageReadError("OCR multipágina excedió el límite total de tiempo local")
                         try:
                             result = subprocess.run(
                                 ["tesseract", "stdin", "stdout", "-l", languages,
                                  "--psm", str(self.psm), "tsv"],
                                 input=buffer.getvalue(), capture_output=True,
-                                timeout=self.timeout, check=False)
+                                timeout=remaining, check=False)
                         except (subprocess.TimeoutExpired, OSError) as error:
                             raise ImageReadError("OCR no disponible o agotó el tiempo; sin movimientos") from error
                         if result.returncode != 0:
@@ -173,6 +178,8 @@ class LocalOcr:
                             raise ImageReadError("Salida OCR no legible") from error
                         page_lines, page_issues = parse_tsv(
                             tsv, identifier, threshold=self.threshold, page_number=page_index + 1)
+                        if not page_lines:
+                            quality_issues.append(f"No se reconoció texto en página {page_index + 1}; no equivale a una página vacía")
                         lines.extend(page_lines)
                         quality_issues.extend(page_issues)
         except (UnidentifiedImageError, OSError, Image.DecompressionBombError,
