@@ -27,22 +27,32 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     const ev=async expression=>{const r=await cmd('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.result.exception?.description||r.exceptionDetails.text);return r.result.value;};
     const until=async expression=>{for(let i=0;i<300;i++){if(await ev(expression))return;await delay(100);}throw Error('No se cumplió: '+expression);};
     await cmd('Page.navigate',{url:setup.url});await until(`typeof state!=="undefined"&&state.documents.some(x=>x.id===${JSON.stringify(setup.id)})`);
-    await ev(`openDocument(${JSON.stringify(setup.id)})`);await until(`current?.id===${JSON.stringify(setup.id)}&&current?.result?.institution==='plata'`);
+    await ev(`openDocument(${JSON.stringify(setup.id)})`);await until(`current?.id===${JSON.stringify(setup.id)}&&current?.result?.institution==='plata'&&document.querySelector("#overview").hidden&&!document.querySelector("#detail").hidden`);
+    assert.equal(await ev('document.querySelector("#overview").hidden'),true,'Chrome debe mostrar la revisión del documento y ocultar el archivo');
+    assert.equal(await ev('document.querySelector("#detail").hidden'),false,'Chrome debe mostrar el detalle del documento');
+    assert.match(await ev('current.filename'),/varias cuentas/i);
     await until('busy===false');await ev('document.querySelector("#prepare").click()');await until('financialPlan?.can_confirm===true&&!document.querySelector("#confirm").hidden');
-    let plan=await ev('financialPlan');assert.equal(plan.source_format,'image_ocr');assert.equal(plan.periods.length,2);
+    const plan=await ev('financialPlan');assert.equal(plan.source_format,'image_ocr');assert.equal(plan.periods.length,3);
+    const savings=plan.periods.filter(p=>p.lane==='investments');assert.equal(savings.length,2);
+    assert.equal(new Set(savings.map(p=>p.account_fingerprint)).size,2);
+    assert.deepEqual(savings.map(p=>p.final).sort(),['120.80','61.00']);
+    assert.equal(plan.aggregate_ocr_evidence['Saldo final'].text,'Saldo final $181.80');
     assert.ok(plan.movements.every(m=>m.ocr_evidence?.id&&m.ocr_evidence?.text));
-    const evidenceSummary=await ev('[...document.querySelectorAll("#financial-plan details summary")].map(x=>x.textContent).join("|")');assert.match(evidenceSummary,/evidencia OCR/i);
-    const original=await ev(`fetch(document.querySelector('#financial-plan details a').href).then(r=>({type:r.headers.get('content-type'),ok:r.ok}))`);assert.equal(original.ok,true);assert.match(original.type,/^image\//);
-    assert.ok(await ev('document.documentElement.scrollWidth<=innerWidth'),'La revisión desktop desborda el ancho');
-    fs.mkdirSync('artifacts',{recursive:true});fs.writeFileSync('artifacts/plata-image-desktop.png',Buffer.from((await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
+    assert.ok(plan.periods.every(p=>p.ocr_summary_evidence?.['Saldo final']?.id));
+    const multiEvidence=await ev('[...document.querySelectorAll("#financial-plan details summary")].map(x=>x.textContent).join("|")');assert.match(multiEvidence,/evidencia OCR/i);
+    const multiOriginal=await ev(`fetch(document.querySelector('#financial-plan details a').href).then(r=>({type:r.headers.get('content-type'),ok:r.ok}))`);assert.equal(multiOriginal.ok,true);assert.match(multiOriginal.type,/^image\//);
+    assert.ok(await ev('document.documentElement.scrollWidth<=innerWidth'),'La revisión multi-CLABE desktop desborda el ancho');
+    await ev('document.querySelector("#financial-plan").scrollIntoView({block:"start"})');
+    fs.mkdirSync('artifacts',{recursive:true});fs.writeFileSync('artifacts/plata-image-desktop.png',Buffer.from((await cmd('Page.captureScreenshot',{format:'png'})).data,'base64'));
     await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await delay(150);
-    assert.ok(await ev('document.documentElement.scrollWidth<=innerWidth'),'La revisión móvil desborda el ancho');
-    fs.writeFileSync('artifacts/plata-image-mobile.png',Buffer.from((await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
+    await ev('document.querySelector("#financial-plan").scrollIntoView({block:"start"})');
+    assert.ok(await ev('document.documentElement.scrollWidth<=innerWidth'),'La revisión multi-CLABE móvil desborda el ancho');
+    fs.writeFileSync('artifacts/plata-image-mobile.png',Buffer.from((await cmd('Page.captureScreenshot',{format:'png'})).data,'base64'));
     await ev('document.querySelector("#confirm").click()');await until('financialPlan?.status==="imported"');
-    const audit=await ev(`fetch('/api/documents/${setup.id}/confirmed').then(r=>r.json())`);
-    assert.equal(audit.audit_only,true);assert.ok(audit.ocr_evidence?.lines?.length);assert.ok(audit.movements.every(m=>m.ocr_evidence?.id));
+    const multiAudit=await ev(`fetch('/api/documents/${setup.id}/confirmed').then(r=>r.json())`);
+    assert.equal(multiAudit.audit_only,true);assert.ok(multiAudit.ocr_evidence?.lines?.length);assert.equal(multiAudit.periods.length,3);
     assert.equal(await ev('document.querySelector("#confirm").hidden'),true);
-    assert.deepEqual(errors,[]);console.log('Plata imagen Chrome: ambos productos, agregado, evidencia OCR, confirmación atómica y auditoría; escritorio/móvil sin desbordamiento.');
+    assert.deepEqual(errors,[]);console.log('Plata imagen Chrome: cuenta única y dos CLABE, citas y agregado separados, confirmación/auditoría; escritorio/móvil sin desbordamiento.');
   } finally {
     try{ws?.close();}catch{}
     try{browser?.kill();}catch{}
@@ -50,3 +60,4 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     try{fs.rmSync(profile,{recursive:true,force:true});}catch{}
   }
 })().catch(error=>{console.error(error.stack||error);process.exitCode=1;});
+
