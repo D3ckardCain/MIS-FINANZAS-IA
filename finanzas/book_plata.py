@@ -78,7 +78,7 @@ def _ocr_summary_citations(lines,span,summary,*,aggregate=False):
         required=field not in ('other_charges_printed','gross_income_reported') or (field=='gross_income_reported' and not aggregate)
         cite(label,value,required=required)
     for label,field,required in (
-        ('Tasa bruta de interés','annual_rate_reported',not aggregate),
+        ('Tasa bruta de interés','annual_rate_reported',False),
         ('Saldo promedio mensual','average_balance_reported',False),
         ('GAT nominal','gat_nominal_reported',False),('GAT real','gat_real_reported',False)):
         value=getattr(summary,field)
@@ -159,6 +159,8 @@ def prepare(book,doc,content):
             plan['issues'].append('Fechas de cargo Plata no cronológicas en '+lane+'.')
         account='plata:'+product.account_fingerprint
         product_name='Plata Cuenta' if lane=='debit' else 'Ahorro Flexible'
+        plan['warnings'].extend(product_name+' '+product.account_fingerprint[:12]+': '+warning
+            for warning in summary.warnings)
         summary_citations={}
         if is_image:
             spans=ocr_summary_spans.get((lane,product.account_fingerprint),[])
