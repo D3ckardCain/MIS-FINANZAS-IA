@@ -20,6 +20,7 @@ if __name__=='__main__':
         with patch('finanzas.imaging.LocalOcr',return_value=FixedEngine(evidence)):
             doc=inbox.upload(data,'Plata varias cuentas ficticio.png')
         pending_pages=[page.replace('01 may 2026','30 abr 2026') for page in source()]
+        pending_pages=[page.replace('2026','2025') for page in pending_pages]
         pending_pages[1]=pending_pages[1].replace(
             'Tasa bruta de interés 12%',
             'Tasa bruta de interés 12%\nTasa bruta de interés 11%',
@@ -28,6 +29,7 @@ if __name__=='__main__':
         pending_pdf=synthetic_pdf([page.replace('−','-') for page in pending_pages])
         inbox.upload(pending_pdf,'Plata tasa ambigua ficticio.pdf')
         income_pages=[page.replace('01 may 2026','30 abr 2026') for page in source()]
+        income_pages=[page.replace('2026','2024') for page in income_pages]
         income_pages[1]=income_pages[1].replace('Rendimientos $2.00\n','',1)
         missing_income_pdf=synthetic_pdf([page.replace('−','-') for page in income_pages])
         inbox.upload(missing_income_pdf,'Plata rendimiento faltante ficticio.pdf')
