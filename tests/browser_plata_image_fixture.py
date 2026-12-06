@@ -26,7 +26,11 @@ if __name__=='__main__':
             1,
         )
         pending_pdf=synthetic_pdf([page.replace('−','-') for page in pending_pages])
-        inbox.upload(pending_pdf,'Plata resumen pendiente ficticio.pdf')
+        inbox.upload(pending_pdf,'Plata tasa ambigua ficticio.pdf')
+        income_pages=[page.replace('01 may 2026','30 abr 2026') for page in source()]
+        income_pages[1]=income_pages[1].replace('Rendimientos $2.00\\n','',1)
+        missing_income_pdf=synthetic_pdf([page.replace('−','-') for page in income_pages])
+        inbox.upload(missing_income_pdf,'Plata rendimiento faltante ficticio.pdf')
     with make_server(path) as server:
         print('PLATA_IMAGE_DOC='+json.dumps(doc['id']),flush=True)
         print('PLATA_IMAGE_URL=http://127.0.0.1:'+str(server.server_port),flush=True)
