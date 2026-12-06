@@ -1,3 +1,9 @@
+## 2026-12-06 — Límites de tamaño TIFF verificados (PR #80)
+
+- PR #80 integrado por squash como `555c762e26783e2e3f534fe4c7ebd1b02e590182`, desde HEAD validado `72fb976474304f05026a995486acba9794337ebe`.
+- Se cubren los límites documentados: máximo 30M píxeles por página y 60M por TIFF. El test usa un doble compatible con Pillow sobre frames reales de 2×2 para evitar asignaciones grandes; verifica que OCR no procese la página que rebasa el total. La prueba de 20/21 páginas sigue separada y aprobada.
+- Actions #393 aprobó **902 pruebas**, JavaScript y Chrome completos. Codex Review final sin hallazgos; el hilo P1 del doble Pillow se respondió y resolvió. Un intento anterior falló por métodos faltantes en ese doble y no alteró producción; el HEAD corregido pasó.
+- Issue #70 continúa abierto para imágenes parciales, OCR/evidencia ambigua, layouts nuevos y TIFF multipágina en otras instituciones. Checkout local divergente conservado.
 ## 2026-12-06 — Límite de páginas TIFF (PR #79)
 
 - PR #79 integrado por squash como `3587f15a9f0c1630d4006273ec8f305db535ba67`, HEAD validado `f515471216e4cc6691c6fb7f59b3648f30f85ee3`.
