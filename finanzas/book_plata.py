@@ -177,7 +177,7 @@ def prepare(book,doc,content):
                 description=source.description,amount=str(source.amount),locator=f'pagina {source.page}, linea {source.line}'),
             destination=dict(product='Ahorro Flexible',operation_date=str(destination.operation_date),posting_date=str(destination.posting_date),
                 description=destination.description,amount=str(destination.amount),locator=f'pagina {destination.page}, linea {destination.line}')))
-    movements=[];terms={}
+    movements=[];terms={};unpaired_transfer_rows=[]
     all_products=(preview.debit,*preview.investment_accounts)
     for product in all_products:
         lane=product.lane
@@ -226,9 +226,10 @@ def prepare(book,doc,content):
             elif row.category=='cashback_contribution':origin=Origin.CASHBACK
             elif row.category in ('own_transfer_out','own_transfer_in'):
                 if row.evidence_id not in candidate_evidence:
-                    plan['issues'].append('Traspaso propio Plata sin pareja única: '+lane+', '+locator);continue
-                # Igualdad de fecha/importe solo sugiere una pareja; el usuario debe
-                # revisar ambas evidencias y declarar propiedad en el conciliador común.
+                    # Preserve this signed leg for exact balance reconciliation.
+                    # Ownership and the counterpart are reviewed after import;
+                    # dates/amounts alone must never create an automatic link.
+                    unpaired_transfer_rows.append(locator)
             elif row.category not in ('spei_in','spei_out'):
                 # Se conserva el efecto firmado para conciliar saldo, sin
                 # adjudicar origen externo ni reinterpretar el concepto.
@@ -272,6 +273,11 @@ def prepare(book,doc,content):
         terms[product.account_fingerprint]={key:plain(getattr(summary,key)) for key in
             ('annual_rate_reported','average_balance_reported','gat_nominal_reported','gat_real_reported')}
     plan['reported_terms']=terms
+    if unpaired_transfer_rows:
+        plan['warnings'].append(
+            f'{len(unpaired_transfer_rows)} pata(s) de traspaso quedan sin vínculo y con origen pendiente. '
+            'Después de importar, selecciona ambas evidencias en Traspasos entre tus cuentas y confirma propiedad.'
+        )
     plan['aggregate_isr_basis']=preview.aggregate_isr_basis
     plan['aggregate_reported']=plain(preview.aggregate)
     plan['annex_pages']=plain(preview.annex_pages)

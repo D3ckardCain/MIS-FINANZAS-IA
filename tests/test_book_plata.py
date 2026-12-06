@@ -36,6 +36,16 @@ def pages_with_explicit_fees():
     return pages
 
 
+def pages_with_ambiguous_transfer():
+    pages=[page.replace('01 may 2026','30 abr 2026') for page in source()]
+    line=row('20 abr 2026','20 abr 2026','Depósito desde','$10.00')+'\n'+' '*50+'cuenta propia\n'
+    pages[2]=pages[2].replace(line,line+line)
+    pages=[page.replace('$21.00','$31.00').replace('$120.80','$130.80') for page in pages]
+    pages[1]=pages[1].replace('Otros cargos −$10.20\nDepósitos y rendimientos $31.00',
+        'Otros cargos −$10.20\nDepósitos y rendimientos $41.00')
+    return pages
+
+
 class PlataBookTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
@@ -283,13 +293,17 @@ class PlataBookTests(unittest.TestCase):
         self.assertEqual(len(matches),2);self.assertNotEqual(matches[0]['id'],matches[1]['id'])
         self.assertTrue(all(m['reference'] is None for m in matches))
 
-    def test_ambiguous_transfer_cannot_be_confirmed(self):
-        pages=[p.replace('01 may 2026','30 abr 2026') for p in source()]
-        line=row('20 abr 2026','20 abr 2026','Depósito desde','$10.00')+'\n'+' '*50+'cuenta propia\n'
-        pages[2]=pages[2].replace(line,line+line)
-        pages=[p.replace('$21.00','$31.00').replace('$120.80','$130.80') for p in pages]
-        plan=self.book.preview(self.upload(content(pages))['id'])
-        self.assertFalse(plan['can_confirm']);self.assertEqual(plan['transfers'],[])
+    def test_ambiguous_transfer_imports_unlinked_and_remains_for_manual_review(self):
+        plan=self.book.preview(self.upload(content(pages_with_ambiguous_transfer()))['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues']);self.assertEqual(plan['transfers'],[])
+        pending=[m for m in plan['movements'] if m.get('category') in ('own_transfer_in','own_transfer_out')]
+        self.assertEqual(len(pending),3)
+        self.assertTrue(all(m['origin']==Origin.UNKNOWN.value for m in pending))
+        self.assertTrue(any('sin vínculo' in warning for warning in plan['warnings']))
+        self.book.confirm(plan['document_id'],revision=plan['revision'],plan_hash=plan['plan_hash'])
+        review=self.book.transfer_overview()
+        self.assertEqual(len(review['matches']),2)
+        self.assertEqual(review['links'],[])
 
     def test_unique_transfer_pair_is_a_candidate_not_an_automatic_link(self):
         plan=self.book.preview(self.doc['id'])
@@ -391,6 +405,19 @@ class PlataFinancialHttpTests(unittest.TestCase):
         self.assertEqual(summary['movements'],9)
         savings=next(account for account in summary['accounts'] if account['closing']=='119.64')
         self.assertEqual(savings['charges_fees_and_vat'],'1.16')
+
+    def test_ambiguous_internal_legs_remain_selectable_after_http_import(self):
+        doc=self.request('/api/upload',content(pages_with_ambiguous_transfer()),raw=True)
+        plan=self.request('/api/documents/'+doc['id']+'/plan')
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        self.assertEqual(plan['transfers'],[])
+        self.request('/api/documents/'+doc['id']+'/confirm',dict(revision=plan['revision'],plan_hash=plan['plan_hash']))
+        review=self.request('/api/book/transfers')
+        self.assertEqual(len(review['matches']),2)
+        self.assertEqual(review['links'],[])
+        summary=self.request('/api/book')
+        self.assertEqual(summary['documents'],1)
+        self.assertEqual(sum(a['pending_origins'] for a in summary['accounts']),4)
 
 
 if __name__=='__main__':unittest.main()

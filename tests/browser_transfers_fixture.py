@@ -8,11 +8,14 @@ from tests.test_book_transfers import destination
 from tests.test_book_bancoppel import content
 from tests.test_book_mifel import content as mifel_content
 from tests.test_fondeadora import statement as fondeadora_statement
+from tests.test_book_plata import content as plata_content, pages_with_ambiguous_transfer
 from tests.test_openbank import synthetic_pdf
 import sys
 
 mode=sys.argv[1] if len(sys.argv)>1 else 'bancoppel'
-if mode=='didi':
+if mode=='plata':
+    documents=((plata_content(pages_with_ambiguous_transfer()),'Plata ficticio.pdf'),)
+elif mode=='didi':
     from tests.test_book_didi import content as didi_content
     documents=((didi_content(),'DiDi ficticio.pdf'),(destination(),'Openbank destino ficticio.pdf'))
 elif mode=='fondeadora':

@@ -3,10 +3,12 @@
 const {spawn,spawnSync}=require('node:child_process');
 const fs=require('node:fs');const os=require('node:os');const path=require('node:path');
 const assert=require('node:assert/strict');
-const mode=['didi','fondeadora','mifel'].includes(process.argv[2])?process.argv[2]:'bancoppel';
-const institutionLabel=mode==='didi'?'DiDi':mode==='fondeadora'?'Fondeadora':mode==='mifel'?'Mifel':'BanCoppel';
-const outgoingEvidence=mode==='didi'?'CBS000003':mode==='fondeadora'?'Transferencia SPEI enviada':mode==='mifel'?'TRANSFERENCIA SPEI ENVIADA':'BC-20251220-0001';
-const sourceFilename=mode==='didi'?'DiDi ficticio.pdf':mode==='fondeadora'?'Fondeadora SPEI ficticio.pdf':mode==='mifel'?'Mifel SPEI ficticio.pdf':'BanCoppel ficticio.pdf';
+const mode=['didi','fondeadora','mifel','plata'].includes(process.argv[2])?process.argv[2]:'bancoppel';
+const institutionLabel=mode==='didi'?'DiDi':mode==='fondeadora'?'Fondeadora':mode==='mifel'?'Mifel':mode==='plata'?'Plata':'BanCoppel';
+const outgoingEvidence=mode==='didi'?'CBS000003':mode==='fondeadora'?'Transferencia SPEI enviada':mode==='mifel'?'TRANSFERENCIA SPEI ENVIADA':mode==='plata'?'Transferencia entre':'BC-20251220-0001';
+const sourceFilename=mode==='didi'?'DiDi ficticio.pdf':mode==='fondeadora'?'Fondeadora SPEI ficticio.pdf':mode==='mifel'?'Mifel SPEI ficticio.pdf':mode==='plata'?'Plata ficticio.pdf':'BanCoppel ficticio.pdf';
+const destinationInstitution=mode==='plata'?'Plata':'Openbank';
+const destinationFilename=mode==='plata'?'Plata ficticio.pdf':'Openbank destino ficticio.pdf';
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(Error('Tiempo de espera agotado')),ms).unref())]);
 (async()=>{
@@ -30,12 +32,12 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     const cmd=(method,params={})=>send(method,params,sessionId);
     await cmd('Runtime.enable');await cmd('Page.enable');await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
     const evaluate=async expression=>{const r=await cmd('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
-    const until=async expression=>{for(let i=0;i<300;i++){if(await evaluate(expression))return;await delay(100);}throw Error('No se cumplió condición: '+expression);};
+    const until=async expression=>{for(let i=0;i<300;i++){if(await evaluate(expression))return;await delay(100);}const state=await evaluate("(document.querySelector('#notice')?.textContent||'')+' '+(document.body?.innerText||'').slice(0,400)");throw Error('No se cumplió condición: '+expression+'; UI: '+state);};
     await cmd('Page.navigate',{url});await until('document.querySelector("#documents .filename")!==null');await until('document.querySelector("#dashboard").hidden===false');await until('busy===false');
     await evaluate('document.querySelector("#book-nav").click()');await until('document.querySelector(".transfer-panel select")!==null');
     await evaluate(`(()=>{const source=document.querySelector('[aria-label="Reducción en cuenta origen"]');const option=[...source.options].find(o=>o.textContent.includes(${JSON.stringify(institutionLabel)}));if(!option)throw Error('No aparece origen '+${JSON.stringify(institutionLabel)});source.value=option.value;source.dispatchEvent(new Event('change'));const target=document.querySelector('[aria-label="Aportación en cuenta destino"]');target.value=target.options[1].value;target.dispatchEvent(new Event('change'));})()`);
     assert.ok(await evaluate(`document.querySelector('.transfer-panel').textContent.includes(${JSON.stringify(outgoingEvidence)})`),'La evidencia seleccionada de origen debe ser visible');
-    assert.ok(await evaluate(`document.querySelector('[aria-label="Aportación en cuenta destino"]').selectedOptions[0].textContent.includes('Openbank')`),'La contraparte elegida debe ser el movimiento Openbank previsto');
+    assert.ok(await evaluate(`document.querySelector('[aria-label="Aportación en cuenta destino"]').selectedOptions[0].textContent.includes(${JSON.stringify(destinationInstitution)})`),'La contraparte elegida debe ser el movimiento destino previsto');
     assert.equal(await evaluate(`document.querySelector('[aria-label="Ambas cuentas propias verificadas"]').checked`),false);
     assert.equal(await evaluate("fetch('/api/book/transfers').then(r=>r.json()).then(d=>d.links.length)"),0);
     await evaluate(`(()=>{document.querySelector('[aria-label="Ambas cuentas propias verificadas"]').checked=true;[...document.querySelectorAll('.transfer-panel button')].find(b=>b.textContent==='Preparar vínculo propio').click();})()`);
@@ -46,7 +48,7 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     await until("document.querySelector('.transfer-panel').textContent.includes('Referencia publicada en origen')");
     assert.ok(await evaluate(`document.querySelector('.transfer-panel').textContent.includes(${JSON.stringify(outgoingEvidence)})`));
     assert.ok(await evaluate("[...document.querySelectorAll('.transfer-panel button')].some(b=>b.textContent==='Abrir evidencia del origen')"));
-    await until('document.querySelectorAll(".evolution table").length===3');
+    await until(`document.querySelectorAll(".evolution table").length===${mode==='plata'?2:3}`);
     const data=await evaluate("fetch('/api/book/transfers').then(r=>r.json())");assert.equal(data.matches.length,0);assert.equal(data.links[0].status,'linked');
     const accounts=await evaluate("fetch('/api/book/evolution').then(r=>r.json()).then(d=>d.accounts)");
     assert.ok(accounts.every(a=>a.history.every(r=>r.reconciled)));
@@ -63,7 +65,7 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     await until('busy===false&&document.querySelector("#book").hidden===false&&document.querySelector("#detail").hidden===true&&document.querySelector(".transfer-panel details")!==null');
     await evaluate("document.querySelector('.transfer-panel details').open=true");
     await evaluate("[...document.querySelectorAll('.transfer-panel button')].find(b=>b.textContent==='Abrir evidencia del destino').click()");
-    await until(`document.querySelector('#detail-name')&&document.querySelector('#detail-name').textContent==='Openbank destino ficticio.pdf'`);
+    await until(`document.querySelector('#detail-name')&&document.querySelector('#detail-name').textContent===${JSON.stringify(destinationFilename)}`);
     await until('typeof busy!=="undefined"&&busy===false');
     await evaluate('document.querySelector("#book-nav").click()');
     await until('busy===false&&document.querySelector("#book").hidden===false&&document.querySelector("#detail").hidden===true&&document.querySelector(".transfer-panel details")!==null');

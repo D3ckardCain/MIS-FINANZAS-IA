@@ -57,6 +57,8 @@ jobs:
           echo 'Chrome smoke: traspasos bancarios'
           node --check tests/browser_transfers_smoke.js
           node tests/browser_transfers_smoke.js
+          echo 'Chrome smoke: traspasos Plata sin pareja única'
+          node tests/browser_transfers_smoke.js plata
           echo 'Chrome smoke: traspasos DiDi'
           node tests/browser_transfers_smoke.js didi
           echo 'Chrome smoke: SPEI Fondeadora'
