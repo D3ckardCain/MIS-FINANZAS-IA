@@ -48,7 +48,7 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     assert.ok(plan.movements.every(m=>[1,2,3].includes(m.ocr_evidence?.page_number)));
     assert.ok(plan.movements.some(m=>m.ocr_evidence?.page_number===3));
     const multiEvidence=await ev('[...document.querySelectorAll("#financial-plan details summary")].map(x=>x.textContent).join("|")');assert.match(multiEvidence,/evidencia OCR/i);
-    const multiOriginal=await ev(`fetch(document.querySelector('#financial-plan details a').href).then(r=>({type:r.headers.get('content-type'),ok:r.ok}))`);assert.equal(multiOriginal.ok,true);assert.match(multiOriginal.type,/^image\//);
+    const multiPage=await ev(`fetch(document.querySelector('#financial-plan .ocr-page-link[href$="/2"]').href).then(r=>({type:r.headers.get('content-type'),ok:r.ok}))`);assert.equal(multiPage.ok,true);assert.equal(multiPage.type,'image/png');
     assert.ok(await ev('document.documentElement.scrollWidth<=innerWidth'),'La revisión multi-CLABE desktop desborda el ancho');
     await ev('document.querySelector("#financial-plan").scrollIntoView({block:"start"})');
     fs.mkdirSync('artifacts',{recursive:true});fs.writeFileSync('artifacts/plata-image-desktop.png',Buffer.from((await cmd('Page.captureScreenshot',{format:'png'})).data,'base64'));
