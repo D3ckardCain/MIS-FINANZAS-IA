@@ -77,10 +77,10 @@ class BanCoppelImageBookTests(unittest.TestCase):
             ("01/05 0.80 124.45","01/05 0.80 64.45"),
             ("01/05 4.75 125.25","01/05 4.75 65.25"),
             ("12/20 20.00 130.00","12/20 20.00 70.00"),
-            ("12/15 50.00 150.00\\nDEPOSITO EN EFECTIVO",
-             "12/15 10.00 90.00\\nRETIRO SPEI Referencia: BC-20251215-0001"),
-            ("100.00\\n50.00\\n20.00\\n0.25\\n4.75\\n0.80\\n124.70",
-             "100.00\\n0.00\\n30.00\\n0.25\\n4.75\\n0.80\\n64.70"),
+            ("12/15 50.00 150.00\nDEPOSITO EN EFECTIVO",
+             "12/15 10.00 90.00\nRETIRO SPEI Referencia: BC-20251215-0001"),
+            ("100.00\n50.00\n20.00\n0.25\n4.75\n0.80\n124.70",
+             "100.00\n0.00\n30.00\n0.25\n4.75\n0.80\n64.70"),
         )
         for old,new in changes:
             self.assertIn(old,text)
@@ -97,7 +97,7 @@ class BanCoppelImageBookTests(unittest.TestCase):
         self.assertEqual((oldest.page,oldest.line),(1,row_number))
 
     def test_bancoppel_investment_image_keeps_document_observations(self):
-        text="Período: 12/DIC./2025 AL 11/ENE./2026\\nInversiones Vigentes\\nPagaré 123 1,000.00"
+        text="Período: 12/DIC./2025 AL 11/ENE./2026\nInversiones Vigentes\nPagaré 123 1,000.00"
         data,evidence=image_fixture(text=text)
         preview=read_statement_image(data,"bancoppel","investments",engine=FixedEngine(evidence))
         document=preview.document_preview
