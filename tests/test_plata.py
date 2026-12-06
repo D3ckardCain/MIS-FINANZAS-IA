@@ -111,6 +111,29 @@ class PlataTests(unittest.TestCase):
         with self.assertRaisesRegex(ReaderError,'Faltan movimientos completos'):
             read(pages)
 
+    def test_same_savings_clabe_with_rate_only_conflict_keeps_unknown_and_reconciles(self):
+        pages=source()
+        _,aggregate=pages[1].split('Total\n',1)
+        duplicate=(f'''Variación de saldo mensual Ahorro Flexible
+Ahorro Flexible CLABE: {B}
+Saldo anterior $100.00
+Retiros $0.00
+Comisiones $0.00
+IVA retenido $0.00
+Depósitos y rendimientos $21.00
+ISR retenido −$0.20
+Saldo final $120.80
+Tasa bruta de interés 11%
+Rendimientos $2.00
+Variación de saldo mensual
+''')
+        pages[1]=pages[1].split('Total\n',1)[0]+duplicate
+        pages.insert(2,'Total\n'+aggregate)
+        result=read(pages)
+        self.assertTrue(result.summary_reconciled,result.issues)
+        self.assertIsNone(result.summary.annual_rate_reported)
+        self.assertTrue(any('Tasa Plata ausente/ambigua' in warning for warning in result.summary.warnings))
+
     def test_same_savings_clabe_with_conflicting_summaries_is_rejected(self):
         pages=source()
         _,aggregate=pages[1].split('Total\n',1)
@@ -179,7 +202,7 @@ Rendimientos $30.00
         self.assertEqual(result.summary.gross_income_reported,D('2.00'))
         self.assertEqual(result.aggregate.final,D('120.80'))
 
-    def test_conflicting_repeated_rates_remain_blocked(self):
+    def test_conflicting_repeated_rates_are_advisory_and_preserve_unknown(self):
         pages=source()
         pages[1]=pages[1].replace(
             'Tasa bruta de interés 12%',
@@ -187,25 +210,28 @@ Rendimientos $30.00
             1,
         )
         result=read(pages)
-        self.assertFalse(result.summary_reconciled)
+        self.assertTrue(result.summary_reconciled,result.issues)
         self.assertIsNone(result.summary.annual_rate_reported)
-        self.assertIn('Tasa Plata ausente/ambigua',result.issues)
+        self.assertNotIn('Tasa Plata ausente/ambigua',result.issues)
+        self.assertTrue(any('Tasa Plata ausente/ambigua' in warning for warning in result.summary.warnings))
         self.assertEqual(result.summary.final,D('120.80'))
 
-    def test_missing_rate_preserves_reported_balances_as_unknown_rate(self):
+    def test_missing_rate_is_advisory_and_preserves_reported_balance(self):
         pages=source()
         pages[1]=pages[1].replace('Tasa bruta de interés 12%\n','',1)
         result=read(pages)
+        self.assertTrue(result.summary_reconciled,result.issues)
         self.assertIsNone(result.summary.annual_rate_reported)
-        self.assertIn('Tasa Plata ausente/ambigua',result.issues)
+        self.assertTrue(any('Tasa Plata ausente/ambigua' in warning for warning in result.summary.warnings))
         self.assertEqual(result.summary.final,D('120.80'))
 
-    def test_missing_income_stays_unknown_instead_of_zero(self):
+    def test_missing_income_stays_unknown_and_blocks_reconciliation(self):
         pages=source()
         pages[1]=pages[1].replace('Rendimientos $2.00\n','',1)
         result=read(pages)
         self.assertIsNone(result.summary.gross_income_reported)
         self.assertIn('Rendimiento Plata ausente/ambiguo',result.issues)
+        self.assertFalse(result.summary_reconciled)
 
     def test_two_products_distinct_identities_one_relationship(self):
         a=read();b=read(lane='debit')
