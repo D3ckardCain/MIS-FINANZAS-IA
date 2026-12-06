@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from finanzas.book import FinancialBook
 from finanzas.bancoppel import BanCoppelDebitReader
-from finanzas.imaging import ImageEvidence, LocalOcr, OcrLine
+from finanzas.imaging import ImageEvidence, LocalOcr, OcrLine, read_statement_image
 from finanzas.intake import Inbox
 from tests.test_bancoppel import statement
 from tests.test_images import FixedEngine
