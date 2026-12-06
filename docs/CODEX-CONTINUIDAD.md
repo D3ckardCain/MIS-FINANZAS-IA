@@ -1,9 +1,9 @@
 ## Continuidad vigente — 2026-12-06
 
-- GitHub `main` verificado en `7b8cbe0bb0726c377bcb20eca193ae46dcca31f4`, integración de PR #75. Actions #357, intento 2, aprobó suite y Chrome para HEAD exacto `10f958c71bda2c1cf19fb2c70012ceab0537afd9`; revisión Codex del mismo SHA sin hallazgos ni hilos abiertos. Issue #70 permanece abierto.
-- La tasa bruta anual Plata es informativa: falta/conflicto se conserva como desconocido con aviso; no genera estimación ni bloquea si movimientos, rendimiento bruto publicado, evidencia y saldos concilian. Rendimiento bruto ausente/ambiguo y cualquier diferencia monetaria siguen bloqueando.
-- Incremento en curso: rama remota `codex/plata-multipage-tiff-ocr-20261206`, creada desde main exacto. OCR local TIFF multipágina para Plata, citas por página, máximo 20 páginas/30M píxeles por página/60M total y límite de 45 segundos por archivo; páginas sin texto o evidencia incompleta permanecen pendientes. Otras instituciones siguen sin soporte multipágina.
-- Checkout local `codex/plata-identical-rate-20261205`, HEAD `b670c159c644ef44c77fd0f3bce08ebf798bf3f5`, conserva cambios rastreados y nuevos archivos previos. Sigue intacto y fuera de la base de publicación. Pruebas, Actions y revisión del SHA final del nuevo incremento están pendientes.
+- GitHub `main` integró PR #76 como `7372c3b2ec5dab2d62ebe834dbe513d9ba336e2c`. Su HEAD `4931a5a316868b2cf4c1756c8546159422942a1b` obtuvo Actions #369 intento 2: 898 pruebas, JavaScript y Chrome completos aprobados. Review Codex de ese SHA sin hallazgos; 2 hilos resueltos. Issue #70 sigue abierto.
+- Plata admite TIFF multipágina hasta 20 páginas, 30M píxeles por página, 60M total y 45 segundos OCR total. Requiere texto verificable en cada página; conserva el original/hash y las citas por página/línea. La interfaz abre PNG por página y descarga el TIFF inalterado.
+- Pendientes: TIFF multipágina de otras instituciones, archivos separados, páginas mudas/parciales, evidencia OCR ambigua y layouts no conciliados. Sin extensión a documentos incompletos.
+- El checkout `codex/plata-identical-rate-20261205`, HEAD `b670c159c644ef44c77fd0f3bce08ebf798bf3f5`, conserva intactos sus cambios y archivos locales; no se sincronizó.
 
 ## Continuidad vigente — 2026-12-05
 
