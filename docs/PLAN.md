@@ -4,7 +4,7 @@
 
 PR #75 quedó integrado en `main` como `7b8cbe0bb0726c377bcb20eca193ae46dcca31f4`; tasa bruta anual ausente/contradictoria permanece desconocida y no bloquea solo si todos los importes y evidencia concilian. Issue #70 sigue abierto. Incremento actual: admitir TIFF multipágina para imágenes Plata mediante páginas OCR separadas, con identificador/hash del original, citas por página y fila, confirmación atómica e idempotente. PNG/JPEG y otras imágenes de una página conservan el flujo existente; otras instituciones siguen pendientes para TIFF multipágina. PDF escaneados y páginas/cuentas incompletas no se interpretan como completas.
 
-Rama `codex/plata-multipage-tiff-ocr-20261206`, creada desde el SHA integrado de PR #75. Checkout local divergente preservado sin modificaciones; Actions/revisión del HEAD final pendientes.
+PR #76 se integró por squash como `7372c3b2ec5dab2d62ebe834dbe513d9ba336e2c`; HEAD `4931a5a316868b2cf4c1756c8546159422942a1b` validado por Actions #369 intento 2 y revisión Codex sin hallazgos. Issue #70 continúa abierto. Checkout local divergente preservado sin modificaciones.
 
 ## Prioridad vigente — aclaración del titular, 5 de noviembre de 2026
 
