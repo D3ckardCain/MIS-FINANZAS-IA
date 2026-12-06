@@ -341,3 +341,8 @@ La confirmación financiera desde imagen requiere un bloque de resumen inequívo
 ## D052 — Tasa bruta informativa en importación Plata
 
 La tasa bruta publicada no es un movimiento ni es necesaria para conciliar saldos. Si está ausente o contradictoria dentro de un resumen, se conserva desconocida, se muestra un aviso y no se calcula rendimiento estimado. La importación puede confirmarse únicamente cuando identidad, todas las filas y totales monetarios, rendimiento bruto publicado, retenciones, evidencia y cierres concilian exactamente. Un rendimiento bruto ausente/contradictorio, conflicto entre resúmenes monetarios, OCR o evidencia insuficientes sigue bloqueando el lote. La misma regla aplica a PDF e imagen; en OCR puede omitirse la cita numérica de tasa desconocida, pero se preserva el original/OCR completo y las citas monetarias siguen siendo obligatorias.
+
+
+## D053 — TIFF multipágina de Plata con evidencia por página
+
+Un TIFF multipágina puede alimentar un solo plan Plata, tratando cada cuadro como una página numerada del mismo original. El OCR se ejecuta localmente por página; se conservan hash del original, orden, página, línea, texto, confianza y coordenadas. Los movimientos, resúmenes y agregado se analizan por página y mantienen la conciliación indivisible existente. Solo se confirma el estado completo del formato reconocido; una página no legible, identidad/resumen/movimientos ausentes, baja confianza o diferencia bloquea el lote. Se limita a 20 páginas, 30 millones de píxeles por página y 60 millones totales. No se juntan imágenes separadas y otras instituciones siguen pendientes para TIFF multipágina.
