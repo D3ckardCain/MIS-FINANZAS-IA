@@ -140,12 +140,30 @@ class OpenbankImageTests(unittest.TestCase):
         with FinancialBook(self.path) as book:
             plan=book.preview(doc["id"]);self.assertTrue(plan["can_confirm"],plan["issues"])
             self.assertEqual({move["ocr_evidence"]["page_number"] for move in plan["movements"]},{1,2})
-            citations=[(move.get("ocr_evidence",{}).get("page_number"),move.get("evidence",{}).get("locator")) for move in plan["movements"]]
+            citations=[(move["ocr_evidence"]["page_number"],move["evidence"]["locator"]) for move in plan["movements"]
+                       if move["evidence"]["locator"].startswith("imagen OCR,")]
+            self.assertEqual(len(citations),2)
+            self.assertEqual({page for page,_ in citations},{1,2})
             self.assertTrue(all("página "+str(page) in locator for page,locator in citations),repr(citations))
             confirmed=book.confirm(doc["id"],revision=plan["revision"],plan_hash=plan["plan_hash"])
             self.assertEqual(confirmed["status"],"imported")
             with FinancialBook(self.path) as reopened:
                 self.assertEqual(reopened.preview(doc["id"])["ocr_evidence"],plan["ocr_evidence"])
+
+    def test_multipage_balance_error_points_to_physical_page_and_line(self):
+        data,engine=multipage_tiff_fixture()
+        evidence=engine.read(data);lines=list(evidence.lines)
+        index=next(i for i,line in enumerate(lines) if line.page_number==2 and line.text.startswith("11/01/26"))
+        line=lines[index];money=[word for word in line.words if word["text"].replace(".","").replace(",","").isdigit()]
+        self.assertTrue(money)
+        old_amount=money[-1]["text"];new_amount="111.00"
+        words=list(line.words);word_index=max(i for i,word in enumerate(words) if word["text"]==old_amount)
+        words[word_index]=dict(words[word_index],text=new_amount)
+        lines[index]=replace(line,text=line.text.rsplit(old_amount,1)[0]+new_amount,words=tuple(words))
+        preview=OpenbankDebitReader().read_ocr_lines(lines,sha256(data).hexdigest())
+        issues=" ".join(preview.issues)
+        self.assertIn("Saldo por movimiento no conciliado: pagina 2, linea 2",issues)
+        self.assertNotIn("pagina 1, linea 17",issues)
 
     def test_multipage_openbank_tiff_without_header_on_movement_page_stays_pending(self):
         data,engine=multipage_tiff_fixture(missing_second_header=True)
