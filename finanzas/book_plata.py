@@ -2,10 +2,89 @@
 from .book import _hash
 from .intake import plain
 from .ledger import Evidence, Kind, Movement, Origin, _sum
-from .plata import PlataReader
+from .plata import PlataReader, money
+from .readers import fold
 from .storage import movement_id
 from decimal import Decimal, InvalidOperation
 from hashlib import sha256
+import re
+
+
+def _ocr_summary_blocks(lines):
+    headers=[]
+    for index,line in enumerate(lines):
+        text=line.get('text','')
+        match=re.match(r'^\s*(Plata Cuenta|Ahorro Flexible)\s+CLABE:\s*(\d{18})\s*$',text,re.I)
+        if match:
+            lane='debit' if fold(match[1])=='plata cuenta' else 'investments'
+            fingerprint=sha256(('plata-clabe:'+match[2]).encode()).hexdigest()
+            headers.append((index,lane,fingerprint))
+    summaries={}
+    boundaries={'total','comportamiento','variacion de saldo mensual'}
+    for position,(start,lane,fingerprint) in enumerate(headers):
+        end=len(lines)
+        for index in range(start+1,len(lines)):
+            text=fold(lines[index].get('text','')).strip()
+            if text in boundaries or text.startswith('movimientos de '):
+                end=index;break
+            if any(next_start==index for next_start,_,_ in headers):
+                end=index;break
+        summaries.setdefault((lane,fingerprint),[]).append((start+1,end))
+    totals=[index for index,line in enumerate(lines) if fold(line.get('text','')).strip()=='total']
+    total_blocks=[]
+    for start in totals:
+        end=len(lines)
+        for index in range(start+1,len(lines)):
+            text=fold(lines[index].get('text','')).strip()
+            if text in {'comportamiento','variacion de saldo mensual'} or text.startswith('movimientos de '):
+                end=index;break
+            if any(header_index==index for header_index,_,_ in headers):
+                end=index;break
+        total_blocks.append((start+1,end))
+    return summaries,total_blocks
+
+
+def _ocr_summary_citations(lines,span,summary,*,aggregate=False):
+    if span is None:return {},['No se encontró el bloque OCR del resumen.']
+    start,end=span;citations={};issues=[]
+    def cite(label,expected,kind='money',required=True):
+        if expected is None:
+            if required:issues.append('Campo OCR '+label+' sin importe verificable.')
+            return
+        matches=[]
+        for index in range(start,end):
+            line=lines[index];text=line.get('text','')
+            if fold(text).strip().startswith(fold(label)):
+                if kind=='money':
+                    amounts=re.findall(r'[−-]?\s*\$\s*(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}',text)
+                    parsed=[money(raw) for raw in amounts]
+                    if len(parsed)==1 and parsed[0]==expected:matches.append((index,line))
+                else:
+                    rates=re.findall(r'([\d]+(?:\.[\d]+)?)\s*%',text)
+                    parsed=[Decimal(raw) for raw in rates]
+                    if len(parsed)==1 and parsed[0]==expected:matches.append((index,line))
+        if len(matches)!=1:
+            if required or matches:issues.append('Cita OCR ausente o ambigua para '+label+'.')
+            return
+        index,line=matches[0]
+        citations[label]=dict(line=index+1,id=line.get('id'),text=line.get('text'),
+            confidence=line.get('confidence'),box=line.get('box'))
+    for label,field in (
+        ('Saldo anterior','initial'),('Saldo final','final'),('Depósitos y rendimientos','deposits_and_income'),
+        ('Retiros','withdrawals_printed'),('Comisiones','commissions_printed'),('IVA retenido','vat_withheld_printed'),
+        ('ISR retenido','isr_withheld_printed'),('Otros cargos','other_charges_printed'),
+        ('Rendimientos','gross_income_reported')):
+        value=getattr(summary,field)
+        required=field not in ('other_charges_printed','gross_income_reported') or (field=='gross_income_reported' and not aggregate)
+        cite(label,value,required=required)
+    for label,field,required in (
+        ('Tasa bruta de interés','annual_rate_reported',not aggregate),
+        ('Saldo promedio mensual','average_balance_reported',False),
+        ('GAT nominal','gat_nominal_reported',False),('GAT real','gat_real_reported',False)):
+        value=getattr(summary,field)
+        if value is not None:cite(label,value,kind='percent' if field!='average_balance_reported' else 'money')
+        elif required:issues.append('Falta cita OCR de '+label+'.')
+    return citations,issues
 
 
 def prepare(book,doc,content):
@@ -48,27 +127,16 @@ def prepare(book,doc,content):
         else:preview=PlataReader().read_pdf(content)
     except ValueError as error:
         plan['issues'].append(str(error));return plan,()
-    if is_image and len(preview.investment_accounts)>1:
-        plan['issues'].append('Plata OCR con varias cuentas Ahorro Flexible requiere citas por CLABE; pendiente.')
-        plan['state_hash']=book._state_hash();plan['plan_hash']=_hash(plan)
-        return plan,()
+    ocr_by_line={};ocr_summary_spans={};ocr_total_spans=[]
     if is_image:
         ocr_by_line={index:line for index,line in enumerate(ocr_lines,1)}
-        def summary_line(lane,label,amount):
-            title='plata cuenta clabe' if lane=='debit' else 'ahorro flexible clabe'
-            start=next((i for i,line in enumerate(ocr_lines) if title in line.get('text','').casefold()),None)
-            if start is None:return None
-            stop=len(ocr_lines)
-            for i,line in enumerate(ocr_lines[start+1:],start+1):
-                folded=line.get('text','').casefold()
-                boundary=('ahorro flexible clabe' in folded) if lane=='debit' else (
-                    'movimientos de ' in folded or folded.strip()=='total')
-                if boundary:
-                    stop=i;break
-            needle=format(amount.copy_abs(),'f')
-            found=next(((i+1,line) for i,line in enumerate(ocr_lines[start:stop],start)
-                if label.casefold() in line.get('text','').casefold() and needle in line.get('text','')),None)
-            return found
+        ocr_summary_spans,ocr_total_spans=_ocr_summary_blocks(ocr_lines)
+        if len(ocr_total_spans)!=1:
+            plan['issues'].append('Total Plata requiere un bloque OCR único y revisable.')
+        else:
+            plan['aggregate_ocr_evidence'],citation_issues=_ocr_summary_citations(
+                ocr_lines,ocr_total_spans[0],preview.aggregate,aggregate=True)
+            plan['issues'].extend('Total Plata: '+issue for issue in citation_issues)
     plan['issues'].extend(preview.aggregate_issues)
     candidate_evidence=set()
     investment_rows=[row for product in preview.investment_accounts for row in product.rows]
@@ -91,9 +159,18 @@ def prepare(book,doc,content):
             plan['issues'].append('Fechas de cargo Plata no cronológicas en '+lane+'.')
         account='plata:'+product.account_fingerprint
         product_name='Plata Cuenta' if lane=='debit' else 'Ahorro Flexible'
+        summary_citations={}
+        if is_image:
+            spans=ocr_summary_spans.get((lane,product.account_fingerprint),[])
+            if len(spans)!=1:
+                plan['issues'].append('Resumen OCR ausente o repetido para '+product_name+' '+product.account_fingerprint[:12]+'.')
+            else:
+                summary_citations,citation_issues=_ocr_summary_citations(ocr_lines,spans[0],summary)
+                plan['issues'].extend(product_name+' '+product.account_fingerprint[:12]+': '+issue for issue in citation_issues)
         period=dict(document_id=identifier,institution='plata',lane=lane,account=account,
             account_fingerprint=product.account_fingerprint,product_name=product_name,unit='MXN',start=str(preview.period_start),
             end=str(preview.period_end),initial=str(summary.initial),final=str(summary.final))
+        if is_image:period['ocr_summary_evidence']=summary_citations
         plan['periods'].append(period);book._check_period(plan,period,label='producto Plata '+lane)
         for row in product.rows:
             locator=f'pagina {row.page}, linea {row.line}'
@@ -135,8 +212,8 @@ def prepare(book,doc,content):
                     Evidence(identifier,'resumen '+lane+' cuenta '+product.account_fingerprint[:12]+': ISR retenido'))
                 movements.append(zero);zero_plan=plain(zero)|dict(lane=lane,description='ISR cero publicado en resumen')
                 if is_image:
-                    source_line=summary_line(lane,'ISR retenido',summary.isr_withheld_printed)
-                    if source_line:zero_plan['ocr_evidence']={key:source_line[1].get(key) for key in ('id','text','confidence','box')}
+                    source_line=summary_citations.get('ISR retenido')
+                    if source_line:zero_plan['ocr_evidence']=source_line
                     else:plan['issues'].append('Falta evidencia OCR del ISR publicado en resumen '+lane+'.')
                 plan['movements'].append(zero_plan)
             else:plan['issues'].append('ISR Plata no nulo sin fila individual en '+lane+'.')
@@ -166,3 +243,4 @@ def prepare(book,doc,content):
     if not plan['issues']:plan.update(status='ready',can_confirm=True)
     plan['state_hash']=book._state_hash();plan['plan_hash']=_hash(plan)
     return plan,tuple(movements)
+
