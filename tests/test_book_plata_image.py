@@ -93,6 +93,24 @@ class PlataImageBookTests(unittest.TestCase):
         self.assertEqual(movements,())
         self.assertEqual(self.book.summary()['documents'],0)
 
+    def test_blank_tiff_page_from_ocr_intake_blocks_batch_and_preserves_original(self):
+        data,evidence=image_fixture(multipage_tiff=True)
+        evidence=replace(evidence,lines=tuple(
+            line for line in evidence.lines if line.page_number != 2))
+        with patch('finanzas.imaging.LocalOcr',return_value=FixedEngine(evidence)):
+            with Inbox(self.path) as inbox:
+                doc=inbox.upload(data,'plata-pagina-en-blanco-ficticia.tiff')
+        self.assertEqual(doc['result']['ocr']['page_count'],3)
+        self.assertEqual(doc['sha256'],sha256(data).hexdigest())
+        self.assertEqual({line['page_number'] for line in doc['result']['ocr']['lines']},{1,3})
+        plan=self.book.preview(doc['id'])
+        self.assertFalse(plan['can_confirm'])
+        self.assertTrue(any('página 2' in issue for issue in plan['issues']))
+        self.assertEqual(plan['ocr_evidence']['page_count'],3)
+        self.assertEqual({line['page_number'] for line in plan['ocr_evidence']['lines']},{1,3})
+        self.assertEqual(self.book.summary()['documents'],0)
+        self.assertEqual(self.book.store.load_ledger().movements,())
+
     def test_low_confidence_on_one_tiff_page_blocks_whole_batch_and_keeps_evidence(self):
         data,evidence=image_fixture(multipage_tiff=True)
         lines=list(evidence.lines)
