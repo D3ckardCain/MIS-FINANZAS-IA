@@ -1,3 +1,9 @@
+## 2026-12-06 — TIFF multipágina de Plata (en validación)
+
+- Rama `codex/plata-multipage-tiff-ocr-20261206`, creada desde `main` `7b8cbe0bb0726c377bcb20eca193ae46dcca31f4`; checkout divergente y recuperaciones intactos.
+- El OCR local procesa hasta 20 cuadros TIFF como páginas de un solo original y conserva hash, página, línea, texto, confianza y coordenadas. El presupuesto de OCR es 45 segundos por archivo; toda página debe aportar texto. Plan, resumen y movimientos conservan citas por página y confirman de forma indivisible. TIFF multipágina de otras instituciones, páginas mudas/parciales y layouts no conciliados quedan pendientes.
+- Regresiones de páginas OCR faltantes y referencias por página añadidas. Validación local no ejecutada en el checkout sucio; Actions, Chrome y revisión remota del SHA final pendientes.
+
 ## 2026-12-03 — Verificación visual de tasas históricas
 
 ## 2026-12-06 — Tasa Plata informativa sin bloquear movimientos conciliados
