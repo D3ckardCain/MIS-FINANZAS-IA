@@ -78,6 +78,26 @@ class PlataBookTests(unittest.TestCase):
         self.assertTrue(duplicate['duplicate'])
         self.assertEqual(self.book.summary()['movements'],10)
 
+    def test_ambiguous_rate_shows_documentary_balance_without_importing(self):
+        pages=[page.replace('01 may 2026','30 abr 2026') for page in source()]
+        pages[1]=pages[1].replace(
+            'Tasa bruta de interés 12%',
+            'Tasa bruta de interés 12%\nTasa bruta de interés 11%',
+            1,
+        )
+        doc=self.upload(content(pages));plan=self.book.preview(doc['id'])
+        self.assertFalse(plan['can_confirm'])
+        self.assertIn('Tasa Plata ausente/ambigua',plan['issues'])
+        snapshot=next(item for item in plan['documentary_summaries'] if item['product']=='Ahorro Flexible')
+        self.assertEqual(snapshot['closing_balance_reported'],'120.80')
+        self.assertEqual(snapshot['gross_income_reported'],'2.00')
+        self.assertIsNone(snapshot['annual_rate_reported'])
+        self.assertEqual(snapshot['status'],'pending_review')
+        self.assertTrue(snapshot['evidence_locator'].startswith('página '))
+        with self.assertRaisesRegex(ValueError,'problemas pendientes'):
+            self.book.confirm(doc['id'],revision=plan['revision'],plan_hash=plan['plan_hash'])
+        self.assertEqual(self.book.summary()['movements'],0)
+
     def test_old_period_key_migrates_without_losing_records(self):
         db=self.book.db
         db.execute('DROP TABLE book_periods')
