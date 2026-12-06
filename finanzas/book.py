@@ -213,7 +213,7 @@ class FinancialBook:
             plan['ocr_evidence']={'original_id':identifier,'image_format':source.get('image_format'),
                 'original_size':source.get('original_size'),'working_size':source.get('working_size'),
                 'orientation_applied':source.get('orientation_applied'),'languages':source.get('languages'),
-                'issues':source.get('issues',[]),'lines':ocr_lines}
+                'page_count':source.get('page_count',1),'issues':source.get('issues',[]),'lines':ocr_lines}
             for line in ocr_lines:
                 try:confidence=Decimal(str(line['confidence']))
                 except (KeyError,InvalidOperation,TypeError):
