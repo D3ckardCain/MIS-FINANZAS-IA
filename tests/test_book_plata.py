@@ -100,7 +100,7 @@ class PlataBookTests(unittest.TestCase):
 
     def test_missing_gross_income_still_blocks_import(self):
         pages=[page.replace('01 may 2026','30 abr 2026') for page in source()]
-        pages[1]=pages[1].replace('Rendimientos $2.00\\n','',1)
+        pages[1]=pages[1].replace('Rendimientos $2.00\n','',1)
         doc=self.upload(content(pages));plan=self.book.preview(doc['id'])
         self.assertFalse(plan['can_confirm'])
         self.assertTrue(any('Rendimiento Plata ausente/ambiguo' in issue for issue in plan['issues']))
@@ -317,7 +317,7 @@ class PlataFinancialHttpTests(unittest.TestCase):
     def test_ambiguous_rate_can_confirm_over_http_but_remains_unknown(self):
         pages=[page.replace('01 may 2026','30 abr 2026') for page in source()]
         pages[1]=pages[1].replace('Tasa bruta de interés 12%',
-            'Tasa bruta de interés 12%\\nTasa bruta de interés 11%',1)
+            'Tasa bruta de interés 12%\nTasa bruta de interés 11%',1)
         doc=self.request('/api/upload',content(pages),raw=True)
         plan=self.request('/api/documents/'+doc['id']+'/plan')
         self.assertTrue(plan['can_confirm'],plan['issues'])
