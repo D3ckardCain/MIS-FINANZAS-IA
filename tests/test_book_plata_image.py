@@ -82,7 +82,7 @@ class PlataImageBookTests(unittest.TestCase):
     def test_ambiguous_rate_image_confirms_with_unknown_rate_and_money_evidence(self):
         pages=[page.replace('01 may 2026','30 abr 2026') for page in source()[:3]]
         pages[1]=pages[1].replace('Tasa bruta de interés 12%',
-            'Tasa bruta de interés 12%\\nTasa bruta de interés 11%',1)
+            'Tasa bruta de interés 12%\nTasa bruta de interés 11%',1)
         doc=self.upload(pages=pages);plan=self.book.preview(doc['id'])
         self.assertTrue(plan['can_confirm'],plan['issues'])
         savings=next(period for period in plan['periods'] if period['lane']=='investments')
