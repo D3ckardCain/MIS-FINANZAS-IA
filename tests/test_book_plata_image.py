@@ -24,14 +24,15 @@ from tests.test_plata import source_multiple_savings
 from tests.test_book_plata import pages_with_explicit_fees
 
 
-def image_fixture(*, confidence=Decimal('99'), pages=None, label='Banco Plata estado completo',multipage_tiff=False):
+def image_fixture(*, confidence=Decimal('99'), pages=None, label='Banco Plata estado completo',multipage_tiff=False,blank_pages=()):
     complete=[page.replace('01 may 2026','30 abr 2026') for page in source()[:3]]
     page_texts=pages if pages is not None else complete
     if multipage_tiff:
         frames=[]
         for page_number in range(len(page_texts)):
             frame=Image.new('RGB',(1200,200),'white')
-            ImageDraw.Draw(frame).text((12,20),f'{label} página {page_number+1}',fill='black')
+            if page_number+1 not in blank_pages:
+                ImageDraw.Draw(frame).text((12,20),f'{label} página {page_number+1}',fill='black')
             frames.append(frame)
         output=BytesIO()
         frames[0].save(output,format='TIFF',save_all=True,append_images=frames[1:])
@@ -39,7 +40,8 @@ def image_fixture(*, confidence=Decimal('99'), pages=None, label='Banco Plata es
         lines=tuple(OcrLine(f'ocr-{page_number}-{index}',line,confidence,
             (12,index*20,900,18),(),page_number)
             for page_number,page in enumerate(page_texts,1)
-            for index,line in enumerate(page.splitlines(),1))
+            for index,line in enumerate(page.splitlines(),1)
+            if page_number not in blank_pages)
         image_format='TIFF';page_count=len(page_texts)
     else:
         data=picture([label])
@@ -92,6 +94,22 @@ class PlataImageBookTests(unittest.TestCase):
         self.assertTrue(any('página 2' in issue for issue in plan['issues']))
         self.assertEqual(movements,())
         self.assertEqual(self.book.summary()['documents'],0)
+
+    def test_blank_tiff_page_from_ocr_intake_blocks_batch_and_preserves_original(self):
+        data,evidence=image_fixture(multipage_tiff=True,blank_pages={2})
+        with patch('finanzas.imaging.LocalOcr',return_value=FixedEngine(evidence)):
+            with Inbox(self.path) as inbox:
+                doc=inbox.upload(data,'plata-pagina-en-blanco-ficticia.tiff')
+        self.assertEqual(doc['result']['ocr']['page_count'],3)
+        self.assertEqual(doc['id'],sha256(data).hexdigest())
+        self.assertEqual({line['page_number'] for line in doc['result']['ocr']['lines']},{1,3})
+        plan=self.book.preview(doc['id'])
+        self.assertFalse(plan['can_confirm'])
+        self.assertTrue(any('página 2' in issue for issue in plan['issues']))
+        self.assertEqual(plan['ocr_evidence']['page_count'],3)
+        self.assertEqual({line['page_number'] for line in plan['ocr_evidence']['lines']},{1,3})
+        self.assertEqual(self.book.summary()['documents'],0)
+        self.assertEqual(self.book.store.load_ledger().movements,())
 
     def test_low_confidence_on_one_tiff_page_blocks_whole_batch_and_keeps_evidence(self):
         data,evidence=image_fixture(multipage_tiff=True)
