@@ -51,22 +51,25 @@ def _ocr_summary_citations(lines,span,summary,*,aggregate=False):
         if expected is None:
             if required:issues.append('Campo OCR '+label+' sin importe verificable.')
             return
-        matches=[]
+        matches=[];malformed=False
         for index in range(start,end):
             line=lines[index];text=line.get('text','')
             if fold(text).strip().startswith(fold(label)):
                 if kind=='money':
                     amounts=re.findall(r'[−-]?\s*\$\s*(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}',text)
                     parsed=[money(raw) for raw in amounts]
-                    if len(parsed)==1 and parsed[0]==expected:matches.append((index,line))
+                    if len(parsed)!=1:malformed=True
+                    else:matches.append((index,line,parsed[0]))
                 else:
                     rates=re.findall(r'([\d]+(?:\.[\d]+)?)\s*%',text)
                     parsed=[Decimal(raw) for raw in rates]
-                    if len(parsed)==1 and parsed[0]==expected:matches.append((index,line))
-        if len(matches)!=1:
+                    if len(parsed)!=1:malformed=True
+                    else:matches.append((index,line,parsed[0]))
+        values={value for _,_,value in matches}
+        if not matches or malformed or values!={expected}:
             if required or matches:issues.append('Cita OCR ausente o ambigua para '+label+'.')
             return
-        index,line=matches[0]
+        index,line,_=matches[0]
         page_number=line.get('page_number',1)
         line_number=sum(1 for candidate in lines[:index+1] if candidate.get('page_number',1)==page_number)
         citations[label]=dict(line=line_number,id=line.get('id'),text=line.get('text'),

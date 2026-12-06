@@ -204,10 +204,11 @@ def analyze(content, *, institution=None, password=None, engine=None):
                 data['investment_products'] = products
             # Plata contiene ambas vistas; guardar solo la seleccionada y el agregado.
             if institution == 'plata' and mode == 'specialized':
-                data = {k: v for k, v in data.items() if k not in ('debit', 'investments')}
+                data = {k: v for k, v in data.items()
+                        if k not in ('debit', 'investments', 'investment_accounts')}
                 lane_products=preview.lane_products
                 if len(lane_products)>1:
-                    data={k:v for k,v in data.items() if k not in ('investment_accounts','summary','rows','account_fingerprint')}
+                    data={k:v for k,v in data.items() if k not in ('summary','rows','account_fingerprint')}
                     data.update(products=[dict(product_name='Plata Cuenta' if product.lane=='debit' else 'Ahorro Flexible',
                         account_fingerprint=product.account_fingerprint,summary=plain(product.summary),
                         rows=plain(product.rows),issues=plain(product.issues+product.timing_issues))

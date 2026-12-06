@@ -216,6 +216,29 @@ class PlataImageBookTests(unittest.TestCase):
         self.assertEqual(self.book.summary()['documents'],1)
         self.assertEqual(len(self.book.summary()['accounts']),3)
 
+    def test_identical_repeated_rate_and_income_keep_one_valid_citation(self):
+        pages=[page.replace('01 may 2026','30 abr 2026') for page in source()[:3]]
+        pages[1]=pages[1].replace(
+            'Tasa bruta de interés 12%\\nRendimientos $2.00',
+            'Tasa bruta de interés 12%\\nTasa bruta de interés 12.0%\\n'
+            'Rendimientos $2.00\\nRendimientos $2.00',1)
+        doc=self.upload(pages=pages);plan=self.book.preview(doc['id'])
+        self.assertTrue(plan['can_confirm'],plan['issues'])
+        period=next(item for item in plan['periods'] if item['lane']=='investments')
+        self.assertEqual(period['ocr_summary_evidence']['Tasa bruta de interés']['text'],
+            'Tasa bruta de interés 12%')
+        self.assertEqual(period['ocr_summary_evidence']['Rendimientos']['text'],'Rendimientos $2.00')
+
+    def test_conflicting_repeated_rate_blocks_image_even_when_one_line_matches(self):
+        pages=[page.replace('01 may 2026','30 abr 2026') for page in source()[:3]]
+        pages[1]=pages[1].replace(
+            'Tasa bruta de interés 12%',
+            'Tasa bruta de interés 12%\\nTasa bruta de interés 11%',1)
+        doc=self.upload(pages=pages);plan=self.book.preview(doc['id'])
+        self.assertFalse(plan['can_confirm'])
+        self.assertTrue(any('Tasa bruta de interés' in issue and 'OCR' in issue
+            for issue in plan['issues']))
+
     def test_low_confidence_in_second_account_summary_blocks_entire_image(self):
         pages=[page.replace('01 may 2026','30 abr 2026') for page in source_multiple_savings()[:3]]
         data,evidence=image_fixture(pages=pages)
