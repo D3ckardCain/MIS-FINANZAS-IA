@@ -160,13 +160,13 @@ class _Reader:
             raise FormatError("Sección ausente: "+self.lane)
         page_numbers=[]
         local_lines={}
-        physical_lines={}
+        source_physical_lines={}
         for index,line in enumerate(lines,1):
             page_number=int(getattr(line,"page_number",line.get("page_number",1) if isinstance(line,dict) else 1) or 1)
             if page_number<1: raise FormatError("Página OCR Openbank inválida")
             page_numbers.append(page_number)
             local_lines[page_number]=local_lines.get(page_number,0)+1
-            physical_lines[index]=(page_number,local_lines[page_number])
+            source_physical_lines[index]=(page_number,local_lines[page_number])
         headers={}
         for index,line in enumerate(lines):
             text=getattr(line,"text",line.get("text","") if isinstance(line,dict) else "")
@@ -198,13 +198,22 @@ class _Reader:
             if any(left>=right for left,right in zip(anchors,anchors[1:])): raise FormatError("Orden de columnas OCR Openbank ambiguo")
             boundaries_by_page[page_number]=anchors[1:]
         page=[]
+        synthetic_physical_lines={}
+        def append_line(value,source_index):
+            page.append(value)
+            synthetic_physical_lines[len(page)]=source_physical_lines[source_index+1]
+        previous_page=None
         for index,line in enumerate(lines):
             text=getattr(line,"text",line.get("text","") if isinstance(line,dict) else "")
             words=getattr(line,"words",line.get("words",()) if isinstance(line,dict) else ())
             page_number=page_numbers[index]
+            if previous_page is not None and page_number!=previous_page and page_number in headers:
+                # Cierra la tabla anterior sin exigir pie ni sumar otra vista.
+                page.append("Fecha Comisiones")
+            previous_page=page_number
             if page_number in headers and index==headers[page_number][0]:
-                page.append(f"{'Fecha':<12}{'Concepto':<53}{'Deposito':<20}{'Retiro':<20}Saldo MXN");continue
-            if not _DATE.match(text): page.append(text);continue
+                append_line(f"{'Fecha':<12}{'Concepto':<53}{'Deposito':<20}{'Retiro':<20}Saldo MXN",index);continue
+            if not _DATE.match(text): append_line(text,index);continue
             if page_number not in boundaries_by_page: raise FormatError("Falta encabezado de columnas OCR en página con movimientos "+str(page_number))
             if not words: raise FormatError("Movimiento sin coordenadas OCR por palabra")
             boundaries=boundaries_by_page[page_number];buckets=[[],[],[],[]]
@@ -217,16 +226,16 @@ class _Reader:
             date_text=dated.group(1);description=" ".join(value for _,value in sorted(buckets[0]) if value!=date_text).strip()
             cells=[" ".join(value for _,value in sorted(bucket)).strip() for bucket in buckets[1:]]
             if not description or any(len(value)>20 for value in cells) or len(description)>53: raise FormatError("Fila OCR Openbank incompleta o fuera de columnas")
-            page.append(f"{date_text:<12}{description:<53}{cells[0]:<20}{cells[1]:<20}{cells[2]}")
+            append_line(f"{date_text:<12}{description:<53}{cells[0]:<20}{cells[1]:<20}{cells[2]}",index)
         preview=self.read_pages(("\n".join(page),),identifier);mapped=[]
         for row in preview.rows:
-            if row.line not in physical_lines: raise FormatError("No se pudo vincular movimiento con página OCR original")
-            physical_page,physical_line=physical_lines[row.line]
+            if row.line not in synthetic_physical_lines: raise FormatError("No se pudo vincular movimiento con página OCR original")
+            physical_page,physical_line=synthetic_physical_lines[row.line]
             mapped.append(replace(row,page=physical_page,line=physical_line))
         def physical_issue(issue):
             def substitute(match):
                 line_number=int(match.group(1))
-                physical=physical_lines.get(line_number)
+                physical=synthetic_physical_lines.get(line_number)
                 return f"pagina {physical[0]}, linea {physical[1]}" if physical else match.group(0)
             return re.sub(r"pagina 1, linea (\d+)",substitute,issue)
         return replace(preview,rows=tuple(mapped),issues=tuple(physical_issue(issue) for issue in preview.issues))
