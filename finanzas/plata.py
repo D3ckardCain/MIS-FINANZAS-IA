@@ -39,6 +39,7 @@ class PlataSummary:
     average_balance_reported: Decimal | None = None
     gat_nominal_reported: Decimal | None = None
     gat_real_reported: Decimal | None = None
+    issues: tuple[str,...] = ()
 
 
 @dataclass(frozen=True)
@@ -65,6 +66,7 @@ class PlataProduct:
     rows: tuple[PlataMovement,...]
     issues: tuple[str,...]
     timing_issues: tuple[str,...]
+    summary_page: int | None = None
 
 
 @dataclass(frozen=True)
@@ -123,12 +125,15 @@ class PlataPreview:
 def summary(text,*,aggregate=False):
     rate=re.findall(r'Tasa bruta de interés\s+([\d.]+)%',text,re.M)
     parsed_rates=[Decimal(value) for value in rate]
+    issues=[]
+    rate_value=parsed_rates[0] if parsed_rates and len(set(parsed_rates))==1 else None
     if len(set(parsed_rates))>1 or (not aggregate and not parsed_rates):
-        raise ReaderError('Tasa Plata ausente/ambigua')
+        issues.append('Tasa Plata ausente/ambigua')
     income=re.findall(r'(?<!\w)Rendimientos\s+('+_MONEY+r')',text)
     parsed_income=[money(value) for value in income]
+    income_value=parsed_income[0] if parsed_income and len(set(parsed_income))==1 else None
     if len(set(parsed_income))>1 or (not aggregate and not parsed_income):
-        raise ReaderError('Rendimiento Plata ausente/ambiguo')
+        issues.append('Rendimiento Plata ausente/ambiguo')
     def optional_money(label):
         found=re.findall(re.escape(label)+r'\s+('+_MONEY+r')',text)
         if len(found)>1:raise ReaderError('Campo Plata repetido: '+label)
@@ -139,8 +144,8 @@ def summary(text,*,aggregate=False):
         return Decimal(found[0]) if found else None
     return PlataSummary(take(text,'Saldo anterior'),take(text,'Saldo final'),take(text,'Depósitos y rendimientos'),
         take(text,'Retiros'),take(text,'Comisiones'),take(text,'IVA retenido'),take(text,'Otros cargos',optional=True),
-        take(text,'ISR retenido'),parsed_income[0] if parsed_income else None,parsed_rates[0] if parsed_rates else None,
-        optional_money("Saldo promedio mensual"),percent("GAT nominal"),percent("GAT real"))
+        take(text,'ISR retenido'),income_value,rate_value,
+        optional_money("Saldo promedio mensual"),percent("GAT nominal"),percent("GAT real"),tuple(issues))
 
 
 def classify(description,amount):
@@ -197,7 +202,7 @@ class PlataReader:
         ranges=periods(text);accounts=set(re.findall(r'No\.\s*de Cuenta:\s*(\d+)',text))
         if len(ranges)!=1 or len(accounts)!=1:raise ReaderError('Relación/período Plata ausente o ambiguo')
         start,end=ranges[0];relationship=sha256(('plata:'+accounts.pop()).encode()).hexdigest()
-        summaries={'debit':{},'investments':{}};aggregate=None;annex=[]
+        summaries={'debit':{},'investments':{}};summary_pages={};aggregate=None;annex=[]
         for pno,page in enumerate(pages,1):
             if 'comprobante fiscal' in fold(page):annex.append(pno);continue
             for lane,title in [('debit','Plata Cuenta'),('investments','Ahorro Flexible')]:
@@ -210,6 +215,7 @@ class PlataReader:
                             raise ReaderError('Resumen Plata repetido con datos contradictorios para la misma cuenta')
                         continue
                     summaries[lane][head[1]]=product_summary
+                    summary_pages[(lane,head[1])]=pno
         total_sections=[]
         for pno,page in enumerate(pages,1):
             if pno in annex:continue
@@ -280,7 +286,7 @@ class PlataReader:
         products={'debit':{},'investments':{}}
         for lane,accounts_by_clabe in summaries.items():
           for clabe,s in accounts_by_clabe.items():
-            rr=tuple(rows[(lane,clabe)]);issues=[];timing=[]
+            rr=tuple(rows[(lane,clabe)]);issues=list(s.issues);timing=[]
             def check(label,a,b):
                 if a!=b:issues.append(label)
             incoming=_sum(r.amount for r in rr if r.amount>0);outgoing=_sum(r.amount for r in rr if r.amount<0)
@@ -297,8 +303,9 @@ class PlataReader:
                 equation=_sum((s.initial,s.deposits_and_income,s.other_charges_printed,-abs(s.withdrawals_printed),
                     -abs(s.commissions_printed),-abs(s.vat_withheld_printed),-abs(s.isr_withheld_printed)))
                 check('Ecuación de campos publicados del producto Plata no concilia',s.final,equation)
-            products[lane][clabe]=PlataProduct(lane,sha256(('plata-clabe:'+clabe).encode()).hexdigest(),s,rr,tuple(dict.fromkeys(issues)),tuple(dict.fromkeys(timing)))
-        agg_issues=[]
+            products[lane][clabe]=PlataProduct(lane,sha256(('plata-clabe:'+clabe).encode()).hexdigest(),s,rr,
+                tuple(dict.fromkeys(issues)),tuple(dict.fromkeys(timing)),summary_pages.get((lane,clabe)))
+        agg_issues=list(aggregate.issues)
         all_summaries=[s for lane_summaries in summaries.values() for s in lane_summaries.values()]
         for key in ('initial','final','deposits_and_income'):
             if getattr(aggregate,key)!=_sum(getattr(s,key) for s in all_summaries):agg_issues.append('Total Plata difiere de suma de productos: '+key)
