@@ -80,13 +80,20 @@ function renderFinancialDashboard(book,evolution,archive,target) {
   target.append(el('p',`${book.documents||0} importaciones financieras confirmadas · ${pending} documentos marcados para revisión documental · ${rows.filter(account=>account.gaps?.length||!account.interest_complete||account.closing===null).length} cuentas con historia, saldo o rendimiento incompleto.`,'footnote'));
 }
 
+function renderPlataCreditSummary(data,target) {
+  if(!data?.documents)return;
+  const panel=el('section',undefined,'panel'),head=el('div',undefined,'panel-top');head.append(el('h2','Pasivo de tarjeta · separado de inversiones'));panel.append(head);
+  for(const account of data.accounts||[]){const card=el('article',undefined,'dashboard-currency'),metrics=el('dl',undefined,'dashboard-metrics');card.append(el('h3','Plata Crédito · '+account.through));for(const [title,amount] of [['Deuda al último corte',account.liability],['Compras registradas',account.purchases],['Pagos aplicados',account.payments],['Intereses',account.interest],['Comisiones',account.fees],['Impuestos / IVA',account.taxes],['Devoluciones',account.refunds],['Cashback / recompensas',account.rewards]]){const item=el('div');item.append(el('dt',title),el('dd',dashboardMoney(amount,'MXN')));metrics.append(item);}card.append(metrics);panel.append(card);}
+  panel.append(el('p',`Pagos vinculados manualmente: ${data.payments_linked||0} · pagos sin vínculo: ${data.payments_unlinked||0}. El enlace requiere dos evidencias y no modifica saldos.`,'footnote'));panel.append(el('p','Esta deuda se consulta por separado y no se suma a saldos de efectivo o inversión. Cierres documentales, no saldo actual.','footnote'));target.append(panel);
+}
+
 async function openFinancialDashboard() {
-  const [book,evolution,archive]=await Promise.all([api('/api/book'),api('/api/book/evolution'),api('/api/state')]);
+  const [book,evolution,archive,credit]=await Promise.all([api('/api/book'),api('/api/book/evolution'),api('/api/state'),api('/api/plata-credit')]);
   state=archive;selected=null;financialPassword=null;renderNavigation();
   for(const id of ['overview','detail','book','crypto','rate-conditions'])$(id).hidden=true;
   $('dashboard').hidden=false;$('dashboard-nav').classList.add('selected');
   for(const id of ['all','book-nav','crypto-nav','rate-nav'])$(id).classList.remove('selected');
-  $('crumb').textContent='Resumen';renderFinancialDashboard(book,evolution,archive,$('dashboard-content'));
+  $('crumb').textContent='Resumen';renderFinancialDashboard(book,evolution,archive,$('dashboard-content'));renderPlataCreditSummary(credit,$('dashboard-content'));
 }
 
 $('dashboard-nav').addEventListener('click',()=>run(openFinancialDashboard));

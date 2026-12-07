@@ -1,0 +1,419 @@
+"""Plata credit-card statement classification and isolated liability ledger."""
+from datetime import date
+from decimal import Decimal, InvalidOperation
+from hashlib import sha256
+from io import BytesIO
+import json
+import re
+from pathlib import Path
+from pypdf import PdfReader
+
+from .intake import Inbox
+from .ledger import Kind
+from .readers import fold, periods, ReaderError
+from .storage import Store
+
+
+KINDS = {"purchase", "cash_advance", "interest", "fee", "tax", "payment", "refund", "reward", "other_credit", "other_charge", "unmapped"}
+INCREASE = {"purchase", "cash_advance", "interest", "fee", "tax", "other_charge"}
+DECREASE = {"payment", "refund", "reward", "other_credit"}
+MONEY = re.compile(r"[−-]?\s*\$?\s*(?:(?:\d{1,3}(?:,\d{3})+)|\d+)\.\d{2}")
+CURRENCY_AMOUNT = re.compile(r"[−-]?\s*\$\s*(?:(?:\d{1,3}(?:,\d{3})+)|\d+)\.\d{2}")
+DATE_TOKEN = r"(?:\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{1,2}[- /]+(?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)[a-z]*[- /]+\d{2,4})"
+
+
+def amount(raw):
+    return Decimal(re.sub(r"[\s$,]", "", raw).replace("−", "-"))
+
+
+def is_credit_statement(text):
+    """Recognize the credit statement without routing it to debit/investment readers."""
+    value = fold(text)
+    return ("banco plata" in value and "credito" in value and
+            bool(re.search(r"fecha.{0,20}corte", value)) and
+            bool(re.search(r"fecha.{0,30}limite.{0,20}pago", value)))
+
+
+def _dates(text):
+    matches = []
+    for start, end in periods(text):
+        matches.append((start, end))
+    if len(matches) != 1:
+        raise ReaderError("Período de facturación de Plata Crédito ausente o ambiguo.")
+    return matches[0]
+
+
+def _category(description, value):
+    text = fold(description)
+    rules = (
+        ("payment", r"pago(?:\s+recibido|\s+aplicado|\s+de\s+tarjeta|\s+spei|\s+por\s+transferencia)?\b"),
+        ("refund", r"devolucion|reembolso|cancelacion|aclaracion procedente"),
+        ("reward", r"cashback|bonificacion|recompensa"),
+        ("interest", r"interes(?:es)?(?: ordinario| moratorio)?"),
+        ("tax", r"\biva\b|impuesto"),
+        ("fee", r"comision|cuota"),
+        ("cash_advance", r"disposicion de efectivo|retiro de efectivo"),
+        ("purchase", r"\bcompra\b|\bcargo\b|consumo"),
+    )
+    found = [kind for kind, pattern in rules if re.search(pattern, text)]
+    if len(found) != 1:
+        return "unmapped"
+    return found[0]
+
+
+class PlataCreditReader:
+    """Conservative PDF extractor; retains both source dates and exact evidence."""
+    def read_pdf(self, content):
+        try:
+            from io import BytesIO
+            from pypdf import PdfReader
+            pdf = PdfReader(BytesIO(content))
+            if pdf.is_encrypted:
+                raise ReaderError("PDF Plata Crédito cifrado.")
+            pages = tuple(page.extract_text(extraction_mode="layout") or "" for page in pdf.pages)
+        except ReaderError:
+            raise
+        except Exception as error:
+            raise ReaderError("PDF Plata Crédito no legible.") from error
+        return self.read_pages(pages, sha256(content).hexdigest())
+
+    def read_pages(self, pages, identifier):
+        text = "\n".join(pages)
+        if not is_credit_statement(text):
+            raise ReaderError("El documento no acredita un estado de tarjeta Plata Crédito.")
+        if not 1 <= len(pages) <= 20 or any(not page.strip() for page in pages):
+            raise ReaderError("Páginas del estado Plata Crédito incompletas o fuera de rango.")
+        start, end = _dates(text)
+        if end < start:
+            raise ReaderError("Período Plata Crédito invertido.")
+        # The extracted statement rows are observations. Financial confirmation
+        # requires a reviewed row-by-row plan from the original, never OCR alone.
+        lines = []
+        for page_no, page in enumerate(pages, 1):
+            for line_no, raw in enumerate(page.splitlines(), 1):
+                if not raw.strip():
+                    continue
+                dates = list(re.finditer(r"(?<!\w)("+DATE_TOKEN+r")(?!\w)", raw, re.I))
+                values = list(CURRENCY_AMOUNT.finditer(raw))
+                if len(dates) >= 2 and len(values) == 1:
+                    description = raw[dates[1].end():values[0].start()].strip()
+                    try:
+                        from .readers import parse_date
+                        operation_date = parse_date(dates[0].group(1))
+                        posting_date = parse_date(dates[1].group(1))
+                    except ValueError:
+                        continue
+                    value = amount(values[0].group(0))
+                    lines.append(dict(operation_date=str(operation_date), posting_date=str(posting_date),
+                        description=description, amount=str(value.copy_abs()),
+                        printed_sign="negative" if value < 0 else "positive", kind=_category(description, value),
+                        page=page_no, line=line_no, quote=raw.strip()))
+        return dict(document_id=identifier, period_start=str(start), period_end=str(end),
+            rows=lines, pages=len(pages), status="review_required",
+            issues=["Revisa el original y clasifica/cita todas las filas antes de confirmar."])
+
+
+def _hash(value):
+    return sha256(json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
+
+
+class PlataCreditBook:
+    """Local credit-card liability book isolated from assets and investment capital."""
+    def __init__(self, inbox_path):
+        self.inbox_path = Path(inbox_path)
+        self.store = Store(self.inbox_path.with_name(self.inbox_path.name + ".ledger.sqlite3"))
+        self.db = self.store._db
+        self.db.executescript("""
+            CREATE TABLE IF NOT EXISTS plata_credit_batches(
+                document_id TEXT PRIMARY KEY, source_revision INTEGER NOT NULL,
+                plan_hash TEXT NOT NULL, plan_json TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS plata_credit_periods(
+                document_id TEXT PRIMARY KEY, account TEXT NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL,
+                opening TEXT NOT NULL, closing TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS plata_credit_rows(
+                row_id TEXT PRIMARY KEY, document_id TEXT NOT NULL, operation_date TEXT NOT NULL,
+                posting_date TEXT NOT NULL, kind TEXT NOT NULL, amount TEXT NOT NULL,
+                description TEXT NOT NULL, locator TEXT NOT NULL, quote TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS plata_credit_payment_links(
+                payment_id TEXT PRIMARY KEY, cash_movement_id TEXT NOT NULL UNIQUE,
+                plan_hash TEXT NOT NULL, plan_json TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+        """)
+
+    def close(self): self.store.close()
+    def __enter__(self): return self
+    def __exit__(self, *args): self.close()
+
+    @staticmethod
+    def _source_pages(doc, content):
+        if doc["result"].get("format") == "image":
+            evidence = doc["result"].get("ocr") or {}
+            if evidence.get("document_id") != doc["id"] or sha256(content).hexdigest() != doc["id"]:
+                raise ValueError("La evidencia OCR no corresponde al original de Plata Crédito.")
+            count = int(evidence.get("page_count", 0))
+            if not 1 <= count <= 20:
+                raise ValueError("Cantidad de páginas OCR ausente o fuera de rango.")
+            if evidence.get("issues"):
+                raise ValueError("La lectura OCR tiene páginas o líneas pendientes; revisa el original.")
+            pages=[[] for _ in range(count)]
+            for row in evidence.get("lines") or []:
+                number=int(row.get("page_number",1))
+                if not 1 <= number <= count:raise ValueError("Página OCR fuera de rango.")
+                try:confidence=Decimal(str(row["confidence"]))
+                except (KeyError,InvalidOperation,TypeError):raise ValueError("Falta confianza verificable en una línea OCR.")
+                if not confidence.is_finite() or confidence < Decimal("85"):
+                    raise ValueError("Confianza OCR insuficiente en Plata Crédito.")
+                pages[number-1].append(row.get("text", ""))
+            if any(not page for page in pages):raise ValueError("Una página de la imagen no tiene evidencia OCR.")
+            return tuple("\n".join(page) for page in pages)
+        return tuple((page.extract_text(extraction_mode="layout") or "") for page in PdfReader(BytesIO(content)).pages)
+
+    def preview(self, identifier, *, revision, review=None):
+        with Inbox(self.inbox_path) as inbox:
+            doc = inbox.get(identifier)
+            if type(revision) is not int or revision != doc["revision"]:
+                raise ValueError("Revisión desactualizada; vuelve a abrir el documento.")
+            if doc["result"].get("institution") != "plata":
+                raise ValueError("El documento no pertenece a Plata.")
+            original = inbox.original(identifier)
+            pages=self._source_pages(doc,original)
+            preview = PlataCreditReader().read_pages(pages,identifier)
+            existing = self.db.execute("SELECT plan_json FROM plata_credit_batches WHERE document_id=?", (identifier,)).fetchone()
+            if existing:
+                return json.loads(existing[0]) | {"status": "imported", "can_confirm": False, "duplicate": True}
+            return self._plan(doc, preview, review, original)
+
+    def _plan(self, doc, source, review, content):
+        identifier = doc["id"]
+        plan = dict(document_id=identifier, revision=doc["revision"], institution="plata", product="Plata Crédito",
+            status="blocked", can_confirm=False, period_start=source["period_start"], period_end=source["period_end"],
+            source_rows=source["rows"], movements=[], issues=[], warnings=[], review=review)
+        state_hash = _hash(self.db.execute("SELECT account,start,end,opening,closing FROM plata_credit_periods ORDER BY account,start").fetchall())
+        plan["state_hash"] = state_hash
+        if not isinstance(review, dict) or review.get("intent") != "plata_credit_statement":
+            plan["issues"].append("Completa la revisión del estado, sus cargos, pagos y evidencia.")
+            plan["plan_hash"] = _hash(plan)
+            return plan
+        try:
+            if review.get("complete_review") is not True:
+                raise ValueError("Declara que revisaste todas las páginas y filas.")
+            if review.get("ownership_confirmed") is not True:
+                raise ValueError("Confirma que esta tarjeta pertenece a una cuenta propia.")
+            if review.get("unit") != "MXN":
+                raise ValueError("La unidad MXN debe revisarse explícitamente; no se convierte moneda.")
+            currency_evidence = review.get("currency_evidence") or {}
+            currency_page=int(currency_evidence.get("page",0));currency_line=int(currency_evidence.get("line",0));currency_quote=str(currency_evidence.get("quote"," ")).strip()
+            if currency_page<1 or currency_page>source["pages"] or not re.search(r"\bMXN\b",currency_quote,re.I):
+                raise ValueError("Falta evidencia publicada que identifique la columna/saldo MXN.")
+            currency_lines=self._source_pages(doc,content)[currency_page-1].splitlines()
+            if currency_line>len(currency_lines) or currency_lines[currency_line-1].strip()!=currency_quote:
+                raise ValueError("La cita de moneda no coincide con el original.")
+            opening = Decimal(review["opening_balance"])
+            closing = Decimal(review["closing_balance"])
+            from io import BytesIO
+            from pypdf import PdfReader
+            source_pages = self._source_pages(doc,content)
+            for key, expected in (("opening_evidence", opening), ("closing_evidence", closing)):
+                evidence = review.get(key) or {}
+                page = int(evidence.get("page", 0)); line = int(evidence.get("line", 0)); quote = str(evidence.get("quote", "")).strip()
+                if not quote or page < 1 or page > source["pages"]:
+                    raise ValueError("Falta evidencia localizada del saldo inicial/final publicado.")
+                source_lines = source_pages[page-1].splitlines()
+                if line > len(source_lines) or source_lines[line-1].strip() != quote:
+                    raise ValueError("La cita del saldo no coincide con la línea indicada del original.")
+                parsed = [amount(match.group(0)).copy_abs() for match in MONEY.finditer(quote)]
+                if expected not in parsed:
+                    raise ValueError("La cita del saldo no contiene el importe declarado.")
+            rows = review["rows"]
+            if not opening.is_finite() or not closing.is_finite() or opening < 0 or closing < 0:
+                raise ValueError("Los saldos de la tarjeta deben ser importes no negativos y conocidos.")
+            if not isinstance(rows, list) or not rows:
+                raise ValueError("El estado requiere filas revisadas; no se interpreta vacío.")
+            # Cite the original extraction exactly; never accept a paraphrased quote.
+            prepared = []
+            net = opening
+            for index, row in enumerate(rows):
+                kind = row.get("kind")
+                if kind not in KINDS:
+                    raise ValueError("Tipo de movimiento de crédito no admitido.")
+                if kind == "unmapped":
+                    raise ValueError("Hay un movimiento sin tratamiento de pasivo; clasifícalo antes de importar.")
+                value = Decimal(row["amount"])
+                if not value.is_finite() or value <= 0:
+                    raise ValueError("Cada movimiento requiere importe positivo exacto.")
+                op = date.fromisoformat(row["operation_date"]); post = date.fromisoformat(row["posting_date"])
+                page = int(row["page"]); line = int(row["line"])
+                quote = str(row["quote"]).strip(); description = str(row["description"]).strip()
+                if not quote or not description or page < 1 or line < 1:
+                    raise ValueError("Cada movimiento requiere descripción, cita y localizador.")
+                if page > len(source_pages):
+                    raise ValueError("La evidencia cita una página fuera del original.")
+                source_lines = source_pages[page - 1].splitlines()
+                if line > len(source_lines) or source_lines[line - 1].strip() != quote:
+                    raise ValueError("La cita no coincide íntegramente con la línea indicada del original.")
+                if kind in INCREASE: net += value
+                else: net -= value
+                prepared.append(dict(row_id=_hash([identifier, page, line, index, kind, str(value)]),
+                    operation_date=op.isoformat(), posting_date=post.isoformat(), kind=kind,
+                    amount=str(value), description=description, locator=f"página {page}, línea {line}", quote=quote))
+            if net != closing:
+                raise ValueError("Saldo final no concilia con saldo inicial y movimientos revisados.")
+            totals = review.get("published_totals") or {}
+            for kind in {row["kind"] for row in prepared}:
+                total = totals.get(kind)
+                if not isinstance(total, dict):
+                    raise ValueError("Falta el total publicado y su evidencia para un componente del estado.")
+                expected = sum((Decimal(row["amount"]) for row in prepared if row["kind"] == kind), Decimal(0))
+                if Decimal(total.get("amount", "")) != expected:
+                    raise ValueError("El detalle no coincide con el total publicado de " + kind + ".")
+                page = int(total.get("page", 0)); line = int(total.get("line", 0)); quote = str(total.get("quote", "")).strip()
+                if not quote or page < 1 or page > len(source_pages):
+                    raise ValueError("Falta localizador para un total publicado.")
+                cited = source_pages[page-1].splitlines()
+                if line > len(cited) or cited[line-1].strip() != quote:
+                    raise ValueError("La cita del total no coincide con la línea indicada del original.")
+                if Decimal(total["amount"]) not in [amount(match.group(0)).copy_abs() for match in MONEY.finditer(quote)]:
+                    raise ValueError("La cita del total no contiene el importe declarado.")
+            if any(not date.fromisoformat(source["period_start"]) <= date.fromisoformat(row["posting_date"]) <= date.fromisoformat(source["period_end"]) for row in prepared):
+                raise ValueError("Fecha de aplicación fuera del período: requiere revisión explícita.")
+            plan.update(opening_balance=str(opening), closing_balance=str(closing), movements=prepared, issues=[])
+        except (InvalidOperation, KeyError, TypeError, ValueError) as error:
+            plan["issues"] = [str(error) or "Revisión del estado Plata Crédito incompleta."]
+        plan["can_confirm"] = not plan["issues"]
+        plan["status"] = "ready" if plan["can_confirm"] else "blocked"
+        plan["plan_hash"] = _hash(plan)
+        return plan
+
+    def confirm(self, identifier, *, revision, plan_hash, review):
+        with Inbox(self.inbox_path) as inbox:
+            inbox.db.execute("BEGIN IMMEDIATE")
+            try:
+                doc = inbox.get(identifier)
+                if type(revision) is not int or revision != doc["revision"]:
+                    raise ValueError("Revisión del documento desactualizada.")
+                duplicate = self.db.execute("SELECT plan_json FROM plata_credit_batches WHERE document_id=?", (identifier,)).fetchone()
+                if duplicate:
+                    return json.loads(duplicate[0]) | {"duplicate": True, "status": "imported", "can_confirm": False}
+                content = inbox.original(identifier)
+                pages=self._source_pages(doc,content)
+                source = PlataCreditReader().read_pages(pages,identifier)
+                plan = self._plan(doc, source, review, content)
+                if not plan["can_confirm"]:
+                    raise ValueError("La revisión de crédito está pendiente: " + "; ".join(plan["issues"]))
+                if plan_hash != plan["plan_hash"]:
+                    raise ValueError("El plan cambió; vuelve a prepararlo antes de confirmar.")
+                if self.db.execute("SELECT 1 FROM plata_credit_batches WHERE document_id=?", (identifier,)).fetchone():
+                    return json.loads(self.db.execute("SELECT plan_json FROM plata_credit_batches WHERE document_id=?", (identifier,)).fetchone()[0]) | {"duplicate": True, "status": "imported"}
+                account = "plata:credit:primary"
+                current_state = _hash(self.db.execute("SELECT account,start,end,opening,closing FROM plata_credit_periods ORDER BY account,start").fetchall())
+                if plan.get("state_hash") != current_state:
+                    raise ValueError("El libro de tarjeta cambió; prepara otra vez el plan.")
+                previous = self.db.execute("SELECT start,end,opening,closing FROM plata_credit_periods WHERE account=? ORDER BY start", (account,)).fetchall()
+                for start, end, opening, closing in previous:
+                    if start <= plan["period_end"] and end >= plan["period_start"]:
+                        raise ValueError("Período de tarjeta superpuesto; revisa duplicados o documentos sustituidos.")
+                    if date.fromisoformat(end).toordinal()+1 == date.fromisoformat(plan["period_start"]).toordinal() and Decimal(closing) != Decimal(plan["opening_balance"]):
+                        raise ValueError("Saldo inicial no coincide con el cierre de la tarjeta anterior.")
+                    if date.fromisoformat(plan["period_end"]).toordinal()+1 == date.fromisoformat(start).toordinal() and Decimal(plan["closing_balance"]) != Decimal(opening):
+                        raise ValueError("Saldo final no coincide con la apertura de la tarjeta siguiente.")
+                self.db.execute("BEGIN IMMEDIATE")
+                try:
+                    self.db.execute("INSERT INTO plata_credit_periods VALUES(?,?,?,?,?,?)", (identifier, account, plan["period_start"], plan["period_end"], plan["opening_balance"], plan["closing_balance"]))
+                    for row in plan["movements"]:
+                        self.db.execute("INSERT INTO plata_credit_rows VALUES(?,?,?,?,?,?,?,?,?)", (row["row_id"], identifier, row["operation_date"], row["posting_date"], row["kind"], row["amount"], row["description"], row["locator"], row["quote"]))
+                    self.db.execute("INSERT INTO plata_credit_batches(document_id,source_revision,plan_hash,plan_json) VALUES(?,?,?,?)", (identifier, revision, plan_hash, json.dumps(plan, ensure_ascii=False, sort_keys=True)))
+                    self.db.execute("COMMIT")
+                except BaseException:
+                    self.db.execute("ROLLBACK")
+                    raise
+                return plan | {"status": "imported", "can_confirm": False, "duplicate": False}
+            finally:
+                inbox.db.rollback()
+
+    def summary(self):
+        accounts = []
+        for account in [row[0] for row in self.db.execute("SELECT DISTINCT account FROM plata_credit_periods")]:
+            _, start, _, opening, _ = self.db.execute("SELECT account,start,end,opening,closing FROM plata_credit_periods WHERE account=? ORDER BY start LIMIT 1", (account,)).fetchone()
+            _, _, end, _, closing = self.db.execute("SELECT account,start,end,opening,closing FROM plata_credit_periods WHERE account=? ORDER BY end DESC LIMIT 1", (account,)).fetchone()
+            rows = self.db.execute("SELECT kind,amount FROM plata_credit_rows WHERE document_id IN (SELECT document_id FROM plata_credit_periods WHERE account=?)", (account,)).fetchall()
+            sums = {kind: sum((Decimal(value) for row_kind, value in rows if row_kind == kind), Decimal(0)) for kind in KINDS}
+            pending = sum(1 for kind, _ in rows if kind in ("other_charge", "other_credit", "unmapped"))
+            accounts.append(dict(account="Plata Crédito", unit="MXN", liability=str(Decimal(closing)), period_start=start, through=end,
+                purchases=str(sums["purchase"]), cash_advances=str(sums["cash_advance"]), interest=str(sums["interest"]),
+                fees=str(sums["fee"]), taxes=str(sums["tax"]), payments=str(sums["payment"]), refunds=str(sums["refund"]),
+                rewards=str(sums["reward"]), pending_categories=pending))
+        linked=self.db.execute("SELECT COUNT(*) FROM plata_credit_payment_links").fetchone()[0]
+        unlinked=self.db.execute("SELECT COUNT(*) FROM plata_credit_rows WHERE kind='payment' AND row_id NOT IN (SELECT payment_id FROM plata_credit_payment_links)").fetchone()[0]
+        return dict(accounts=accounts, documents=self.db.execute("SELECT COUNT(*) FROM plata_credit_batches").fetchone()[0],
+            payments_linked=linked,payments_unlinked=unlinked,
+            note="Pasivo de tarjeta separado de efectivo, inversiones y patrimonio invertido.")
+
+    def payment_overview(self):
+        """Lista pagos y retiros explícitos; nunca vincula por fecha o importe solos."""
+        from .book import FinancialBook
+        used_payments={r[0] for r in self.db.execute("SELECT payment_id FROM plata_credit_payment_links")}
+        used_cash={r[0] for r in self.db.execute("SELECT cash_movement_id FROM plata_credit_payment_links")}
+        payments=[dict(id=r[0],document_id=r[1],operation_date=r[2],posting_date=r[3],amount=r[4],
+            description=r[5],evidence=dict(document_id=r[1],locator=r[6],quote=r[7]))
+            for r in self.db.execute("SELECT row_id,document_id,operation_date,posting_date,amount,description,locator,quote FROM plata_credit_rows WHERE kind='payment' ORDER BY posting_date,row_id") if r[0] not in used_payments]
+        with FinancialBook(self.inbox_path) as book:
+            records={m["id"]:m for (payload,) in book.db.execute("SELECT plan_json FROM book_batches") for m in json.loads(payload).get("movements",[])}
+            cash=[]
+            for identifier,(version,movement) in book.store._current().items():
+                record=records.get(identifier,{})
+                evidence=dict(document_id=movement.evidence.document_id,locator=movement.evidence.locator)
+                if (movement.kind==Kind.WITHDRAWAL and movement.unit=="MXN" and record.get("lane")=="debit"
+                    and identifier not in used_cash and record.get("evidence")==evidence):
+                    cash.append(dict(id=identifier,account=movement.account,unit=movement.unit,amount=str(movement.amount),
+                        effective_date=movement.effective_date.isoformat(),description=record.get("description",""),category=record.get("category"),
+                        evidence=dict(document_id=movement.evidence.document_id,locator=movement.evidence.locator),version=version))
+            links=[json.loads(r[0])|dict(status="linked") for r in self.db.execute("SELECT plan_json FROM plata_credit_payment_links ORDER BY created_at,payment_id")]
+        return dict(payments=payments,cash_withdrawals=cash,links=links,
+            note="Selecciona las dos evidencias originales. El vínculo manual no reclasifica ni cambia saldos de efectivo o inversión.")
+
+    def payment_plan(self,payment_id,cash_movement_id,*,ownership_confirmed=False,relationship_confirmed=False):
+        from .book import FinancialBook
+        plan=dict(status="blocked",can_confirm=False,issues=[],ownership_confirmed=ownership_confirmed is True,
+            relationship_confirmed=relationship_confirmed is True)
+        linked=self.db.execute("SELECT cash_movement_id,plan_json FROM plata_credit_payment_links WHERE payment_id=? OR cash_movement_id=?",(payment_id,cash_movement_id)).fetchone()
+        if linked and linked[0]==cash_movement_id:
+            return json.loads(linked[1])|dict(status="linked",can_confirm=False,duplicate=True)
+        row=self.db.execute("SELECT row_id,document_id,operation_date,posting_date,kind,amount,description,locator,quote FROM plata_credit_rows WHERE row_id=?",(payment_id,)).fetchone()
+        selected=self.store._current().get(cash_movement_id) if isinstance(cash_movement_id,str) else None
+        if not row or row[4]!="payment":raise ValueError("Selecciona un pago de tarjeta importado.")
+        if not selected:raise ValueError("Retiro bancario no encontrado; actualiza el libro.")
+        version,movement=selected
+        with FinancialBook(self.inbox_path) as book:
+            source=next((m for (payload,) in book.db.execute("SELECT plan_json FROM book_batches") for m in json.loads(payload).get("movements",[]) if m.get("id")==cash_movement_id),None)
+            book_state=book._state_hash()
+        if not source:raise ValueError("El retiro no conserva plan y evidencia confirmados.")
+        payment=dict(id=row[0],document_id=row[1],operation_date=row[2],posting_date=row[3],unit="MXN",amount=row[5],description=row[6],evidence=dict(document_id=row[1],locator=row[7],quote=row[8]))
+        cash=dict(id=cash_movement_id,account=movement.account,unit=movement.unit,amount=str(movement.amount),effective_date=movement.effective_date.isoformat(),description=source.get("description",""),category=source.get("category"),evidence=dict(document_id=movement.evidence.document_id,locator=movement.evidence.locator),version=version)
+        plan.update(payment=payment,cash_withdrawal=cash,state_hash=_hash([self.db.execute("SELECT account,start,end,opening,closing FROM plata_credit_periods ORDER BY account,start").fetchall(),book_state]))
+        if (movement.kind!=Kind.WITHDRAWAL or movement.unit!="MXN" or source.get("lane")!="debit"
+            or source.get("evidence")!=dict(document_id=movement.evidence.document_id,locator=movement.evidence.locator)
+            or Decimal(row[5])!=movement.amount):
+            plan["issues"].append("Incompatible: selecciona un retiro bancario en MXN del mismo importe.")
+        if self.db.execute("SELECT 1 FROM plata_credit_payment_links WHERE payment_id=? OR cash_movement_id=?",(payment_id,cash_movement_id)).fetchone():
+            plan["issues"].append("Una pata ya está conciliada y no se puede reutilizar.")
+        if ownership_confirmed is not True:plan["issues"].append("Confirma que reconoces ambas cuentas y las dos evidencias.")
+        if relationship_confirmed is not True:plan["issues"].append("Confirma tras revisar ambos originales que el retiro bancario pagó este movimiento de tarjeta.")
+        if not plan["issues"]:plan.update(status="ready",can_confirm=True)
+        plan["plan_hash"]=_hash(plan)
+        return plan
+
+    def confirm_payment_link(self,payment_id,cash_movement_id,*,ownership_confirmed=False,relationship_confirmed=False,plan_hash):
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            plan=self.payment_plan(payment_id,cash_movement_id,ownership_confirmed=ownership_confirmed,relationship_confirmed=relationship_confirmed)
+            if plan.get("duplicate"):self.db.execute("COMMIT");return plan
+            if not plan["can_confirm"] or plan["plan_hash"]!=plan_hash:raise ValueError("El plan o el libro cambió; revisa ambas patas y prepara de nuevo.")
+            self.db.execute("INSERT INTO plata_credit_payment_links(payment_id,cash_movement_id,plan_hash,plan_json) VALUES(?,?,?,?)",(payment_id,cash_movement_id,plan_hash,json.dumps(plan,ensure_ascii=False,sort_keys=True)))
+            self.db.execute("COMMIT")
+            return plan|dict(status="linked",can_confirm=False)
+        except BaseException:
+            if self.db.in_transaction:self.db.execute("ROLLBACK")
+            raise

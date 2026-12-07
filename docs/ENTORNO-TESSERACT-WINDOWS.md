@@ -152,3 +152,36 @@ $env:TESSDATA_PREFIX = Join-Path $repo '.venv\tesseract\share\tessdata'
 ```
 
 Se espera Tesseract 5.5.5, Leptonica 1.87.0 y los idiomas `eng`/`spa`. `iniciar.bat` pone esas rutas solo en el proceso local cuando encuentra el ejecutable. No copies `.venv`, instaladores, certificados, binarios ni datos de usuario al repositorio. Si una huella o firma no coincide, detén la instalación y deja OCR pendiente.
+
+## Validación de Plata Crédito en Windows — 2026-12-06
+
+En el worktree de validación se usó Python 3.11.9, pip 24.0, pypdf 6.10.0, Pillow 13.0.0 y tzdata 2026.6 en un venv temporal; Tesseract 5.4.0.20240606 con Leptonica 1.84.1. El binario Tesseract ya estaba instalado. El venv se creó bajo `$env:TEMP` porque Windows denegó escritura en `.venv`; no se cambió Python global ni permisos.
+
+Pip 24.0 validó TLS mediante el almacén de raíces de Windows con `--use-feature=truststore`. No uses `--trusted-host`, `--cert` improvisados ni opciones que omitan la verificación. La fecha del equipo era correcta.
+
+Para reproducir las dependencias y modelos en una carpeta temporal, desde la raíz del repositorio:
+
+```powershell
+$venv = Join-Path $env:TEMP 'mis-finanzas-plata-credit-venv'
+python -m venv $venv
+$py = Join-Path $venv 'Scripts\python.exe'
+& $py -m pip install --use-feature=truststore -r requirements-pdf.txt -r requirements-image.txt
+$data = Join-Path $env:TEMP 'MIS-FINANZAS-IA-tessdata'
+New-Item -ItemType Directory -Force $data | Out-Null
+$systemData = Join-Path $env:ProgramFiles 'Tesseract-OCR\tessdata'
+Copy-Item (Join-Path $systemData 'eng.traineddata') $data -Force
+Copy-Item (Join-Path $systemData 'osd.traineddata') $data -Force
+Copy-Item (Join-Path $systemData 'configs') (Join-Path $data 'configs') -Recurse -Force
+Copy-Item (Join-Path $systemData 'tessconfigs') (Join-Path $data 'tessconfigs') -Recurse -Force
+$model = Join-Path $data 'spa.traineddata'
+$url = 'https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/87416418657359cb625c412a48b6e1d6d41c29bd/spa.traineddata'
+Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $model
+$env:MODEL_PATH = $model
+& $py -c "import hashlib,os,pathlib; b=pathlib.Path(os.environ['MODEL_PATH']).read_bytes(); sha=hashlib.sha1(b'blob '+str(len(b)).encode()+bytes([0])+b).hexdigest(); print(sha); assert sha=='72e901f13ca52cfe34cf239a368b9ed3c0ddaf26'"
+$env:TESSDATA_PREFIX = $data
+$env:PATH = (Join-Path $env:ProgramFiles 'Tesseract-OCR') + ';' + $env:PATH
+& (Join-Path $env:ProgramFiles 'Tesseract-OCR\tesseract.exe') --version
+& (Join-Path $env:ProgramFiles 'Tesseract-OCR\tesseract.exe') --list-langs
+```
+
+La descarga está fijada al commit oficial `tessdata_fast` `87416418657359cb625c412a48b6e1d6d41c29bd`; el SHA Git del blob de `spa.traineddata` debe ser `72e901f13ca52cfe34cf239a368b9ed3c0ddaf26`. El directorio temporal debe contener también las carpetas `configs` y `tessconfigs`: Tesseract necesita la configuración `tsv` para entregar las citas estructuradas que consume el lector. La suite usó `eng`, `spa` y `osd`; no necesita Internet después de preparar esos archivos.

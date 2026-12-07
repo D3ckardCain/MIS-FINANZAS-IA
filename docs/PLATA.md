@@ -1,5 +1,7 @@
 # Plata: cuenta y ahorro flexible
 
+La tarjeta de crédito sigue un libro de pasivo separado, con revisión de PDF/imagen, cierres y pagos bancarios vinculables de forma manual. Consulta [Importación de Plata Crédito](IMPORTACION-PLATA-CREDITO.md) para su alcance y límites.
+
 El adaptador local conserva dos productos separados bajo una relación compartida. Las CLABE de cada producto se comparan con su sección de movimientos y se representan mediante huellas; no se publican identificadores reales.
 
 ## Uso
