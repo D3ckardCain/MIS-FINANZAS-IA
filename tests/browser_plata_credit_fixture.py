@@ -10,12 +10,12 @@ from finanzas.book import FinancialBook
 from finanzas.intake import Inbox
 from finanzas.ledger import Evidence, Kind, Movement, Origin
 from finanzas.storage import movement_id
-from tests.test_plata_credit import content, make_review
+from tests.test_plata_credit import multi_payment_content, multi_payment_review
 from tests.test_openbank import synthetic_pdf
 
 
 if __name__ == '__main__':
-    tmp=tempfile.TemporaryDirectory();path=Path(tmp.name)/'inbox.sqlite3';data=content();review=make_review(data)
+    tmp=tempfile.TemporaryDirectory();path=Path(tmp.name)/'inbox.sqlite3';data=multi_payment_content();review=multi_payment_review(data)
     with Inbox(path) as inbox:doc=inbox.upload(data,'Plata crédito ficticio.pdf')
     unmapped_data=synthetic_pdf(["""Banco Plata
 Estado de cuenta mensual · Tarjeta de Crédito

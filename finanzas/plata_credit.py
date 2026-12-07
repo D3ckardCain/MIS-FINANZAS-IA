@@ -151,7 +151,14 @@ class PlataCreditBook:
                 cash_movement_id TEXT NOT NULL UNIQUE,
                 PRIMARY KEY(group_id,cash_movement_id)
             );
+            CREATE TABLE IF NOT EXISTS plata_credit_payment_group_payments(
+                group_id TEXT NOT NULL REFERENCES plata_credit_payment_groups(group_id),
+                payment_id TEXT NOT NULL UNIQUE,
+                PRIMARY KEY(group_id,payment_id)
+            );
         """)
+        # Backfill groups created before multiple card-payment support.
+        self.db.execute("INSERT OR IGNORE INTO plata_credit_payment_group_payments(group_id,payment_id) SELECT group_id,payment_id FROM plata_credit_payment_groups")
 
     def close(self): self.store.close()
     def __enter__(self): return self
@@ -372,7 +379,7 @@ class PlataCreditBook:
                 fees=str(sums["fee"]), taxes=str(sums["tax"]), payments=str(sums["payment"]), refunds=str(sums["refund"]),
                 rewards=str(sums["reward"]), pending_categories=pending))
         payment_state=self.payment_overview()
-        linked=sum(1 for link in payment_state["links"] if link["status"] == "linked")
+        linked=sum(len(link.get("payments") or [link.get("payment")]) for link in payment_state["links"] if link["status"] == "linked")
         total_payments=self.db.execute("SELECT COUNT(*) FROM plata_credit_rows WHERE kind='payment'").fetchone()[0]
         unlinked=total_payments-linked
         return dict(accounts=accounts, documents=self.db.execute("SELECT COUNT(*) FROM plata_credit_batches").fetchone()[0],
@@ -382,7 +389,7 @@ class PlataCreditBook:
     def payment_overview(self):
         """Lista pagos y retiros explícitos; nunca vincula por fecha o importe solos."""
         from .book import FinancialBook
-        used_payments={r[0] for r in self.db.execute("SELECT payment_id FROM plata_credit_payment_links UNION SELECT payment_id FROM plata_credit_payment_groups")}
+        used_payments={r[0] for r in self.db.execute("SELECT payment_id FROM plata_credit_payment_links UNION SELECT payment_id FROM plata_credit_payment_group_payments")}
         used_cash={r[0] for r in self.db.execute("SELECT cash_movement_id FROM plata_credit_payment_links UNION SELECT cash_movement_id FROM plata_credit_payment_group_legs")}
         payments=[dict(id=r[0],document_id=r[1],operation_date=r[2],posting_date=r[3],amount=r[4],
             description=r[5],evidence=dict(document_id=r[1],locator=r[6],quote=r[7]))
@@ -425,8 +432,16 @@ class PlataCreditBook:
         return dict(payments=payments,cash_withdrawals=cash,links=links,
             note="Selecciona el original de tarjeta y cada evidencia bancaria. El vínculo manual no reclasifica ni cambia saldos de efectivo o inversión.")
 
-    def payment_plan(self,payment_id,cash_movement_id=None,*,cash_movement_ids=None,ownership_confirmed=False,relationship_confirmed=False):
+    def payment_plan(self,payment_id=None,cash_movement_id=None,*,payment_ids=None,cash_movement_ids=None,ownership_confirmed=False,relationship_confirmed=False):
         from .book import FinancialBook
+        if payment_ids is None:
+            selected_payment_ids=[payment_id] if isinstance(payment_id,str) else []
+        else:
+            if not isinstance(payment_ids,list) or any(not isinstance(item,str) for item in payment_ids):
+                raise ValueError("Selecciona una lista válida de pagos de tarjeta.")
+            selected_payment_ids=sorted(payment_ids)
+        if not selected_payment_ids or len(selected_payment_ids)>10 or len(set(selected_payment_ids))!=len(selected_payment_ids):
+            raise ValueError("Selecciona entre uno y diez pagos distintos, sin repetir movimientos.")
         if cash_movement_ids is None:
             cash_ids=[cash_movement_id] if isinstance(cash_movement_id,str) else []
         else:
@@ -435,30 +450,38 @@ class PlataCreditBook:
             cash_ids=sorted(cash_movement_ids)
         if not cash_ids or len(cash_ids)>10 or len(set(cash_ids))!=len(cash_ids):
             raise ValueError("Selecciona entre uno y diez retiros distintos, sin repetir patas.")
+        payment_id=selected_payment_ids[0]
         plan=dict(status="blocked",can_confirm=False,issues=[],ownership_confirmed=ownership_confirmed is True,
             relationship_confirmed=relationship_confirmed is True)
-        legacy=self.db.execute("SELECT payment_id,cash_movement_id,plan_hash,plan_json FROM plata_credit_payment_links WHERE payment_id=? OR cash_movement_id IN (%s)" % ",".join("?" for _ in cash_ids),(payment_id,*cash_ids)).fetchall()
-        group=self.db.execute("SELECT group_id,payment_id,plan_hash,plan_json FROM plata_credit_payment_groups WHERE payment_id=?",(payment_id,)).fetchone()
+        legacy=self.db.execute("SELECT payment_id,cash_movement_id,plan_hash,plan_json FROM plata_credit_payment_links WHERE payment_id IN (%s) OR cash_movement_id IN (%s)" % (",".join("?" for _ in selected_payment_ids),",".join("?" for _ in cash_ids)),(*selected_payment_ids,*cash_ids)).fetchall()
+        group_rows=self.db.execute("SELECT DISTINCT g.group_id,g.payment_id,g.plan_hash,g.plan_json FROM plata_credit_payment_groups g JOIN plata_credit_payment_group_payments p ON p.group_id=g.group_id WHERE p.payment_id IN (%s)" % ",".join("?" for _ in selected_payment_ids),selected_payment_ids).fetchall()
         used_legs={r[0] for r in self.db.execute("SELECT cash_movement_id FROM plata_credit_payment_group_legs WHERE cash_movement_id IN (%s)" % ",".join("?" for _ in cash_ids),cash_ids)}
-        exact=next((item for item in legacy if item[0]==payment_id and item[1]==cash_ids[0]),None) if len(cash_ids)==1 else None
+        exact=next((item for item in legacy if item[0]==payment_id and item[1]==cash_ids[0]),None) if len(selected_payment_ids)==1 and len(cash_ids)==1 else None
+        group=group_rows[0] if len(group_rows)==1 else None
         if exact or group:
             stored=json.loads(exact[3] if exact else group[3])
             stored_ids=sorted(c["id"] for c in (stored.get("cash_withdrawals") or [stored.get("cash_withdrawal") or {}]))
-            if stored_ids!=cash_ids:
-                plan["issues"].append("El pago ya tiene un vínculo con otra selección de retiros.")
+            stored_payment_ids=sorted(stored.get("payment_ids") or [stored.get("payment",{}).get("id")])
+            if stored_ids!=cash_ids or stored_payment_ids!=selected_payment_ids:
+                plan["issues"].append("Uno o más pagos ya tienen un vínculo con otra selección de patas.")
                 return plan
-            current=next((item for item in self.payment_overview()["links"] if item.get("payment",{}).get("id")==payment_id),None)
+            current=next((item for item in self.payment_overview()["links"] if set(selected_payment_ids)=={p.get("id") for p in (item.get("payments") or [item.get("payment")]) if p}),None)
             if current and current["status"] == "linked":
                 return stored|dict(status="linked",can_confirm=False,duplicate=True)
             return stored|dict(status="pending",can_confirm=False,duplicate=False,
                 issues=["Uno o más retiros cambiaron desde el vínculo guardado; requiere revisión y conserva su auditoría."])
-        row=self.db.execute("SELECT row_id,document_id,operation_date,posting_date,kind,amount,description,locator,quote FROM plata_credit_rows WHERE row_id=?",(payment_id,)).fetchone()
-        if not row or row[4]!="payment":raise ValueError("Selecciona un pago de tarjeta importado.")
+        rows=[]
+        for selected_id in selected_payment_ids:
+            row=self.db.execute("SELECT row_id,document_id,operation_date,posting_date,kind,amount,description,locator,quote FROM plata_credit_rows WHERE row_id=?",(selected_id,)).fetchone()
+            if not row or row[4]!="payment":raise ValueError("Selecciona solo pagos de tarjeta importados.")
+            rows.append(row)
+        if len({row[1] for row in rows})!=1:
+            raise ValueError("No mezcles pagos de estados de cuenta o cortes distintos.")
         with FinancialBook(self.inbox_path) as book:
             source_records={m["id"]:m for (payload,) in book.db.execute("SELECT plan_json FROM book_batches") for m in json.loads(payload).get("movements",[])}
             book_state=book._state_hash()
         used_cash={item[1] for item in legacy}|used_legs
-        used_payment=bool(legacy or group)
+        used_payment=bool(legacy or group_rows)
         cash=[]; cash_total=Decimal(0)
         for identifier in cash_ids:
             selected=self.store._current().get(identifier)
@@ -470,27 +493,29 @@ class PlataCreditBook:
                 effective_date=movement.effective_date.isoformat(),description=source.get("description",""),category=source.get("category"),
                 evidence=dict(document_id=movement.evidence.document_id,locator=movement.evidence.locator),version=version))
             cash_total+=movement.amount
-        payment=dict(id=row[0],document_id=row[1],operation_date=row[2],posting_date=row[3],unit="MXN",amount=row[5],description=row[6],evidence=dict(document_id=row[1],locator=row[7],quote=row[8]))
-        plan.update(payment=payment,cash_withdrawal=cash[0] if len(cash)==1 else None,cash_withdrawals=cash,
+        payments=[dict(id=row[0],document_id=row[1],operation_date=row[2],posting_date=row[3],unit="MXN",amount=row[5],description=row[6],evidence=dict(document_id=row[1],locator=row[7],quote=row[8])) for row in rows]
+        payment_total=sum((Decimal(item["amount"]) for item in payments),Decimal(0))
+        plan.update(payment=payments[0] if len(payments)==1 else None,payments=payments,payment_ids=selected_payment_ids,
+            payment_total=str(payment_total),cash_withdrawal=cash[0] if len(cash)==1 else None,cash_withdrawals=cash,
             state_hash=_hash([self.db.execute("SELECT account,start,end,opening,closing FROM plata_credit_periods ORDER BY account,start").fetchall(),book_state]))
         if any(self.store._current()[identifier][1].kind!=Kind.WITHDRAWAL
             or self.store._current()[identifier][1].unit!="MXN"
             or source_records[identifier].get("lane")!="debit"
             or source_records[identifier].get("evidence")!=dict(document_id=self.store._current()[identifier][1].evidence.document_id,locator=self.store._current()[identifier][1].evidence.locator)
-            for identifier in cash_ids) or cash_total!=Decimal(row[5]):
-            plan["issues"].append("Incompatible: selecciona retiros bancarios de débito en MXN cuya suma Decimal iguale el pago de tarjeta.")
+            for identifier in cash_ids) or cash_total!=payment_total:
+            plan["issues"].append("Incompatible: selecciona retiros bancarios de débito en MXN cuya suma Decimal iguale los pagos seleccionados de tarjeta.")
         if used_payment or used_cash.intersection(cash_ids):
             plan["issues"].append("Una pata ya está conciliada con otro vínculo y no se puede reutilizar.")
-        if ownership_confirmed is not True:plan["issues"].append("Confirma que reconoces ambas cuentas y las dos evidencias.")
-        if relationship_confirmed is not True:plan["issues"].append("Confirma tras revisar ambos originales que el retiro bancario pagó este movimiento de tarjeta.")
+        if ownership_confirmed is not True:plan["issues"].append("Confirma que reconoces ambas cuentas y todas las evidencias seleccionadas.")
+        if relationship_confirmed is not True:plan["issues"].append("Confirma tras revisar los originales que los retiros pagaron los movimientos seleccionados de tarjeta.")
         if not plan["issues"]:plan.update(status="ready",can_confirm=True)
         plan["plan_hash"]=_hash(plan)
         return plan
 
-    def confirm_payment_link(self,payment_id,cash_movement_id=None,*,cash_movement_ids=None,ownership_confirmed=False,relationship_confirmed=False,plan_hash):
+    def confirm_payment_link(self,payment_id=None,cash_movement_id=None,*,payment_ids=None,cash_movement_ids=None,ownership_confirmed=False,relationship_confirmed=False,plan_hash):
         self.db.execute("BEGIN IMMEDIATE")
         try:
-            plan=self.payment_plan(payment_id,cash_movement_id,cash_movement_ids=cash_movement_ids,ownership_confirmed=ownership_confirmed,relationship_confirmed=relationship_confirmed)
+            plan=self.payment_plan(payment_id,cash_movement_id,payment_ids=payment_ids,cash_movement_ids=cash_movement_ids,ownership_confirmed=ownership_confirmed,relationship_confirmed=relationship_confirmed)
             if plan.get("duplicate"):
                 if plan.get("plan_hash") != plan_hash:
                     raise ValueError("La clave de idempotencia no coincide con el vínculo original.")
@@ -499,11 +524,13 @@ class PlataCreditBook:
             if not plan["can_confirm"] or plan["plan_hash"]!=plan_hash:raise ValueError("El plan o el libro cambió; revisa ambas patas y prepara de nuevo.")
             cash_ids=sorted(c["id"] for c in plan["cash_withdrawals"])
             payload=json.dumps(plan,ensure_ascii=False,sort_keys=True)
-            if len(cash_ids)==1:
-                self.db.execute("INSERT INTO plata_credit_payment_links(payment_id,cash_movement_id,plan_hash,plan_json) VALUES(?,?,?,?)",(payment_id,cash_ids[0],plan_hash,payload))
+            payment_ids=plan["payment_ids"]
+            if len(payment_ids)==1 and len(cash_ids)==1:
+                self.db.execute("INSERT INTO plata_credit_payment_links(payment_id,cash_movement_id,plan_hash,plan_json) VALUES(?,?,?,?)",(payment_ids[0],cash_ids[0],plan_hash,payload))
             else:
-                group_id=_hash([payment_id,cash_ids,plan_hash])
-                self.db.execute("INSERT INTO plata_credit_payment_groups(group_id,payment_id,plan_hash,plan_json) VALUES(?,?,?,?)",(group_id,payment_id,plan_hash,payload))
+                group_id=_hash([payment_ids,cash_ids,plan_hash])
+                self.db.execute("INSERT INTO plata_credit_payment_groups(group_id,payment_id,plan_hash,plan_json) VALUES(?,?,?,?)",(group_id,payment_ids[0],plan_hash,payload))
+                self.db.executemany("INSERT INTO plata_credit_payment_group_payments(group_id,payment_id) VALUES(?,?)",[(group_id,identifier) for identifier in payment_ids])
                 self.db.executemany("INSERT INTO plata_credit_payment_group_legs(group_id,cash_movement_id) VALUES(?,?)",[(group_id,identifier) for identifier in cash_ids])
             self.db.execute("COMMIT")
             return plan|dict(status="linked",can_confirm=False)
