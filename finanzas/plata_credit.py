@@ -254,15 +254,31 @@ class PlataCreditBook:
                 source_lines = source_pages[page - 1].splitlines()
                 if line > len(source_lines) or source_lines[line - 1].strip() != quote:
                     raise ValueError("La cita no coincide íntegramente con la línea indicada del original.")
+                source_row = next((candidate for candidate in source["rows"]
+                    if candidate["page"] == page and candidate["line"] == line), None)
+                if source_row is None:
+                    raise ValueError("La cita no corresponde a una fila de movimiento reconocida en el original.")
+                if (Decimal(source_row["amount"]) != value
+                    or source_row["operation_date"] != op.isoformat()
+                    or source_row["posting_date"] != post.isoformat()
+                    or source_row["description"] != description):
+                    raise ValueError("Importe, fechas o descripción no coinciden con la fila original citada.")
+                if (page, line) in {(item["source_page"], item["source_line"]) for item in prepared}:
+                    raise ValueError("Una misma fila documental no puede reutilizarse en varios movimientos.")
                 if kind in INCREASE: net += value
                 else: net -= value
                 prepared.append(dict(row_id=_hash([identifier, page, line, index, kind, str(value)]),
                     operation_date=op.isoformat(), posting_date=post.isoformat(), kind=kind,
-                    amount=str(value), description=description, locator=f"página {page}, línea {line}", quote=quote))
+                    amount=str(value), description=description, locator=f"página {page}, línea {line}", quote=quote,
+                    source_page=page, source_line=line))
+            source_locators = {(row["page"], row["line"]) for row in source["rows"]}
+            reviewed_locators = {(row["source_page"], row["source_line"]) for row in prepared}
+            if reviewed_locators != source_locators:
+                raise ValueError("El detalle revisado omite o duplica filas de movimiento reconocidas en el original.")
             if net != closing:
                 raise ValueError("Saldo final no concilia con saldo inicial y movimientos revisados.")
             totals = review.get("published_totals") or {}
-            for kind in {row["kind"] for row in prepared}:
+            for kind in {row["kind"] for row in prepared} | set(totals):
                 total = totals.get(kind)
                 if not isinstance(total, dict):
                     raise ValueError("Falta el total publicado y su evidencia para un componente del estado.")
@@ -345,8 +361,10 @@ class PlataCreditBook:
                 purchases=str(sums["purchase"]), cash_advances=str(sums["cash_advance"]), interest=str(sums["interest"]),
                 fees=str(sums["fee"]), taxes=str(sums["tax"]), payments=str(sums["payment"]), refunds=str(sums["refund"]),
                 rewards=str(sums["reward"]), pending_categories=pending))
-        linked=self.db.execute("SELECT COUNT(*) FROM plata_credit_payment_links").fetchone()[0]
-        unlinked=self.db.execute("SELECT COUNT(*) FROM plata_credit_rows WHERE kind='payment' AND row_id NOT IN (SELECT payment_id FROM plata_credit_payment_links)").fetchone()[0]
+        payment_state=self.payment_overview()
+        linked=sum(1 for link in payment_state["links"] if link["status"] == "linked")
+        total_payments=self.db.execute("SELECT COUNT(*) FROM plata_credit_rows WHERE kind='payment'").fetchone()[0]
+        unlinked=total_payments-linked
         return dict(accounts=accounts, documents=self.db.execute("SELECT COUNT(*) FROM plata_credit_batches").fetchone()[0],
             payments_linked=linked,payments_unlinked=unlinked,
             note="Pasivo de tarjeta separado de efectivo, inversiones y patrimonio invertido.")
@@ -370,7 +388,25 @@ class PlataCreditBook:
                     cash.append(dict(id=identifier,account=movement.account,unit=movement.unit,amount=str(movement.amount),
                         effective_date=movement.effective_date.isoformat(),description=record.get("description",""),category=record.get("category"),
                         evidence=dict(document_id=movement.evidence.document_id,locator=movement.evidence.locator),version=version))
-            links=[json.loads(r[0])|dict(status="linked") for r in self.db.execute("SELECT plan_json FROM plata_credit_payment_links ORDER BY created_at,payment_id")]
+            links=[]
+            for (payload,) in self.db.execute("SELECT plan_json FROM plata_credit_payment_links ORDER BY created_at,payment_id"):
+                saved=json.loads(payload)
+                expected=saved.get("cash_withdrawal") or {}
+                actual=next((movement for identifier,(version,movement) in book.store._current().items()
+                    if identifier == expected.get("id")
+                    and (movement.kind == Kind.WITHDRAWAL)
+                    and identifier in records),None)
+                record=records.get(expected.get("id"),{})
+                actual_version=book.store._current().get(expected.get("id"),(None,None))[0]
+                actual_snapshot=(dict(id=expected.get("id"),account=actual.account,unit=actual.unit,amount=str(actual.amount),
+                    effective_date=actual.effective_date.isoformat(),description=record.get("description",""),category=record.get("category"),
+                    evidence=dict(document_id=actual.evidence.document_id,locator=actual.evidence.locator),version=actual_version)
+                    if actual and record.get("evidence")==dict(document_id=actual.evidence.document_id,locator=actual.evidence.locator) else None)
+                fields=("id","account","unit","amount","effective_date","description","category","evidence","version")
+                valid=actual_snapshot is not None and all(actual_snapshot.get(field)==expected.get(field) for field in fields)
+                links.append(saved | dict(status="linked" if valid else "pending",
+                    pending_reason=None if valid else "El retiro bancario cambió o ya no coincide con la evidencia confirmada; revisa el vínculo.",
+                    current_cash_withdrawal=actual_snapshot))
         return dict(payments=payments,cash_withdrawals=cash,links=links,
             note="Selecciona las dos evidencias originales. El vínculo manual no reclasifica ni cambia saldos de efectivo o inversión.")
 
@@ -378,9 +414,17 @@ class PlataCreditBook:
         from .book import FinancialBook
         plan=dict(status="blocked",can_confirm=False,issues=[],ownership_confirmed=ownership_confirmed is True,
             relationship_confirmed=relationship_confirmed is True)
-        linked=self.db.execute("SELECT cash_movement_id,plan_json FROM plata_credit_payment_links WHERE payment_id=? OR cash_movement_id=?",(payment_id,cash_movement_id)).fetchone()
-        if linked and linked[0]==cash_movement_id:
-            return json.loads(linked[1])|dict(status="linked",can_confirm=False,duplicate=True)
+        linked=self.db.execute("SELECT payment_id,cash_movement_id,plan_hash,plan_json FROM plata_credit_payment_links WHERE payment_id=? OR cash_movement_id=?",(payment_id,cash_movement_id)).fetchall()
+        exact=next((item for item in linked if item[0]==payment_id and item[1]==cash_movement_id),None)
+        if exact:
+            saved=json.loads(exact[3])
+            current=next((item for item in self.payment_overview()["links"]
+                if item.get("payment",{}).get("id")==payment_id
+                and item.get("cash_withdrawal",{}).get("id")==cash_movement_id),None)
+            if current and current["status"] == "linked":
+                return saved|dict(status="linked",can_confirm=False,duplicate=True)
+            return saved|dict(status="pending",can_confirm=False,duplicate=False,
+                issues=["El retiro bancario cambió desde el vínculo guardado; requiere revisión y conserva su auditoría."])
         row=self.db.execute("SELECT row_id,document_id,operation_date,posting_date,kind,amount,description,locator,quote FROM plata_credit_rows WHERE row_id=?",(payment_id,)).fetchone()
         selected=self.store._current().get(cash_movement_id) if isinstance(cash_movement_id,str) else None
         if not row or row[4]!="payment":raise ValueError("Selecciona un pago de tarjeta importado.")
@@ -397,8 +441,8 @@ class PlataCreditBook:
             or source.get("evidence")!=dict(document_id=movement.evidence.document_id,locator=movement.evidence.locator)
             or Decimal(row[5])!=movement.amount):
             plan["issues"].append("Incompatible: selecciona un retiro bancario en MXN del mismo importe.")
-        if self.db.execute("SELECT 1 FROM plata_credit_payment_links WHERE payment_id=? OR cash_movement_id=?",(payment_id,cash_movement_id)).fetchone():
-            plan["issues"].append("Una pata ya está conciliada y no se puede reutilizar.")
+        if linked:
+            plan["issues"].append("Una pata ya está conciliada con otro vínculo y no se puede reutilizar.")
         if ownership_confirmed is not True:plan["issues"].append("Confirma que reconoces ambas cuentas y las dos evidencias.")
         if relationship_confirmed is not True:plan["issues"].append("Confirma tras revisar ambos originales que el retiro bancario pagó este movimiento de tarjeta.")
         if not plan["issues"]:plan.update(status="ready",can_confirm=True)
@@ -409,7 +453,11 @@ class PlataCreditBook:
         self.db.execute("BEGIN IMMEDIATE")
         try:
             plan=self.payment_plan(payment_id,cash_movement_id,ownership_confirmed=ownership_confirmed,relationship_confirmed=relationship_confirmed)
-            if plan.get("duplicate"):self.db.execute("COMMIT");return plan
+            if plan.get("duplicate"):
+                if plan.get("plan_hash") != plan_hash:
+                    raise ValueError("La clave de idempotencia no coincide con el vínculo original.")
+                self.db.execute("COMMIT")
+                return plan
             if not plan["can_confirm"] or plan["plan_hash"]!=plan_hash:raise ValueError("El plan o el libro cambió; revisa ambas patas y prepara de nuevo.")
             self.db.execute("INSERT INTO plata_credit_payment_links(payment_id,cash_movement_id,plan_hash,plan_json) VALUES(?,?,?,?)",(payment_id,cash_movement_id,plan_hash,json.dumps(plan,ensure_ascii=False,sort_keys=True)))
             self.db.execute("COMMIT")

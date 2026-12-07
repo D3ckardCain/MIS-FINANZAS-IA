@@ -138,6 +138,49 @@ class PlataCreditTests(unittest.TestCase):
         self.assertFalse(plan["can_confirm"])
         self.assertTrue(any("total publicado" in issue for issue in plan["issues"]))
 
+    def test_row_fields_must_match_cited_source_and_one_line_cannot_be_reused(self):
+        for field,value in (("amount","30.00"),("operation_date","2026-01-09"),("posting_date","2026-01-10"),("description","Compra alterada")):
+            with self.subTest(field=field):
+                review=self.review();review["rows"][0][field]=value
+                plan=self.book.preview(self.doc["id"],revision=1,review=review)
+                self.assertFalse(plan["can_confirm"])
+                self.assertTrue(any("no coinciden" in issue for issue in plan["issues"]))
+        review=self.review();review["rows"].append(dict(review["rows"][0]))
+        plan=self.book.preview(self.doc["id"],revision=1,review=review)
+        self.assertFalse(plan["can_confirm"])
+        self.assertTrue(any("reutilizarse" in issue or "omite o duplica" in issue for issue in plan["issues"]))
+
+    def test_compensating_omitted_interest_and_refund_are_blocked_even_when_balance_matches(self):
+        data=synthetic_pdf(["""Banco Plata
+Estado de cuenta mensual · Tarjeta de Crédito
+Periodo 01 ene 2026 al 31 ene 2026
+Fecha de corte 31 ene 2026
+Fecha límite de pago 10 feb 2026
+Saldo anterior $100.00
+Compras y cargos $60.00
+Pagos y abonos $10.00
+Intereses $20.00
+Devoluciones $20.00
+Saldo actual $150.00
+Fecha Fecha MXN
+01/01/2026 02/01/2026 Compra ficticia $60.00
+03/01/2026 04/01/2026 Pago recibido ficticio $10.00
+05/01/2026 06/01/2026 Interes ordinario $20.00
+07/01/2026 08/01/2026 Devolucion comercio $20.00
+"""])
+        with Inbox(self.path) as inbox: doc=inbox.upload(data,"estado-sintetico.pdf")
+        review=make_review(data)
+        from io import BytesIO
+        from pypdf import PdfReader
+        lines=(PdfReader(BytesIO(data)).pages[0].extract_text(extraction_mode="layout") or "").splitlines()
+        def cite(prefix):
+            return next(dict(page=1,line=i,quote=line.strip()) for i,line in enumerate(lines,1) if line.strip().startswith(prefix))
+        review["published_totals"]["interest"]=dict(amount="20.00",**cite("Intereses"))
+        review["published_totals"]["refund"]=dict(amount="20.00",**cite("Devoluciones"))
+        plan=self.book.preview(doc["id"],revision=1,review=review)
+        self.assertFalse(plan["can_confirm"],plan)
+        self.assertTrue(any("omite o duplica" in issue for issue in plan["issues"]))
+
     def test_row_quote_must_match_page_and_line_and_unknown_stays_blocked(self):
         review = self.review(); review["rows"][0]["quote"] = "línea distinta"
         plan = self.book.preview(self.doc["id"], revision=1, review=review)
@@ -200,8 +243,10 @@ class PlataCreditTests(unittest.TestCase):
         self.assertEqual(confirmed["status"],"linked")
         self.assertEqual(self.book.store.load_ledger().balances(),before_cash)
         self.assertEqual(self.book.payment_overview()["links"][0]["payment"]["evidence"]["quote"],self.review()["rows"][1]["quote"])
-        duplicate=self.book.confirm_payment_link(payment_id,cash.id,ownership_confirmed=True,plan_hash="stale-retry")
+        duplicate=self.book.confirm_payment_link(payment_id,cash.id,ownership_confirmed=True,relationship_confirmed=True,plan_hash=confirmed["plan_hash"])
         self.assertTrue(duplicate["duplicate"])
+        with self.assertRaisesRegex(ValueError,"idempotencia"):
+            self.book.confirm_payment_link(payment_id,cash.id,ownership_confirmed=True,relationship_confirmed=True,plan_hash="stale-retry")
         self.assertEqual(self.book.summary()["payments_linked"],1)
 
     def test_payment_link_rollback_is_atomic_and_retryable(self):
@@ -224,6 +269,34 @@ class PlataCreditTests(unittest.TestCase):
         self.book.confirm_payment_link(payment_id,other.id,ownership_confirmed=True,relationship_confirmed=True,plan_hash=plan["plan_hash"])
         another=self.cash_withdrawal("10.00")
         self.assertFalse(self.book.payment_plan(payment_id,another.id,ownership_confirmed=True,relationship_confirmed=True)["can_confirm"])
+
+    def test_reused_cash_leg_is_rejected_not_reported_as_duplicate(self):
+        payment_id=self.import_credit_payment();cash=self.cash_withdrawal()
+        plan=self.book.payment_plan(payment_id,cash.id,ownership_confirmed=True,relationship_confirmed=True)
+        self.book.confirm_payment_link(payment_id,cash.id,ownership_confirmed=True,relationship_confirmed=True,plan_hash=plan["plan_hash"])
+        other_payment="synthetic-other-card-payment"
+        source=self.book.db.execute("SELECT document_id,operation_date,posting_date,amount,description,locator,quote FROM plata_credit_rows WHERE row_id=?",(payment_id,)).fetchone()
+        self.book.db.execute("INSERT INTO plata_credit_rows(row_id,document_id,operation_date,posting_date,kind,amount,description,locator,quote) VALUES(?,?,?,?,?,?,?,?,?)",
+            (other_payment,source[0],source[1],source[2],"payment",source[3],source[4],source[5],source[6]))
+        blocked=self.book.payment_plan(other_payment,cash.id,ownership_confirmed=True,relationship_confirmed=True)
+        self.assertFalse(blocked["can_confirm"])
+        self.assertFalse(blocked.get("duplicate",False))
+        with self.assertRaises(ValueError):
+            self.book.confirm_payment_link(other_payment,cash.id,ownership_confirmed=True,relationship_confirmed=True,plan_hash=blocked["plan_hash"])
+
+    def test_changed_linked_withdrawal_is_pending_and_not_counted_reconciled(self):
+        payment_id=self.import_credit_payment();cash=self.cash_withdrawal()
+        plan=self.book.payment_plan(payment_id,cash.id,ownership_confirmed=True,relationship_confirmed=True)
+        self.book.confirm_payment_link(payment_id,cash.id,ownership_confirmed=True,relationship_confirmed=True,plan_hash=plan["plan_hash"])
+        replacement=Movement(cash.id,cash.account,"MXN",date(2026,2,self.cash_counter),Kind.WITHDRAWAL,Decimal("20.00"),cash.evidence,Origin.UNKNOWN)
+        version=self.book.store._current()[cash.id][0]
+        self.book.store.record_many([replacement],corrections={cash.id:(version,"fixture change tests stale link")})
+        overview=self.book.payment_overview()
+        self.assertEqual(overview["links"][0]["status"],"pending")
+        self.assertEqual(self.book.summary()["payments_linked"],0)
+        self.assertEqual(self.book.summary()["payments_unlinked"],1)
+        with self.assertRaisesRegex(ValueError,"cambió"):
+            self.book.confirm_payment_link(payment_id,cash.id,ownership_confirmed=True,relationship_confirmed=True,plan_hash=plan["plan_hash"])
 
     def test_changed_cash_book_invalidates_prepared_payment_link(self):
         payment_id=self.import_credit_payment();cash=self.cash_withdrawal()

@@ -357,7 +357,15 @@ function invalidatePlataPaymentPlan(){plataPaymentVersion++;plataPaymentPlan=nul
 async function renderPlataCreditPaymentLinks(){
  const host=$('plata-credit-payment-form'),planHost=$('plata-credit-payment-plan');host.replaceChildren();planHost.hidden=true;plataPaymentPlan=null;plataPaymentSnapshot=null;
  const data=await api('/api/plata-credit/payments');
- if(!data.payments.length){host.append(el('p','No hay pagos de tarjeta importados pendientes de vincular.','muted'));return;}
+ for(const link of data.links||[]){
+   const section=el('section',undefined,'alert'),title=link.status==='linked'?'Pago vinculado y vigente':'Vínculo pendiente de revisar';
+   section.append(el('h4',title));
+   if(link.pending_reason)section.append(el('p',link.pending_reason));
+   renderObject({payment:link.payment,cash_withdrawal:link.cash_withdrawal,status:link.status,plan_hash:link.plan_hash},section);
+   for(const [label,documentId] of [['Abrir estado de tarjeta',link.payment?.document_id],['Abrir estado bancario',link.cash_withdrawal?.evidence?.document_id]])if(documentId){const open=el('button',label,'secondary');open.type='button';open.onclick=()=>run(()=>openDocument(documentId));section.append(open);}
+   host.append(section);
+ }
+ if(!data.payments.length){host.append(el('p',data.links?.length?'No hay pagos nuevos para vincular.':'No hay pagos de tarjeta importados pendientes de vincular.','muted'));return;}
  const paymentLabel=p=>`${p.posting_date} · ${p.amount} MXN · ${p.description} · ${p.evidence.locator}`;
  const cashLabel=c=>`${c.effective_date} · ${c.amount} ${c.unit} · ${c.account} · ${c.description} · ${c.evidence.locator}`;
  const paymentSelect=document.createElement('select');paymentSelect.setAttribute('aria-label','Pago de tarjeta');paymentSelect.append(new Option('Selecciona un pago de tarjeta',''));for(const p of data.payments)paymentSelect.append(new Option(paymentLabel(p),p.id));

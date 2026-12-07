@@ -20,7 +20,9 @@ Las imágenes pasan por OCR local y conservan su hash, páginas, líneas y confi
 
 Después de importar el estado, el control **Pagos desde cuentas bancarias** permite seleccionar manualmente un movimiento de pago de tarjeta y un retiro MXN de una cuenta operativa confirmada. Se requieren importe exacto, citas conservadas de ambos documentos, confirmación de cuentas propias y una declaración expresa de que el retiro seleccionado pagó ese movimiento. Las fechas pueden diferir; no se emparejan automáticamente por fecha, importe ni descripción.
 
-El vínculo conserva ambos identificadores, fechas, cuentas y evidencias para auditoría. No modifica el saldo bancario, el pasivo, el origen del retiro ni el principal global. Un pago partido en varios retiros, una moneda distinta, una diferencia de importes o una contraparte que no se pueda acreditar se queda pendiente. Cada pata solo se puede usar una vez; la revisión se invalida si cambia la selección o el libro.
+El vínculo conserva ambos identificadores, fechas, cuentas y evidencias para auditoría. No modifica el saldo bancario, el pasivo, el origen del retiro ni el principal global. Un pago partido en varios retiros, una moneda distinta, una diferencia de importes o una contraparte que no se pueda acreditar se queda pendiente. Cada pata solo se puede usar una vez; la revisión se invalida si cambia la selección o el libro. La interfaz también conserva visibles los vínculos anteriores. Si el retiro se corrige después, el enlace pasa a pendiente y deja de contarse como conciliado; su plan original queda en auditoría para revisión.
+
+Cada movimiento debe coincidir con importe, fechas y descripción de su fila citada, y una fila documental solo puede usarse una vez. Las filas reconocidas por el lector deben aparecer todas en la revisión, incluso si dos conceptos se compensan y el saldo final cuadra. Los totales publicados adicionales también se cotejan; una omisión o una cita reutilizada bloquea la confirmación.
 
 ## Alcance actual
 
