@@ -210,12 +210,13 @@ Fecha Fecha MXN
         self.book.db.execute("DROP TRIGGER reject_credit_row")
         self.assertFalse(self.book.confirm(self.doc["id"], revision=1, plan_hash=plan["plan_hash"], review=review)["duplicate"])
 
-    def cash_withdrawal(self, amount="10.00", description="Pago tarjeta de crédito"):
+    def cash_withdrawal(self, amount="10.00", description="Pago tarjeta de crédito", unit="MXN"):
         self.cash_counter+=1
         source=b"fixture bancario ficticio"+str(self.cash_counter).encode()
         identifier=self.book.store.register_document(source,"plata",date(2026,1,1),date(2026,2,28))
         self.book.store.review_document(identifier,"approved","fixture local")
-        movement=Movement(movement_id("plata","plata:debit:synthetic","cash-payment-"+str(self.cash_counter)),"plata:debit:synthetic","MXN",
+        account="plata:debit:synthetic-"+unit.lower()
+        movement=Movement(movement_id("plata",account,"cash-payment-"+str(self.cash_counter)),account,unit,
             date(2026,2,self.cash_counter),Kind.WITHDRAWAL,Decimal(amount),Evidence(identifier,"página 1, línea 7"),Origin.UNKNOWN)
         self.book.store.record_many([movement])
         record=dict(id=movement.id,kind=movement.kind.value,account=movement.account,unit=movement.unit,amount=str(movement.amount),
@@ -248,6 +249,94 @@ Fecha Fecha MXN
         with self.assertRaisesRegex(ValueError,"idempotencia"):
             self.book.confirm_payment_link(payment_id,cash.id,ownership_confirmed=True,relationship_confirmed=True,plan_hash="stale-retry")
         self.assertEqual(self.book.summary()["payments_linked"],1)
+
+    def test_partial_bank_withdrawals_group_exactly_one_card_payment_atomically(self):
+        payment_id=self.import_credit_payment()
+        first=self.cash_withdrawal("4.25","Pago parcial ficticio 1")
+        second=self.cash_withdrawal("5.75","Pago parcial ficticio 2")
+        before=self.book.store.load_ledger().balances()
+        plan=self.book.payment_plan(payment_id,cash_movement_ids=[second.id,first.id],
+            ownership_confirmed=True,relationship_confirmed=True)
+        self.assertTrue(plan["can_confirm"],plan["issues"])
+        self.assertEqual({item["amount"] for item in plan["cash_withdrawals"]},{"4.25","5.75"})
+        confirmed=self.book.confirm_payment_link(payment_id,cash_movement_ids=[first.id,second.id],
+            ownership_confirmed=True,relationship_confirmed=True,plan_hash=plan["plan_hash"])
+        self.assertEqual(confirmed["status"],"linked")
+        self.assertEqual(self.book.store.load_ledger().balances(),before)
+        overview=self.book.payment_overview()
+        self.assertEqual(len(overview["links"]),1)
+        self.assertEqual(overview["links"][0]["status"],"linked")
+        self.assertEqual(len(overview["links"][0]["current_cash_withdrawals"]),2)
+        self.assertEqual(overview["cash_withdrawals"],[])
+        self.assertEqual(self.book.summary()["payments_linked"],1)
+        self.assertEqual(self.book.summary()["payments_unlinked"],0)
+        retry=self.book.confirm_payment_link(payment_id,cash_movement_ids=[first.id,second.id],
+            ownership_confirmed=True,relationship_confirmed=True,plan_hash=plan["plan_hash"])
+        self.assertTrue(retry["duplicate"])
+        self.assertEqual(self.book.db.execute("SELECT COUNT(*) FROM plata_credit_payment_group_legs").fetchone()[0],2)
+
+    def test_partial_group_rejects_wrong_sum_duplicate_or_reused_legs(self):
+        payment_id=self.import_credit_payment()
+        first=self.cash_withdrawal("4.00")
+        second=self.cash_withdrawal("5.99")
+        wrong=self.book.payment_plan(payment_id,cash_movement_ids=[first.id,second.id],
+            ownership_confirmed=True,relationship_confirmed=True)
+        self.assertFalse(wrong["can_confirm"])
+        with self.assertRaisesRegex(ValueError,"lista válida|distintos"):
+            self.book.payment_plan(payment_id,cash_movement_ids=[first.id,first.id],
+                ownership_confirmed=True,relationship_confirmed=True)
+        second=self.cash_withdrawal("6.00")
+        plan=self.book.payment_plan(payment_id,cash_movement_ids=[first.id,second.id],
+            ownership_confirmed=True,relationship_confirmed=True)
+        self.assertTrue(plan["can_confirm"],plan["issues"])
+        self.book.confirm_payment_link(payment_id,cash_movement_ids=[first.id,second.id],
+            ownership_confirmed=True,relationship_confirmed=True,plan_hash=plan["plan_hash"])
+        another_payment="synthetic-other-card-payment"
+        source=self.book.db.execute("SELECT document_id,operation_date,posting_date,amount,description,locator,quote FROM plata_credit_rows WHERE row_id=?",(payment_id,)).fetchone()
+        self.book.db.execute("INSERT INTO plata_credit_rows(row_id,document_id,operation_date,posting_date,kind,amount,description,locator,quote) VALUES(?,?,?,?,?,?,?,?,?)",
+            (another_payment,source[0],source[1],source[2],"payment",source[3],source[4],source[5],source[6]))
+        reused=self.book.payment_plan(another_payment,cash_movement_ids=[first.id,second.id],
+            ownership_confirmed=True,relationship_confirmed=True)
+        self.assertFalse(reused["can_confirm"])
+        self.assertFalse(reused.get("duplicate",False))
+
+    def test_partial_group_rejects_foreign_unit_and_more_than_ten_legs(self):
+        payment_id=self.import_credit_payment()
+        first=self.cash_withdrawal("4.00")
+        second=self.cash_withdrawal("6.00",unit="USD")
+        blocked=self.book.payment_plan(payment_id,cash_movement_ids=[first.id,second.id],
+            ownership_confirmed=True,relationship_confirmed=True)
+        self.assertFalse(blocked["can_confirm"])
+        self.assertIn("suma Decimal",blocked["issues"][0])
+        with self.assertRaisesRegex(ValueError,"diez retiros"):
+            self.book.payment_plan(payment_id,cash_movement_ids=[f"fake-{n}" for n in range(11)],
+                ownership_confirmed=True,relationship_confirmed=True)
+
+    def test_partial_group_rolls_back_all_legs_and_correction_invalidates_whole_link(self):
+        payment_id=self.import_credit_payment()
+        first=self.cash_withdrawal("4.00")
+        second=self.cash_withdrawal("6.00")
+        plan=self.book.payment_plan(payment_id,cash_movement_ids=[first.id,second.id],
+            ownership_confirmed=True,relationship_confirmed=True)
+        self.book.db.execute("CREATE TRIGGER reject_payment_group_leg BEFORE INSERT ON plata_credit_payment_group_legs BEGIN SELECT RAISE(ABORT,'synthetic rollback'); END")
+        with self.assertRaises(Exception):
+            self.book.confirm_payment_link(payment_id,cash_movement_ids=[first.id,second.id],
+                ownership_confirmed=True,relationship_confirmed=True,plan_hash=plan["plan_hash"])
+        self.assertEqual(self.book.db.execute("SELECT COUNT(*) FROM plata_credit_payment_groups").fetchone()[0],0)
+        self.assertEqual(self.book.db.execute("SELECT COUNT(*) FROM plata_credit_payment_group_legs").fetchone()[0],0)
+        self.assertEqual(self.book.summary()["payments_linked"],0)
+        self.book.db.execute("DROP TRIGGER reject_payment_group_leg")
+        self.book.confirm_payment_link(payment_id,cash_movement_ids=[first.id,second.id],
+            ownership_confirmed=True,relationship_confirmed=True,plan_hash=plan["plan_hash"])
+        version=self.book.store._current()[second.id][0]
+        replacement=Movement(second.id,second.account,"MXN",second.effective_date,Kind.WITHDRAWAL,
+            Decimal("5.00"),second.evidence,Origin.UNKNOWN)
+        self.book.store.record_many([replacement],corrections={second.id:(version,"fixture actualiza un pago parcial")})
+        overview=self.book.payment_overview()
+        self.assertEqual(overview["links"][0]["status"],"pending")
+        self.assertEqual(sum(item is not None for item in overview["links"][0]["current_cash_withdrawals"]),1)
+        self.assertEqual(self.book.summary()["payments_linked"],0)
+        self.assertEqual(self.book.summary()["payments_unlinked"],1)
 
     def test_payment_link_rollback_is_atomic_and_retryable(self):
         payment_id=self.import_credit_payment();cash=self.cash_withdrawal()
@@ -321,6 +410,35 @@ class PlataCreditHttpTests(unittest.TestCase):
         self.assertEqual(self.request('/api/book')['movements'],0)
         payments=self.request('/api/plata-credit/payments')
         self.assertEqual(len(payments['payments']),1);self.assertEqual(payments['cash_withdrawals'],[])
+
+    def test_http_payment_link_accepts_explicit_split_withdrawals(self):
+        source=content();doc=self.request('/api/upload',source,raw=True);review=make_review(source)
+        plan=self.request('/api/documents/'+doc['id']+'/credit-plan',dict(revision=1,credit_review=review))
+        self.request('/api/documents/'+doc['id']+'/credit-confirm',dict(revision=1,plan_hash=plan['plan_hash'],credit_review=review))
+        payment_id=self.request('/api/plata-credit/payments')['payments'][0]['id']
+        path=Path(self.tmp.name)/'inbox.db';cash_ids=[]
+        with FinancialBook(path) as book:
+            for index,amount in enumerate(('4.25','5.75'),1):
+                original=synthetic_pdf([f'Banco Plata\nPeriodo feb 2026\nPago parcial ficticio {index} $' + amount])
+                identifier=book.store.register_document(original,'plata',date(2026,2,1),date(2026,2,28))
+                book.store.review_document(identifier,'approved','fixture local')
+                movement=Movement(movement_id('plata','plata:debit:http-fixture','split-'+str(index)),'plata:debit:http-fixture',
+                    'MXN',date(2026,2,index),Kind.WITHDRAWAL,Decimal(amount),Evidence(identifier,f'página 1, línea {index+2}'),Origin.UNKNOWN)
+                book.store.record_many([movement])
+                record=dict(id=movement.id,kind=movement.kind.value,account=movement.account,unit=movement.unit,amount=amount,
+                    effective_date=movement.effective_date.isoformat(),lane='debit',description=f'Pago parcial ficticio {index}',category='payment',
+                    evidence=dict(document_id=identifier,locator=f'página 1, línea {index+2}'))
+                book.db.execute('INSERT INTO book_batches(document_id,source_revision,plan_hash,plan_json) VALUES(?,?,?,?)',
+                    (identifier,1,'synthetic-'+str(index),json.dumps(dict(movements=[record]))))
+                cash_ids.append(movement.id)
+        prepared=self.request('/api/plata-credit/payment-plan',dict(payment_id=payment_id,
+            cash_movement_ids=cash_ids,ownership_confirmed=True,relationship_confirmed=True))
+        self.assertTrue(prepared['can_confirm'],prepared['issues'])
+        confirmed=self.request('/api/plata-credit/payment-confirm',dict(payment_id=payment_id,
+            cash_movement_ids=cash_ids,ownership_confirmed=True,
+            relationship_confirmed=True,plan_hash=prepared['plan_hash']))
+        self.assertEqual(confirmed['status'],'linked')
+        self.assertEqual(len(self.request('/api/plata-credit/payments')['links'][0]['cash_withdrawals']),2)
 
 
 if __name__ == "__main__": unittest.main()
