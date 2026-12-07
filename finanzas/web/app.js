@@ -1,6 +1,6 @@
 'use strict';
 const $ = id => document.getElementById(id);
-let state, current, financialPlan, financialPassword = null, selected = null, lane = 'debit', busy = false, heyReinvestmentSelectionVersion = 0, financialPlanSelectionVersion = 0, supertasasReinvestmentSelectionVersion = 0, financialPlanSuperTasasSelectionVersion = 0, fondeadoraInvestmentReview = null, fondeadoraReviewSnapshot = null, fondeadoraReviewVersion = 0;
+let state, current, financialPlan, financialPassword = null, selected = null, lane = 'debit', busy = false, heyReinvestmentSelectionVersion = 0, financialPlanSelectionVersion = 0, supertasasReinvestmentSelectionVersion = 0, financialPlanSuperTasasSelectionVersion = 0, fondeadoraInvestmentReview = null, fondeadoraReviewSnapshot = null, fondeadoraReviewVersion = 0, plataCreditReviewSnapshot = null, plataCreditReviewVersion = 0, plataPaymentPlan = null, plataPaymentSnapshot = null, plataPaymentVersion = 0;
 const labels = {
   nu_summary_observation:'Resumen global Nu observado',nu_changes_observation:'Cambios documentales por Cajita',nu_freeze_observations:'Congelamientos y liberaciones observados',
   cajitas_aggregate:'Cajitas · agregado',cajita:'Cajita',collateral:'Crédito con garantía',guarantee:'Garantía',
@@ -12,6 +12,9 @@ const labels = {
   period_movement_count:'Movimientos del período',
   linked:'Vínculo propio confirmado',needs_review:'Revisión del vínculo necesaria',reviewed_origin_count:'Orígenes propios conciliados',
   summary:'Resumen publicado', rows:'Movimientos', entries:'Registros', observations:'Evidencia extraída',
+  opening_balance:'Saldo anterior de la tarjeta',closing_balance:'Saldo final de la tarjeta',liability:'Deuda al último corte',
+  period_start:'Inicio del período',period_end:'Fin del período',operation_date:'Fecha de operación',posting_date:'Fecha de aplicación',
+  description:'Descripción',quote:'Cita literal',published_totals:'Totales publicados',source_rows:'Filas candidatas del lector',
   products:'Productos por cuenta',
   initial:'Saldo inicial', final:'Saldo final', deposits:'Depósitos', withdrawals:'Retiros',
   deposits_and_income:'Depósitos y rendimientos', gross_income_reported:'Interés bruto publicado',
@@ -150,11 +153,11 @@ async function api(path, body, raw = false) {
 async function run(action) {
   if (busy) return;
   busy = true;
-  for (const id of ['choose','first-upload','reprocess','review','save-category','prepare','confirm','book-refresh']) $(id).disabled = true;
+  for (const id of ['choose','first-upload','reprocess','review','save-category','prepare','confirm','book-refresh','prepare-plata-credit']) $(id).disabled = true;
   try { await action(); } catch (error) { message(error.message); $('notice').scrollIntoView({block:'center'}); }
   finally {
     busy = false;
-    for (const id of ['choose','first-upload','reprocess','review','save-category','prepare','book-refresh']) $(id).disabled = false;
+    for (const id of ['choose','first-upload','reprocess','review','save-category','prepare','book-refresh','prepare-plata-credit']) $(id).disabled = false;
     $('confirm').disabled = !financialPlan?.can_confirm;
   }
 }
@@ -254,12 +257,15 @@ function renderArray(data, container) {
   }draw();
 }
 function renderView() {
-  for(const view of ['debit','investments']) $('tab-'+view).setAttribute('aria-selected',String(lane===view));
+  const creditDocument=!!current.result.credit_statement;
+  $('tab-credit').hidden=!creditDocument;$('tab-debit').hidden=creditDocument;$('tab-investments').hidden=creditDocument;
+  for(const view of ['debit','investments','credit']) $('tab-'+view).setAttribute('aria-selected',String(lane===view));
   $('view').replaceChildren();$('alerts').replaceChildren();
   const result=current.result, view=result.views[lane];
   const fondeadoraVault=result.institution==='fondeadora' && lane==='investments';
+  $('plata-credit-control').hidden=!creditDocument;
   $('fondeadora-vault-control').hidden=!fondeadoraVault;
-  $('prepare').hidden=fondeadoraVault;
+  $('prepare').hidden=fondeadoraVault||creditDocument;
   const issues=[...result.issues,...(view?.issues||[])];
   if(issues.length) {
     const alert=el('div',undefined,'alert');alert.append(el('strong','Revisión necesaria'));const ul=el('ul');
@@ -279,10 +285,11 @@ async function openDocument(id) {
   current=await api('/api/documents/'+id);
   heyReinvestmentSelectionVersion++;financialPlanSelectionVersion=heyReinvestmentSelectionVersion;supertasasReinvestmentSelectionVersion++;financialPlanSuperTasasSelectionVersion=supertasasReinvestmentSelectionVersion;
   const result=current.result;
-  if(['bingx','pionex'].includes(result.institution))lane='investments';
+  if(result.credit_statement)lane='credit';else if(['bingx','pionex'].includes(result.institution))lane='investments';else lane='debit';
   $('crypto').hidden=true;$('crypto-nav').classList.remove('selected');
   $('overview').hidden=true;$('book').hidden=true;$('detail').hidden=false;$('notice').textContent='';
   financialPlan=null;financialPassword=null;fondeadoraInvestmentReview=null;fondeadoraReviewSnapshot=null;fondeadoraReviewVersion++;
+  plataCreditReviewSnapshot=null;plataCreditReviewVersion++;
   $('financial-plan').hidden=true;$('confirm').hidden=true;$('confirm').disabled=true;
   $('crumb').textContent=name(result.institution);$('detail-institution').textContent=name(result.institution)+(result.portfolio_unit?' · '+result.portfolio_unit:'');
   $('detail-name').textContent=current.filename;
@@ -303,16 +310,74 @@ async function openDocument(id) {
   $('review-state').textContent=current.review==='reviewed'?'Documento marcado como revisado':'Revisión documental pendiente';
   $('review').textContent=current.review==='reviewed'?'Devolver a pendientes':'Marcar como revisado';
   renderView();
+  buildPlataCreditForm();
   buildFondeadoraVaultForm();
   const isCrypto=(['bingx','pionex','wallet'].includes(result.institution)||(!result.institution&&result.format==='image'&&!result.candidates?.length))&&result.format==='image';
   $('financial-import').hidden=isCrypto;$('crypto-review').hidden=!isCrypto;
   if(isCrypto)await showCryptoReview();
-  if(result.institution==='fondeadora' && (result.format==='pdf'||result.format==='image')) {
+  if(result.credit_statement && (result.format==='pdf'||result.format==='image')) {
+    const review=readPlataCreditReview();
+    const plan=await api('/api/documents/'+id+'/credit-plan',{revision:current.revision,credit_review:review});
+    showPlataCreditPlan(plan);
+    await renderPlataCreditPaymentLinks();
+  } else if(result.institution==='fondeadora' && (result.format==='pdf'||result.format==='image')) {
     const audit=await api('/api/documents/'+id+'/confirmed');
     if(audit.audit_only)showPlan(audit);
     else if(lane==='investments')await requestFinancialPlan(id,current.revision,{revision:current.revision,fondeadora_investment_review:{intent:'investment_statement'}});
     else if(result.format==='pdf')await requestFinancialPlan(id,current.revision);
   } else if(['openbank','mifel','bancoppel','didi','plata','supertasas','hey','kapital','doopla','fintual','yotepresto','cetesdirecto','nu'].includes(result.institution) && (result.format==='pdf'||(result.institution==='bancoppel'&&result.format==='image')))await requestFinancialPlan(id,current.revision);
+}
+const plataCreditKinds=[['purchase','Compras'],['cash_advance','Disposiciones'],['interest','Intereses'],['fee','Comisiones'],['tax','Impuestos / IVA'],['payment','Pagos'],['refund','Devoluciones'],['reward','Cashback / recompensas'],['other_credit','Otros abonos'],['other_charge','Otros cargos']];
+function buildPlataCreditForm() {
+  const host=$('plata-credit-form');host.replaceChildren();if(!current?.result?.credit_statement)return;
+  const field=(parent,title,key,type='text')=>{const labelNode=el('label',title),input=el(type==='textarea'?'textarea':'input');if(type!=='textarea')input.type=type;input.dataset.field=key;input.setAttribute('aria-label',title);labelNode.append(input);parent.append(labelNode);return input;};
+  const citation=(parent,title,prefix)=>{const group=el('fieldset'),legend=el('legend',title+' · evidencia exacta');group.append(legend);field(group,'Importe Decimal',prefix+'.amount');field(group,'Cita literal',''+prefix+'.quote','textarea');field(group,'Localizador · página N, línea M',prefix+'.locator');parent.append(group);};
+  const balances=el('div',undefined,'vault-form');citation(balances,'Saldo anterior','opening_evidence');citation(balances,'Saldo final','closing_evidence');host.append(balances);
+  const currency=el('fieldset'),currencyLegend=el('legend','Moneda publicada de la columna de cargos / saldo');currency.append(currencyLegend);const unitLabel=el('label','Unidad revisada'),unit=document.createElement('select');unit.dataset.field='unit';unit.setAttribute('aria-label','Unidad publicada en el estado');for(const [code,title] of [['','Selecciona una unidad'],['MXN','MXN · pesos mexicanos'],['other','Otra moneda / pendiente']])unit.append(new Option(title,code));unitLabel.append(unit);currency.append(unitLabel);field(currency,'Cita literal que identifica la columna MXN','currency_evidence.quote','textarea');field(currency,'Localizador · página N, línea M','currency_evidence.locator');host.append(currency);
+  const totals=el('details',undefined,'data-section');totals.append(el('summary','Totales publicados por concepto'));const totalFields=el('div',undefined,'vault-form');for(const [kind,title] of plataCreditKinds)citation(totalFields,title,'totals.'+kind);totals.append(totalFields);host.append(totals);
+  const rows=el('div',undefined,'vault-rows');
+  const addRow=(preset={})=>{const box=el('fieldset',undefined,'vault-row');box.dataset.creditRow='true';box.append(el('legend','Movimiento de tarjeta'));const kindLabel=el('label','Concepto'),select=el('select');select.dataset.field='kind';select.setAttribute('aria-label','Concepto del movimiento');const unset=el('option','Selecciona el concepto antes de confirmar');unset.value='';select.append(unset);for(const [kind,title] of plataCreditKinds){const option=el('option',title);option.value=kind;select.append(option);}kindLabel.append(select);box.append(kindLabel);field(box,'Fecha de operación','operation_date','date');field(box,'Fecha de aplicación / facturación','posting_date','date');field(box,'Importe Decimal','amount');field(box,'Descripción del movimiento','description');field(box,'Cita literal de la fila','quote','textarea');field(box,'Localizador · página N, línea M','locator');const remove=el('button','Quitar fila','secondary');remove.type='button';remove.onclick=()=>{box.remove();invalidatePlataCreditReview();};box.append(remove);for(const [key,value] of Object.entries(preset)){const input=box.querySelector(`[data-field="${key}"]`);if(input)input.value=String(value);}rows.append(box);};
+  for(const row of current.result.views.credit?.data?.rows||[])addRow({kind:row.kind,operation_date:row.operation_date,posting_date:row.posting_date,amount:row.amount,description:row.description,quote:row.quote,locator:`página ${row.page}, línea ${row.line}`});
+  if(!rows.children.length)addRow();host.append(rows);const add=el('button','＋ Añadir movimiento');add.type='button';add.onclick=()=>{addRow();invalidatePlataCreditReview();};host.append(add);
+  const attest=el('div',undefined,'vault-form');for(const [key,title] of [['ownership_confirmed','Confirmo que la tarjeta es de una cuenta propia'],['complete_review','Revisé todas las páginas e incluí todas las filas']]){const labelNode=el('label',title,'vault-attestation'),check=el('input');check.type='checkbox';check.dataset.field=key;labelNode.prepend(check);attest.append(labelNode);}host.append(attest);
+  host.oninput=()=>invalidatePlataCreditReview();host.onchange=()=>invalidatePlataCreditReview();
+}
+function creditCitation(key) {const host=$('plata-credit-form'),read=name=>host.querySelector(`[data-field="${name}"]`)?.value.trim()||'',match=read(key+'.locator').match(/(?:p[aá]gina\s*)?(\d+)\s*,?\s*(?:l[ií]nea\s*)?(\d+)/i);return {amount:read(key+'.amount'),quote:read(key+'.quote'),page:match?Number(match[1]):0,line:match?Number(match[2]):0};}
+function readPlataCreditReview() {
+ const host=$('plata-credit-form'),rows=[];
+ for(const box of host.querySelectorAll('[data-credit-row="true"]')){const get=k=>box.querySelector(`[data-field="${k}"]`)?.value.trim()||'',loc=get('locator').match(/(?:p[aá]gina\s*)?(\d+)\s*,?\s*(?:l[ií]nea\s*)?(\d+)/i);rows.push({kind:get('kind'),operation_date:get('operation_date'),posting_date:get('posting_date'),amount:get('amount'),description:get('description'),quote:get('quote'),page:loc?Number(loc[1]):0,line:loc?Number(loc[2]):0});}
+ const published_totals={};for(const [kind] of plataCreditKinds){const total=creditCitation('totals.'+kind);if(total.amount||total.quote||total.page)published_totals[kind]=total;}
+ const ownership_confirmed=!!host.querySelector('[data-field="ownership_confirmed"]')?.checked,complete_review=!!host.querySelector('[data-field="complete_review"]')?.checked,location=key=>{const quote=host.querySelector(`[data-field="${key}.quote"]`)?.value.trim()||'',locator=host.querySelector(`[data-field="${key}.locator"]`)?.value.trim()||'',match=locator.match(/(?:p[aá]gina\s*)?(\d+)\s*,?\s*(?:l[ií]nea\s*)?(\d+)/i);return {quote,page:match?Number(match[1]):0,line:match?Number(match[2]):0};};
+ const opening=creditCitation('opening_evidence'),closing=creditCitation('closing_evidence'),unit=host.querySelector('[data-field="unit"]')?.value||'';return {intent:'plata_credit_statement',unit,currency_evidence:location('currency_evidence'),opening_balance:opening.amount,opening_evidence:opening,closing_balance:closing.amount,closing_evidence:closing,published_totals,rows,ownership_confirmed,complete_review};
+}
+function invalidatePlataCreditReview() {plataCreditReviewVersion++;plataCreditReviewSnapshot=null;if(financialPlan?.product==='Plata Crédito'){financialPlan=null;$('confirm').hidden=true;$('confirm').disabled=true;message('Cambió la revisión de Plata Crédito. Prepara el plan otra vez antes de confirmar.');}}
+function showPlataCreditPlan(plan) {financialPlan=plan;const panel=$('financial-plan');panel.hidden=false;panel.replaceChildren();panel.append(el('h2',plan.status==='imported'?'Tarjeta importada':plan.can_confirm?'Revisión lista para confirmar':'Revisión de tarjeta pendiente'));if(plan.issues?.length){const alert=el('div',undefined,'alert'),list=el('ul');for(const issue of plan.issues)list.append(el('li',issue));alert.append(list);panel.append(alert);}renderObject({period_start:plan.period_start,period_end:plan.period_end,opening_balance:plan.opening_balance,closing_balance:plan.closing_balance,movements:plan.movements},panel);$('confirm').hidden=!plan.can_confirm;$('confirm').disabled=!plan.can_confirm;}
+async function preparePlataCredit() {const id=current.id,revision=current.revision,version=plataCreditReviewVersion,review=readPlataCreditReview(),snapshot=JSON.stringify(review),plan=await api('/api/documents/'+id+'/credit-plan',{revision,credit_review:review});if(current?.id!==id||current?.revision!==revision||version!==plataCreditReviewVersion||snapshot!==JSON.stringify(readPlataCreditReview())){message('La revisión cambió durante la petición; se descartó la respuesta obsoleta.');return;}plataCreditReviewSnapshot=snapshot;showPlataCreditPlan(plan);}
+function invalidatePlataPaymentPlan(){plataPaymentVersion++;plataPaymentPlan=null;plataPaymentSnapshot=null;$('plata-credit-payment-plan').hidden=true;}
+async function renderPlataCreditPaymentLinks(){
+ const host=$('plata-credit-payment-form'),planHost=$('plata-credit-payment-plan');host.replaceChildren();planHost.hidden=true;plataPaymentPlan=null;plataPaymentSnapshot=null;
+ const data=await api('/api/plata-credit/payments');
+ for(const link of data.links||[]){
+   const section=el('section',undefined,'alert'),title=link.status==='linked'?'Pago vinculado y vigente':'Vínculo pendiente de revisar';
+   section.append(el('h4',title));
+   if(link.pending_reason)section.append(el('p',link.pending_reason));
+   renderObject({payment:link.payment,cash_withdrawal:link.cash_withdrawal,status:link.status,plan_hash:link.plan_hash},section);
+   for(const [label,documentId] of [['Abrir estado de tarjeta',link.payment?.document_id],['Abrir estado bancario',link.cash_withdrawal?.evidence?.document_id]])if(documentId){const open=el('button',label,'secondary');open.type='button';open.onclick=()=>run(()=>openDocument(documentId));section.append(open);}
+   host.append(section);
+ }
+ if(!data.payments.length){host.append(el('p',data.links?.length?'No hay pagos nuevos para vincular.':'No hay pagos de tarjeta importados pendientes de vincular.','muted'));return;}
+ const paymentLabel=p=>`${p.posting_date} · ${p.amount} MXN · ${p.description} · ${p.evidence.locator}`;
+ const cashLabel=c=>`${c.effective_date} · ${c.amount} ${c.unit} · ${c.account} · ${c.description} · ${c.evidence.locator}`;
+ const paymentSelect=document.createElement('select');paymentSelect.setAttribute('aria-label','Pago de tarjeta');paymentSelect.append(new Option('Selecciona un pago de tarjeta',''));for(const p of data.payments)paymentSelect.append(new Option(paymentLabel(p),p.id));
+ const cashSelect=document.createElement('select');cashSelect.setAttribute('aria-label','Retiro bancario del pago');cashSelect.append(new Option('Selecciona un retiro bancario',''));for(const c of data.cash_withdrawals)cashSelect.append(new Option(cashLabel(c),c.id));
+ const pLabel=el('label','Pago de tarjeta · fecha aplicada, importe y evidencia'),cLabel=el('label','Retiro bancario · cuenta, fecha e importe');pLabel.append(paymentSelect);cLabel.append(cashSelect);host.append(pLabel,cLabel);
+ const ownershipLabel=el('label','Confirmo que ambas cuentas son propias y revisé los dos originales','vault-attestation'),ownership=document.createElement('input');ownership.type='checkbox';ownershipLabel.prepend(ownership);host.append(ownershipLabel);
+ const relationLabel=el('label','Confirmo que el retiro seleccionado pagó este movimiento, según ambos originales','vault-attestation'),relation=document.createElement('input');relation.type='checkbox';relationLabel.prepend(relation);host.append(relationLabel);
+ const pair=()=>JSON.stringify({payment_id:paymentSelect.value,cash_movement_id:cashSelect.value,ownership_confirmed:ownership.checked,relationship_confirmed:relation.checked});
+ paymentSelect.onchange=cashSelect.onchange=ownership.onchange=relation.onchange=()=>invalidatePlataPaymentPlan();
+ const prepare=el('button','Preparar vínculo de pago','primary');prepare.type='button';prepare.onclick=()=>run(async()=>{const id=current?.id,version=plataPaymentVersion,snapshot=pair(),payload=JSON.parse(snapshot);if(!payload.payment_id||!payload.cash_movement_id)throw new Error('Selecciona ambas patas.');const plan=await api('/api/plata-credit/payment-plan',payload);if(current?.id!==id||version!==plataPaymentVersion||snapshot!==pair()){message('La selección cambió durante la petición; se descartó la respuesta.');return;}plataPaymentPlan=plan;plataPaymentSnapshot=snapshot;planHost.replaceChildren(el('h4',plan.can_confirm?'Revisa el vínculo propuesto':'Vínculo pendiente'));renderObject(plan,planHost);for(const [title,documentId] of [['Abrir estado de tarjeta',plan.payment?.document_id],['Abrir estado bancario',plan.cash_withdrawal?.evidence?.document_id]])if(documentId){const open=el('button',title,'secondary');open.type='button';open.onclick=()=>run(()=>openDocument(documentId));planHost.append(open);}if(plan.can_confirm){const confirm=el('button','Confirmar vínculo de pago','primary');confirm.type='button';confirm.onclick=()=>run(async()=>{if(!plataPaymentPlan||plataPaymentSnapshot!==pair())throw new Error('Cambió la selección; prepara el vínculo otra vez.');const result=await api('/api/plata-credit/payment-confirm',{...JSON.parse(plataPaymentSnapshot),plan_hash:plataPaymentPlan.plan_hash});plataPaymentPlan=result;message('Pago vinculado solo como evidencia; los saldos no se modificaron.');await renderPlataCreditPaymentLinks();});planHost.append(confirm);}planHost.hidden=false;});
+ host.append(prepare);
+ if(!data.cash_withdrawals.length)host.append(el('p','No hay retiros MXN importados para revisar. Importa primero el estado de la cuenta que pagó la tarjeta.','footnote'));
 }
 function buildFondeadoraVaultForm() {
   const host=$('fondeadora-vault-form');host.replaceChildren();
@@ -401,6 +466,8 @@ $('file').onchange=()=>run(async()=>{
     : `Carga múltiple completa. ${added} nuevos; ${duplicates} ya guardados; ${failed} pendientes. Los archivos procesados se organizaron por institución y período.`);
 });
 for(const view of ['debit','investments']) $('tab-'+view).onclick=()=>{lane=view;if(current?.result?.institution==='fondeadora'){financialPlan=null;$('financial-plan').hidden=true;$('confirm').hidden=true;$('confirm').disabled=true;}renderView();};
+$('tab-credit').onclick=()=>{lane='credit';renderView();};
+$('prepare-plata-credit').onclick=()=>run(preparePlataCredit);
 $('prepare-fondeadora-vault').onclick=()=>run(async()=>{
   if(current?.result?.institution!=='fondeadora'||lane!=='investments')throw new Error('Abre la vista de inversiones de un documento Fondeadora.');
   const documentId=current.id,revision=current.revision,version=fondeadoraReviewVersion,review=readFondeadoraVaultReview();
@@ -761,6 +828,12 @@ $('prepare').onclick=()=>run(async()=>{
 });
 $('confirm').onclick=()=>run(async()=>{
   if(!financialPlan?.can_confirm)return;
+  if(financialPlan.product==='Plata Crédito'){
+    const snapshot=JSON.stringify(readPlataCreditReview());
+    if(!plataCreditReviewSnapshot||snapshot!==plataCreditReviewSnapshot)throw new Error('Cambió la revisión de la tarjeta; prepara el plan de nuevo.');
+    const plan=await api('/api/documents/'+current.id+'/credit-confirm',{revision:financialPlan.revision,plan_hash:financialPlan.plan_hash,credit_review:readPlataCreditReview()});
+    showPlataCreditPlan(plan);await renderPlataCreditPaymentLinks();message(plan.duplicate?'El estado ya estaba importado; no se duplicó.':'Estado de Plata Crédito importado en el libro separado de deuda.');return;
+  }
   if(financialPlan.institution==='supertasas'&&financialPlanSuperTasasSelectionVersion!==supertasasReinvestmentSelectionVersion)throw new Error('La selección SuperTasas cambió; prepara de nuevo antes de confirmar.');
   if(financialPlan.product==='Bóveda/Apartados'&&(!fondeadoraReviewSnapshot||fondeadoraReviewSnapshot!==JSON.stringify(readFondeadoraVaultReview())))throw new Error('La revisión del producto cambió; prepara de nuevo el plan antes de confirmar.');
   const plan=await api('/api/documents/'+current.id+'/confirm',{revision:financialPlan.revision,plan_hash:financialPlan.plan_hash,

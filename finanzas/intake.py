@@ -5,7 +5,7 @@ movimientos en el ledger ni transforma observaciones en operaciones económicas.
 """
 from dataclasses import asdict, is_dataclass
 from datetime import date, datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from enum import Enum
 from hashlib import sha256
 from io import BytesIO
@@ -14,7 +14,7 @@ from pathlib import Path
 import re
 import sqlite3
 
-from .readers import PROFILES, reader_for, fold
+from .readers import PROFILES, reader_for, fold, ReaderError
 
 MAX_UPLOAD = 32 * 1024 * 1024
 CATEGORIES = ('Bancos', 'SOFIPOs', 'SOFOMes', 'Instituciones de préstamo',
@@ -121,6 +121,37 @@ def analyze(content, *, institution=None, password=None, engine=None):
         result['issues'] = ['Institución no reconocida o ambigua: selecciona una para verificarla.']
         return result
     result['institution'] = institution
+    if institution == 'plata':
+        from .plata_credit import PlataCreditReader, is_credit_statement
+        if is_credit_statement(text):
+            try:
+                if evidence is not None:
+                    if getattr(evidence,'issues',()):raise ReaderError('La lectura OCR de Plata Crédito tiene páginas pendientes.')
+                    page_count=int(getattr(evidence,'page_count',1))
+                    if not 1<=page_count<=20:raise ReaderError('Cantidad de páginas OCR Plata Crédito fuera de rango.')
+                    page_lines=[[] for _ in range(page_count)]
+                    for line in evidence.lines:
+                        number=int(getattr(line,'page_number',1))
+                        try:confidence=Decimal(str(getattr(line,'confidence')))
+                        except (InvalidOperation,TypeError):raise ReaderError('Falta confianza verificable en una línea OCR de Plata Crédito.')
+                        if not confidence.is_finite() or confidence<Decimal('85'):raise ReaderError('Confianza OCR insuficiente en Plata Crédito.')
+                        if not 1<=number<=page_count:raise ReaderError('Página OCR Plata Crédito fuera de rango.')
+                        page_lines[number-1].append(line.text)
+                    if any(not page for page in page_lines):raise ReaderError('Una página OCR Plata Crédito está vacía.')
+                    credit_preview=PlataCreditReader().read_pages(['\n'.join(lines) for lines in page_lines],identifier)
+                    mode='ocr'
+                else:
+                    credit_preview=PlataCreditReader().read_pdf(content)
+                    mode='specialized'
+                result['credit_statement']=True
+                result['views']={'credit':dict(status='extracted',mode=mode,reconciled=False,issues=credit_preview.get('issues',[]),data=plain(credit_preview))}
+                result['periods']=[[credit_preview['period_start'],credit_preview['period_end']]]
+                result['status']='pending_review'
+            except ValueError as error:
+                result['credit_statement']=True
+                result['views']={'credit':dict(status='pending_review',mode='documentary',reconciled=False,issues=[str(error)])}
+                result['status']='pending_review'
+            return result
     if evidence is not None and getattr(evidence,'page_count',1)>1 and institution not in ('plata','openbank'):
         notice='TIFF multipágina identificado; importación OCR multipágina está validada solo para Plata y Openbank.'
         result['issues'].append(notice)

@@ -76,6 +76,14 @@ def make_server(path, port=0):
                     if route == '/api/book/evolution':
                         with FinancialBook(path) as book: self.reply(200, book.evolution())
                         return
+                    if route == '/api/plata-credit':
+                        from .plata_credit import PlataCreditBook
+                        with PlataCreditBook(path) as book:self.reply(200,book.summary())
+                        return
+                    if route == '/api/plata-credit/payments':
+                        from .plata_credit import PlataCreditBook
+                        with PlataCreditBook(path) as book:self.reply(200,book.payment_overview())
+                        return
                     if route.startswith('/api/documents/'):
                         parts = route.split('/')
                         identifier = parts[3]
@@ -132,7 +140,7 @@ def make_server(path, port=0):
             route = urlsplit(self.path).path
             try:
                 length = int(self.headers.get('Content-Length', '0'))
-                investment_plan = route.startswith('/api/documents/') and route.rsplit('/', 1)[-1] in ('plan', 'confirm')
+                investment_plan = route.startswith('/api/documents/') and route.rsplit('/', 1)[-1] in ('plan', 'confirm', 'credit-plan', 'credit-confirm')
                 maximum = MAX_UPLOAD if route == '/api/upload' else MAX_REVIEW_JSON if investment_plan else 8192
                 if not 0 < length <= maximum:
                     limit = '32 MiB' if route == '/api/upload' else '2 MiB' if investment_plan else '8 KiB'
@@ -143,6 +151,14 @@ def make_server(path, port=0):
                     if route == '/api/upload':
                         self.reply(201, inbox.upload(content, unquote(self.headers.get('X-Filename', 'documento')))); return
                     payload = json.loads(content)
+                    if route in ('/api/plata-credit/payment-plan','/api/plata-credit/payment-confirm'):
+                        from .plata_credit import PlataCreditBook
+                        with PlataCreditBook(path) as book:
+                            args=dict(payment_id=payload.get('payment_id'),cash_movement_id=payload.get('cash_movement_id'),ownership_confirmed=payload.get('ownership_confirmed'),relationship_confirmed=payload.get('relationship_confirmed'))
+                            result=(book.confirm_payment_link(**args,plan_hash=payload.get('plan_hash')) if route.endswith('payment-confirm')
+                                else book.payment_plan(**args))
+                            self.reply(200,result)
+                        return
                     if route in ('/api/book/transfers/plan','/api/book/transfers/confirm'):
                         with FinancialBook(path) as book:
                             args=dict(ownership_confirmed=payload.get('ownership_confirmed'))
@@ -174,6 +190,14 @@ def make_server(path, port=0):
                             with CryptoBook(path) as book:
                                 if action=='crypto-plan':self.reply(200,book.preview(identifier,revision=payload['revision'],review=payload.get('review')))
                                 else:self.reply(200,book.confirm(identifier,revision=payload['revision'],review=payload.get('review'),plan_hash=payload.get('plan_hash')))
+                            return
+                        if action in ('credit-plan','credit-confirm'):
+                            from .plata_credit import PlataCreditBook
+                            with PlataCreditBook(path) as book:
+                                if action=='credit-plan':
+                                    self.reply(200,book.preview(identifier,revision=payload['revision'],review=payload.get('credit_review')))
+                                else:
+                                    self.reply(200,book.confirm(identifier,revision=payload['revision'],plan_hash=payload['plan_hash'],review=payload.get('credit_review')))
                             return
                         if action=='wallet-identify':
                             self.reply(200,inbox.identify_wallet(identifier,expected_revision=payload['revision'],acknowledged=payload.get('acknowledged')));return
