@@ -18,9 +18,9 @@ Las imágenes pasan por OCR local y conservan su hash, páginas, líneas y confi
 
 ## Vincular pagos con una cuenta bancaria
 
-Después de importar el estado, el control **Pagos desde cuentas bancarias** permite seleccionar manualmente un movimiento de pago de tarjeta y un retiro MXN de una cuenta operativa confirmada. Se requieren importe exacto, citas conservadas de ambos documentos, confirmación de cuentas propias y una declaración expresa de que el retiro seleccionado pagó ese movimiento. Las fechas pueden diferir; no se emparejan automáticamente por fecha, importe ni descripción.
+Después de importar el estado, el control **Pagos desde cuentas bancarias** permite seleccionar manualmente un movimiento de pago de tarjeta y uno o varios retiros MXN de cuentas operativas confirmadas. Se requiere que la suma Decimal exacta de los retiros iguale el pago, conservar cita por cada documento y confirmar titularidad y relación. Las fechas pueden diferir; no se emparejan automáticamente por fecha, importe ni descripción.
 
-El vínculo conserva ambos identificadores, fechas, cuentas y evidencias para auditoría. No modifica el saldo bancario, el pasivo, el origen del retiro ni el principal global. Un pago partido en varios retiros, una moneda distinta, una diferencia de importes o una contraparte que no se pueda acreditar se queda pendiente. Cada pata solo se puede usar una vez; la revisión se invalida si cambia la selección o el libro. La interfaz también conserva visibles los vínculos anteriores. Si el retiro se corrige después, el enlace pasa a pendiente y deja de contarse como conciliado; su plan original queda en auditoría para revisión.
+El vínculo conserva cada identificador, fecha, cuenta y evidencia para auditoría. La confirmación de varios retiros es atómica e idempotente: el pago y cada retiro quedan bloqueados contra reutilización; una falla revierte el grupo completo. No modifica saldos bancarios, pasivo, origen de retiros ni principal global. Importe distinto, moneda no admitida o contraparte no acreditada queda pendiente. La revisión se invalida si cambia la selección o el libro. La interfaz conserva visibles vínculos anteriores; si luego se corrige cualquiera de los retiros, el grupo entero pasa a pendiente y deja de contarse como conciliado.
 
 Cada movimiento debe coincidir con importe, fechas y descripción de su fila citada, y una fila documental solo puede usarse una vez. Las filas reconocidas por el lector deben aparecer todas en la revisión, incluso si dos conceptos se compensan y el saldo final cuadra. Los totales publicados adicionales también se cotejan; una omisión o una cita reutilizada bloquea la confirmación.
 
@@ -28,7 +28,7 @@ Cada movimiento debe coincidir con importe, fechas y descripción de su fila cit
 
 - Una cuenta de tarjeta Plata y MXN. Varias tarjetas, moneda extranjera, conversión, diferimientos/MSI y cambios o cancelaciones entre cortes no tienen reglas económicas específicas y quedan fuera de confirmación.
 - Se registran solo conceptos y cantidades acreditados por el estado. Interés cobrado es un cargo de tarjeta; no es rendimiento de ahorro. No se deduce comisión por diferencias, no se estima deuda futura y no se interpreta ISR anual.
-- Pagos relacionados uno a uno por importe exacto. Tramos o un pago que cubre varios cortes requieren una revisión nueva.
+- Un pago puede conciliarse con hasta diez retiros expresamente seleccionados cuya suma sea exacta. No se enlazan varios pagos de tarjeta a un solo grupo ni un pago de tarjeta a pagos de varios cortes.
 - La titularidad y el vínculo del pago son declaraciones revisadas por el usuario, no verificaciones bancarias o blockchain.
 - El repositorio y las pruebas usan fixtures ficticios. No añadir estados personales, nombres, cifras ni capturas al repositorio o a GitHub.
 
