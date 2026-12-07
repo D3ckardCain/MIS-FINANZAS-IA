@@ -57,6 +57,7 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     const audit=await evaluate('financialPlan');assert.equal(audit.can_confirm,false);
     assert.ok(audit.vault_products.some(p=>Object.keys(p.evidence_review?.components||{}).length&&p.plan?.plan_hash===p.plan_hash),'La reapertura debe exponer plan, evidencia y hash persistidos');
     assert.equal(await evaluate('document.querySelector("#confirm").hidden'),true,'La auditoría confirmada es de solo lectura');
+    await evaluate('document.querySelector("#tab-investments").click()');await until('document.querySelector("#fondeadora-vault-control").hidden===false');
     await evaluate(fill(setup.secondReview));await evaluate('document.querySelector("#prepare-fondeadora-vault").click()');
     await until('financialPlan?.can_confirm===true && document.querySelector("#confirm").hidden===false');
     const secondPlan=await evaluate('financialPlan');assert.equal(secondPlan.periods[0].product_name,'Apartado a 30 dias');
