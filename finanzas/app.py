@@ -154,7 +154,9 @@ def make_server(path, port=0):
                     if route in ('/api/plata-credit/payment-plan','/api/plata-credit/payment-confirm'):
                         from .plata_credit import PlataCreditBook
                         with PlataCreditBook(path) as book:
-                            args=dict(payment_id=payload.get('payment_id'),cash_movement_id=payload.get('cash_movement_id'),ownership_confirmed=payload.get('ownership_confirmed'),relationship_confirmed=payload.get('relationship_confirmed'))
+                            args=dict(payment_id=payload.get('payment_id'),cash_movement_id=payload.get('cash_movement_id'),
+                                cash_movement_ids=payload.get('cash_movement_ids'),ownership_confirmed=payload.get('ownership_confirmed'),
+                                relationship_confirmed=payload.get('relationship_confirmed'))
                             result=(book.confirm_payment_link(**args,plan_hash=payload.get('plan_hash')) if route.endswith('payment-confirm')
                                 else book.payment_plan(**args))
                             self.reply(200,result)
