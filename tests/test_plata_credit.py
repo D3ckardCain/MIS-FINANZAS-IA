@@ -285,7 +285,7 @@ Fecha Fecha MXN
         self.assertTrue(any("Saldo inicial no coincide" in issue for issue in blocked["issues"]))
 
     def test_card_alias_is_required_and_rejects_full_card_number(self):
-        for alias in ("", "4532015112830366", "tarjeta personal"):
+        for alias in ("", "1" * 16, "tarjeta personal"):
             with self.subTest(alias=alias):
                 review=self.review();review["card_account"]=alias
                 plan=self.book.preview(self.doc["id"],revision=1,review=review)
@@ -295,10 +295,21 @@ Fecha Fecha MXN
     def test_legacy_primary_card_identity_is_migrated_to_principal(self):
         review=self.review();plan=self.book.preview(self.doc["id"],revision=1,review=review)
         self.book.confirm(self.doc["id"],revision=1,plan_hash=plan["plan_hash"],review=review)
+        self.book.db.execute("DROP TABLE plata_credit_schema_migrations")
         self.book.db.execute("UPDATE plata_credit_periods SET account='plata:credit:primary'")
         self.book.close()
         self.book=PlataCreditBook(self.path);self.addCleanup(self.book.close)
         self.assertEqual(self.book.summary()["accounts"][0]["card_account"],"principal")
+
+    def test_new_primary_alias_is_not_rewritten_on_reopen(self):
+        review=self.review();review["card_account"]="primary"
+        plan=self.book.preview(self.doc["id"],revision=1,review=review)
+        self.assertTrue(plan["can_confirm"],plan["issues"])
+        self.book.confirm(self.doc["id"],revision=1,plan_hash=plan["plan_hash"],review=review)
+        self.book.close()
+        self.book=PlataCreditBook(self.path);self.addCleanup(self.book.close)
+        self.assertEqual(self.book.summary()["accounts"][0]["card_account"],"primary")
+        self.assertEqual(self.book.db.execute("SELECT account FROM plata_credit_periods").fetchone()[0],"plata:credit:primary")
 
     def test_compensating_omission_in_category_total_remains_pending(self):
         review = self.review(); review["published_totals"]["purchase"]["amount"] = "59.99"

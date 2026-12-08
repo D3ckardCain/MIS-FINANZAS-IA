@@ -158,11 +158,24 @@ class PlataCreditBook:
                 payment_id TEXT NOT NULL UNIQUE,
                 PRIMARY KEY(group_id,payment_id)
             );
+            CREATE TABLE IF NOT EXISTS plata_credit_schema_migrations(
+                migration TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
         """)
         # Backfill groups created before multiple card-payment support.
         self.db.execute("INSERT OR IGNORE INTO plata_credit_payment_group_payments(group_id,payment_id) SELECT group_id,payment_id FROM plata_credit_payment_groups")
-        # Older builds used one internal key for the only supported card.
-        self.db.execute("UPDATE plata_credit_periods SET account=? WHERE account='plata:credit:primary'", (CARD_ACCOUNT_PREFIX + "principal",))
+        # Migrate the old single-card key once; a newly selected `primary` alias must remain stable.
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            migration="plata_credit_alias_principal_v1"
+            applied=self.db.execute("SELECT 1 FROM plata_credit_schema_migrations WHERE migration=?",(migration,)).fetchone()
+            if not applied:
+                self.db.execute("UPDATE plata_credit_periods SET account=? WHERE account='plata:credit:primary'", (CARD_ACCOUNT_PREFIX + "principal",))
+                self.db.execute("INSERT INTO plata_credit_schema_migrations(migration) VALUES(?)",(migration,))
+            self.db.execute("COMMIT")
+        except BaseException:
+            if self.db.in_transaction:self.db.execute("ROLLBACK")
+            raise
 
     def close(self): self.store.close()
     def __enter__(self): return self

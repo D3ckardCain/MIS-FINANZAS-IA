@@ -28,6 +28,7 @@ Cada movimiento debe coincidir con importe, fechas y descripción de su fila cit
 ## Alcance actual
 
 - Varias cuentas de tarjeta Plata MXN pueden confirmarse por separado mediante aliases locales estables. La identidad depende de la selección revisada; no se comprueba automáticamente contra un número de tarjeta. Repetir por error un alias puede mezclar historiales, por lo que la selección debe validarse antes de confirmar.
+- El alias nuevo `primary` se conserva como tal. Solo la migración única de la llave histórica `plata:credit:primary` puede renombrarla a `principal`.
 - Moneda extranjera, conversión, diferimientos/MSI y cambios o cancelaciones entre cortes no tienen reglas económicas específicas y quedan fuera de confirmación.
 - Se registran solo conceptos y cantidades acreditados por el estado. Interés cobrado es un cargo de tarjeta; no es rendimiento de ahorro. No se deduce comisión por diferencias, no se estima deuda futura y no se interpreta ISR anual.
 - Hasta diez pagos y diez retiros del mismo estado pueden agruparse con selección expresa cuando ambas sumas coinciden exactamente. No se mezclan cortes ni tarjetas; más de diez patas sigue pendiente.
