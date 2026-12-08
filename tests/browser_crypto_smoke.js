@@ -27,7 +27,7 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     await cmd('Runtime.enable');await cmd('Page.enable');await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
     const evaluate=async expression=>{const r=await cmd('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
     const until=async expression=>{for(let i=0;i<100;i++){if(await evaluate(expression))return;await delay(100);}throw Error('No se cumplió condición: '+expression);};
-    await cmd('Page.navigate',{url});await until('document.querySelector("#documents .filename")!==null');
+    await cmd('Page.navigate',{url});await until('document.querySelector("#documents .filename")!==null&&busy===false');
     await evaluate(`[...document.querySelectorAll('#documents .filename')].find(b=>b.textContent==='BingX FICTICIO.png').click()`);await until(`document.querySelector('[aria-label="Cuenta cripto"]')!==null`);
     console.log('Crypto Chrome: spot review form opened.');
     assert.equal(await evaluate('document.querySelector("#financial-import").hidden'),true);
@@ -49,7 +49,7 @@ const timeout=(promise,ms=60000)=>Promise.race([promise,new Promise((_,reject)=>
     assert.equal(data.asset_changes.find(a=>a.asset==='USDT').recorded_change,'-75.03');
     assert.equal(await evaluate("fetch('/api/book').then(r=>r.json()).then(d=>d.documents)"),0);
     const addTransfer=async(filename,kind,event,account,total,amount='10',txid='d',reference='',feeAmount='0.1',feeAsset='USDT',feeAccount='',feeReference='',feePayer='')=>{
-      await evaluate('document.querySelector("#all").click()');await until('document.querySelector("#documents .filename")!==null');
+      await evaluate('document.querySelector("#all").click()');await until('document.querySelector("#documents .filename")!==null&&busy===false');
       const documentId=await evaluate(`fetch('/api/state').then(r=>r.json()).then(d=>d.documents.find(x=>x.filename==='${filename}').id)`);
       await evaluate(`[...document.querySelectorAll('#documents .filename')].find(b=>b.textContent==='${filename}').click()`);
       await until(`document.querySelector('.crypto-source')?.src.includes('/api/documents/${documentId}/image')`);
