@@ -51,7 +51,7 @@ def make_review(source_content):
         dict(kind="payment", amount="10.00", operation_date="2026-01-03", posting_date="2026-01-04", description="Pago recibido ficticio", **cite("03/01/2026")),
     ]
     totals = {kind: dict(amount=value, **cite(prefix)) for kind, prefix, value in (("purchase", "Compras y cargos", "60.00"), ("payment", "Pagos y abonos", "10.00"))}
-    return dict(intent="plata_credit_statement", ownership_confirmed=True, complete_review=True,unit="MXN",
+    return dict(intent="plata_credit_statement", card_account="principal", ownership_confirmed=True, complete_review=True,unit="MXN",
         currency_evidence=cite("Fecha Fecha"),
         opening_balance="100.00", opening_evidence=dict(amount="100.00", **cite("Saldo anterior")), closing_balance="150.00",
         closing_evidence=dict(amount="150.00", **cite("Saldo actual")), rows=rows, published_totals=totals)
@@ -88,6 +88,36 @@ def multi_payment_review(source_content):
         dict(kind="payment",amount="5.75",operation_date="2026-01-05",posting_date="2026-01-06",description="Pago recibido ficticio dos",**cite("05/01/2026")),
     ]
     return review
+
+
+def later_card_period_content():
+    return synthetic_pdf(["""Banco Plata
+Estado de cuenta mensual · Tarjeta de Crédito
+Periodo 01 feb 2026 al 28 feb 2026
+Fecha de corte 28 feb 2026
+Fecha límite de pago 10 mar 2026
+Saldo anterior $150.00
+Compras y cargos $20.00
+Saldo actual $170.00
+Fecha Fecha MXN
+01/02/2026 02/02/2026 Compra ficticia segundo período $20.00
+"""])
+
+
+def later_card_period_review(source_content, card_account):
+    from io import BytesIO
+    from pypdf import PdfReader
+    lines=(PdfReader(BytesIO(source_content)).pages[0].extract_text(extraction_mode="layout") or "").splitlines()
+    def cite(prefix):
+        for index,line in enumerate(lines,1):
+            if line.strip().startswith(prefix):return dict(page=1,line=index,quote=line.strip())
+        raise AssertionError("Cita sintética no generada")
+    row_cite=cite("01/02/2026")
+    return dict(intent="plata_credit_statement",card_account=card_account,ownership_confirmed=True,complete_review=True,unit="MXN",
+        currency_evidence=cite("Fecha Fecha"),opening_balance="150.00",opening_evidence=dict(amount="150.00",**cite("Saldo anterior")),
+        closing_balance="170.00",closing_evidence=dict(amount="170.00",**cite("Saldo actual")),
+        rows=[dict(kind="purchase",amount="20.00",operation_date="2026-02-01",posting_date="2026-02-02",description="Compra ficticia segundo período",**row_cite)],
+        published_totals={"purchase":dict(amount="20.00",**cite("Compras y cargos"))})
 
 
 class PlataCreditTests(unittest.TestCase):
@@ -164,6 +194,122 @@ class PlataCreditTests(unittest.TestCase):
         self.assertEqual(summary["accounts"][0]["liability"], "150.00")
         self.assertEqual(summary["accounts"][0]["purchases"], "60.00")
         self.assertEqual(summary["accounts"][0]["payments"], "10.00")
+
+    def test_multiple_cards_keep_same_periods_and_liabilities_separate(self):
+        second_content=synthetic_pdf(["""Banco Plata
+Estado de cuenta mensual · Tarjeta de Crédito
+Identificador ficticio de documento · tarjeta secundaria
+Periodo 01 ene 2026 al 31 ene 2026
+Fecha de corte 31 ene 2026
+Fecha límite de pago 10 feb 2026
+Saldo anterior $100.00
+Compras y cargos $60.00
+Pagos y abonos $10.00
+Saldo actual $150.00
+Fecha Fecha MXN
+01/01/2026 02/01/2026 Compra ficticia $60.00
+03/01/2026 04/01/2026 Pago recibido ficticio $10.00
+"""])
+        with Inbox(self.path) as inbox:second=inbox.upload(second_content,"documento-sintetico-distinto.pdf")
+        first_review=self.review();first_review["card_account"]="principal"
+        second_review=make_review(second_content);second_review["card_account"]="secundaria"
+        for doc,review in ((self.doc,first_review),(second,second_review)):
+            plan=self.book.preview(doc["id"],revision=1,review=review)
+            self.assertTrue(plan["can_confirm"],plan["issues"])
+            self.book.confirm(doc["id"],revision=1,plan_hash=plan["plan_hash"],review=review)
+        accounts={account["card_account"]:account["liability"] for account in self.book.summary()["accounts"]}
+        self.assertEqual(accounts,{"principal":"150.00","secundaria":"150.00"})
+        payments=self.book.payment_overview()["payments"]
+        self.assertEqual({item["card_account"] for item in payments},{"principal","secundaria"})
+        with self.assertRaisesRegex(ValueError,"No mezcles pagos"):
+            self.book.payment_plan(payment_ids=[item["id"] for item in payments],cash_movement_ids=["synthetic-no-cash"],
+                ownership_confirmed=True,relationship_confirmed=True)
+
+    def test_same_alias_keeps_consecutive_periods_in_one_card_history(self):
+        review=self.review();review["card_account"]="principal"
+        first=self.book.preview(self.doc["id"],revision=1,review=review)
+        self.book.confirm(self.doc["id"],revision=1,plan_hash=first["plan_hash"],review=review)
+        second_content=later_card_period_content()
+        with Inbox(self.path) as inbox:second=inbox.upload(second_content,"estado-ficticio-periodo-siguiente.pdf")
+        second_review=later_card_period_review(second_content,"principal")
+        second_plan=self.book.preview(second["id"],revision=1,review=second_review)
+        self.assertTrue(second_plan["can_confirm"],second_plan["issues"])
+        self.book.confirm(second["id"],revision=1,plan_hash=second_plan["plan_hash"],review=second_review)
+        summary=self.book.summary()
+        self.assertEqual(len(summary["accounts"]),1)
+        self.assertEqual(summary["accounts"][0]["card_account"],"principal")
+        self.assertEqual(summary["accounts"][0]["through"],"2026-02-28")
+        self.assertEqual(summary["accounts"][0]["liability"],"170.00")
+        self.assertEqual(summary["accounts"][0]["purchases"],"80.00")
+
+    def test_same_card_alias_rejects_overlapping_statement_and_plan_hash_binds_alias(self):
+        second_content=synthetic_pdf(["""Banco Plata
+Estado de cuenta mensual · Tarjeta de Crédito
+Documento ficticio repetido con nueva huella
+Periodo 01 ene 2026 al 31 ene 2026
+Fecha de corte 31 ene 2026
+Fecha límite de pago 10 feb 2026
+Saldo anterior $100.00
+Compras y cargos $60.00
+Pagos y abonos $10.00
+Saldo actual $150.00
+Fecha Fecha MXN
+01/01/2026 02/01/2026 Compra ficticia $60.00
+03/01/2026 04/01/2026 Pago recibido ficticio $10.00
+"""])
+        with Inbox(self.path) as inbox:second=inbox.upload(second_content,"segundo-documento-sintetico.pdf")
+        review=self.review();review["card_account"]="principal"
+        first=self.book.preview(self.doc["id"],revision=1,review=review)
+        changed_alias=dict(review,card_account="secundaria")
+        with self.assertRaisesRegex(ValueError,"plan cambió"):
+            self.book.confirm(self.doc["id"],revision=1,plan_hash=first["plan_hash"],review=changed_alias)
+        self.book.confirm(self.doc["id"],revision=1,plan_hash=first["plan_hash"],review=review)
+        duplicate_review=make_review(second_content);duplicate_review["card_account"]="principal"
+        duplicate=self.book.preview(second["id"],revision=1,review=duplicate_review)
+        self.assertFalse(duplicate["can_confirm"])
+        self.assertTrue(any("superpuesto" in issue for issue in duplicate["issues"]))
+        with self.assertRaisesRegex(ValueError,"superpuesto"):
+            self.book.confirm(second["id"],revision=1,plan_hash=duplicate["plan_hash"],review=duplicate_review)
+
+    def test_adjacent_period_balance_mismatch_blocks_preview_for_that_card_only(self):
+        review=self.review();review["card_account"]="principal"
+        first=self.book.preview(self.doc["id"],revision=1,review=review)
+        self.book.confirm(self.doc["id"],revision=1,plan_hash=first["plan_hash"],review=review)
+        bad_content=later_card_period_content().replace(b"Saldo anterior $150.00",b"Saldo anterior $151.00").replace(b"Saldo actual $170.00",b"Saldo actual $171.00")
+        with Inbox(self.path) as inbox:bad_doc=inbox.upload(bad_content,"estado-sintetico-saldo-inicial-incompatible.pdf")
+        bad_review=later_card_period_review(bad_content,"principal")
+        bad_review["opening_balance"]="151.00";bad_review["opening_evidence"]["amount"]="151.00"
+        bad_review["closing_balance"]="171.00";bad_review["closing_evidence"]["amount"]="171.00"
+        blocked=self.book.preview(bad_doc["id"],revision=1,review=bad_review)
+        self.assertFalse(blocked["can_confirm"])
+        self.assertTrue(any("Saldo inicial no coincide" in issue for issue in blocked["issues"]))
+
+    def test_card_alias_is_required_and_rejects_full_card_number(self):
+        for alias in ("", "1" * 16, "tarjeta personal"):
+            with self.subTest(alias=alias):
+                review=self.review();review["card_account"]=alias
+                plan=self.book.preview(self.doc["id"],revision=1,review=review)
+                self.assertFalse(plan["can_confirm"])
+                self.assertTrue(any("alias estable" in issue for issue in plan["issues"]))
+
+    def test_legacy_primary_card_identity_is_migrated_to_principal(self):
+        review=self.review();plan=self.book.preview(self.doc["id"],revision=1,review=review)
+        self.book.confirm(self.doc["id"],revision=1,plan_hash=plan["plan_hash"],review=review)
+        self.book.db.execute("DROP TABLE plata_credit_schema_migrations")
+        self.book.db.execute("UPDATE plata_credit_periods SET account='plata:credit:primary'")
+        self.book.close()
+        self.book=PlataCreditBook(self.path);self.addCleanup(self.book.close)
+        self.assertEqual(self.book.summary()["accounts"][0]["card_account"],"principal")
+
+    def test_new_primary_alias_is_not_rewritten_on_reopen(self):
+        review=self.review();review["card_account"]="primary"
+        plan=self.book.preview(self.doc["id"],revision=1,review=review)
+        self.assertTrue(plan["can_confirm"],plan["issues"])
+        self.book.confirm(self.doc["id"],revision=1,plan_hash=plan["plan_hash"],review=review)
+        self.book.close()
+        self.book=PlataCreditBook(self.path);self.addCleanup(self.book.close)
+        self.assertEqual(self.book.summary()["accounts"][0]["card_account"],"primary")
+        self.assertEqual(self.book.db.execute("SELECT account FROM plata_credit_periods").fetchone()[0],"plata:credit:primary")
 
     def test_compensating_omission_in_category_total_remains_pending(self):
         review = self.review(); review["published_totals"]["purchase"]["amount"] = "59.99"
@@ -354,10 +500,25 @@ Fecha Fecha MXN
 
     def test_multiple_payment_selection_cannot_mix_statement_documents(self):
         payment_id=self.import_credit_payment()
-        source=self.book.db.execute("SELECT document_id,operation_date,posting_date,amount,description,locator,quote FROM plata_credit_rows WHERE row_id=?",(payment_id,)).fetchone()
-        other_id="synthetic-payment-from-another-statement"
-        self.book.db.execute("INSERT INTO plata_credit_rows(row_id,document_id,operation_date,posting_date,kind,amount,description,locator,quote) VALUES(?,?,?,?,?,?,?,?,?)",
-            (other_id,"another-synthetic-document",source[1],source[2],"payment",source[3],source[4],source[5],source[6]))
+        other_content=synthetic_pdf(["""Banco Plata
+Estado de cuenta mensual · Tarjeta de Crédito
+Documento sintético distinto
+Periodo 01 ene 2026 al 31 ene 2026
+Fecha de corte 31 ene 2026
+Fecha límite de pago 10 feb 2026
+Saldo anterior $100.00
+Compras y cargos $60.00
+Pagos y abonos $10.00
+Saldo actual $150.00
+Fecha Fecha MXN
+01/01/2026 02/01/2026 Compra ficticia $60.00
+03/01/2026 04/01/2026 Pago recibido ficticio $10.00
+"""])
+        with Inbox(self.path) as inbox:other_doc=inbox.upload(other_content,"otro-estado-sintetico.pdf")
+        other_review=make_review(other_content);other_review["card_account"]="secundaria"
+        other_plan=self.book.preview(other_doc["id"],revision=1,review=other_review)
+        self.book.confirm(other_doc["id"],revision=1,plan_hash=other_plan["plan_hash"],review=other_review)
+        other_id=self.book.db.execute("SELECT row_id FROM plata_credit_rows WHERE document_id=? AND kind='payment'",(other_doc["id"],)).fetchone()[0]
         cash=self.cash_withdrawal("20.00")
         with self.assertRaisesRegex(ValueError,"estados de cuenta o cortes distintos"):
             self.book.payment_plan(payment_ids=[payment_id,other_id],cash_movement_ids=[cash.id],

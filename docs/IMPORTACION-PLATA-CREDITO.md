@@ -5,10 +5,11 @@ Este flujo mantiene la deuda de la tarjeta en un libro local separado. No la sum
 ## Importación
 
 1. En **Archivo financiero**, carga el PDF o imagen del estado de la tarjeta. El contenido, el original y las citas se procesan y guardan localmente.
-2. Abre la vista **Tarjeta de crédito**. Revisa el período, cada movimiento, fecha de operación, fecha de aplicación, importe, concepto y cita del original. La extracción propone filas; no las confirma.
-3. Identifica expresamente MXN con una cita literal del original. Captura y cita los saldos inicial y final y los totales publicados por concepto.
-4. Marca titularidad y revisión completa. Prepara el plan y confirma solo si todos los detalles coinciden con los totales publicados y la ecuación del saldo en Decimal.
-5. El **Resumen financiero** muestra la deuda al último corte, cargos clasificados, pagos, intereses y comisiones aparte. Es un cierre documental, no el saldo actual en tiempo real.
+2. Abre la vista **Tarjeta de crédito**. Asigna un alias local estable por cuenta de tarjeta (por ejemplo, `principal` o `plata-secundaria`) y reutilízalo exactamente en todos los períodos de ese plástico. La lista de aliases previos sirve como sugerencia. No escribas el número completo de tarjeta. Alias distintos mantienen pasivos, períodos y pagos separados.
+3. Revisa el período, cada movimiento, fecha de operación, fecha de aplicación, importe, concepto y cita del original. La extracción propone filas; no las confirma.
+4. Identifica expresamente MXN con una cita literal del original. Captura y cita los saldos inicial y final y los totales publicados por concepto.
+5. Marca titularidad y revisión completa. Prepara el plan y confirma solo si todos los detalles coinciden con los totales publicados y la ecuación del saldo en Decimal.
+6. El **Resumen financiero** muestra la deuda al último corte por alias, cargos clasificados, pagos, intereses y comisiones aparte. Es un cierre documental, no el saldo actual en tiempo real.
 
 Un desconocido no vale cero. El selector de concepto inicia vacío para una fila sin clasificación; hay que elegirla explícitamente. Una fila sin cita exacta, moneda distinta/ambigua, totales no acreditados, conflicto, período superpuesto o diferencia deja el estado pendiente. Las fechas del archivo no sustituyen las fechas impresas. Los estados que cubren períodos consecutivos deben conciliar apertura y cierre.
 
@@ -26,9 +27,11 @@ Cada movimiento debe coincidir con importe, fechas y descripción de su fila cit
 
 ## Alcance actual
 
-- Una cuenta de tarjeta Plata y MXN. Varias tarjetas, moneda extranjera, conversión, diferimientos/MSI y cambios o cancelaciones entre cortes no tienen reglas económicas específicas y quedan fuera de confirmación.
+- Varias cuentas de tarjeta Plata MXN pueden confirmarse por separado mediante aliases locales estables. La identidad depende de la selección revisada; no se comprueba automáticamente contra un número de tarjeta. Repetir por error un alias puede mezclar historiales, por lo que la selección debe validarse antes de confirmar.
+- El alias nuevo `primary` se conserva como tal. Solo la migración única de la llave histórica `plata:credit:primary` puede renombrarla a `principal`.
+- Moneda extranjera, conversión, diferimientos/MSI y cambios o cancelaciones entre cortes no tienen reglas económicas específicas y quedan fuera de confirmación.
 - Se registran solo conceptos y cantidades acreditados por el estado. Interés cobrado es un cargo de tarjeta; no es rendimiento de ahorro. No se deduce comisión por diferencias, no se estima deuda futura y no se interpreta ISR anual.
-- Hasta diez pagos y diez retiros del mismo estado pueden agruparse con selección expresa cuando ambas sumas coinciden exactamente. No se mezclan cortes ni tarjetas; otros casos siguen pendientes.
+- Hasta diez pagos y diez retiros del mismo estado pueden agruparse con selección expresa cuando ambas sumas coinciden exactamente. No se mezclan cortes ni tarjetas; más de diez patas sigue pendiente.
 - La titularidad y el vínculo del pago son declaraciones revisadas por el usuario, no verificaciones bancarias o blockchain.
 - El repositorio y las pruebas usan fixtures ficticios. No añadir estados personales, nombres, cifras ni capturas al repositorio o a GitHub.
 

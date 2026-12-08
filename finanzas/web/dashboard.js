@@ -1,5 +1,7 @@
 'use strict';
 
+let userSelectedInitialView=false;
+
 function dashboardDecimalParts(value) {
   const match=String(value).trim().match(/^([+-]?)(\d+)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/);
   if(!match)return null;
@@ -83,7 +85,7 @@ function renderFinancialDashboard(book,evolution,archive,target) {
 function renderPlataCreditSummary(data,target) {
   if(!data?.documents)return;
   const panel=el('section',undefined,'panel'),head=el('div',undefined,'panel-top');head.append(el('h2','Pasivo de tarjeta · separado de inversiones'));panel.append(head);
-  for(const account of data.accounts||[]){const card=el('article',undefined,'dashboard-currency'),metrics=el('dl',undefined,'dashboard-metrics');card.append(el('h3','Plata Crédito · '+account.through));for(const [title,amount] of [['Deuda al último corte',account.liability],['Compras registradas',account.purchases],['Pagos aplicados',account.payments],['Intereses',account.interest],['Comisiones',account.fees],['Impuestos / IVA',account.taxes],['Devoluciones',account.refunds],['Cashback / recompensas',account.rewards]]){const item=el('div');item.append(el('dt',title),el('dd',dashboardMoney(amount,'MXN')));metrics.append(item);}card.append(metrics);panel.append(card);}
+  for(const account of data.accounts||[]){const card=el('article',undefined,'dashboard-currency'),metrics=el('dl',undefined,'dashboard-metrics');card.append(el('h3','Plata Crédito · '+(account.card_account||'principal')+' · '+account.through));for(const [title,amount] of [['Deuda al último corte',account.liability],['Compras registradas',account.purchases],['Pagos aplicados',account.payments],['Intereses',account.interest],['Comisiones',account.fees],['Impuestos / IVA',account.taxes],['Devoluciones',account.refunds],['Cashback / recompensas',account.rewards]]){const item=el('div');item.append(el('dt',title),el('dd',dashboardMoney(amount,'MXN')));metrics.append(item);}card.append(metrics);panel.append(card);}
   panel.append(el('p',`Pagos vinculados manualmente: ${data.payments_linked||0} · pagos sin vínculo: ${data.payments_unlinked||0}. El enlace requiere dos evidencias y no modifica saldos.`,'footnote'));panel.append(el('p','Esta deuda se consulta por separado y no se suma a saldos de efectivo o inversión. Cierres documentales, no saldo actual.','footnote'));target.append(panel);
 }
 
@@ -99,12 +101,13 @@ async function openFinancialDashboard() {
 $('dashboard-nav').addEventListener('click',()=>run(openFinancialDashboard));
 $('dashboard-refresh').addEventListener('click',()=>run(openFinancialDashboard));
 document.addEventListener('click',event=>{
-  if(event.target.closest('#dashboard-nav'))return;
+  if(event.target.closest('#dashboard-nav')){userSelectedInitialView=true;return;}
   if(event.target.closest('#all,#book-nav,#crypto-nav,#rate-nav,#navigation button')){
+    userSelectedInitialView=true;
     $('dashboard').hidden=true;$('dashboard-nav').classList.remove('selected');
   }
 },true);
 window.addEventListener('load',async()=>{
   for(let attempt=0;attempt<200&&(!state?.token||busy);attempt++)await new Promise(resolve=>setTimeout(resolve,50));
-  if(state?.token){const book=await api('/api/book');if(book.documents)run(openFinancialDashboard);else showList();}
+  if(state?.token){const book=await api('/api/book');if(userSelectedInitialView)return;if(book.documents)run(openFinancialDashboard);else showList();}
 });
