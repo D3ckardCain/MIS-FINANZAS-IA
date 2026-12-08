@@ -10,13 +10,29 @@ from finanzas.book import FinancialBook
 from finanzas.intake import Inbox
 from finanzas.ledger import Evidence, Kind, Movement, Origin
 from finanzas.storage import movement_id
-from tests.test_plata_credit import multi_payment_content, multi_payment_review
+from tests.test_plata_credit import multi_payment_content, multi_payment_review, make_review
 from tests.test_openbank import synthetic_pdf
 
 
 if __name__ == '__main__':
     tmp=tempfile.TemporaryDirectory();path=Path(tmp.name)/'inbox.sqlite3';data=multi_payment_content();review=multi_payment_review(data)
     with Inbox(path) as inbox:doc=inbox.upload(data,'Plata crédito ficticio.pdf')
+    secondary_data=synthetic_pdf(["""Banco Plata
+Estado de cuenta mensual · Tarjeta de Crédito
+Identificador sintético · tarjeta secundaria
+Periodo 01 ene 2026 al 31 ene 2026
+Fecha de corte 31 ene 2026
+Fecha límite de pago 10 feb 2026
+Saldo anterior $100.00
+Compras y cargos $60.00
+Pagos y abonos $10.00
+Saldo actual $150.00
+Fecha Fecha MXN
+01/01/2026 02/01/2026 Compra ficticia $60.00
+03/01/2026 04/01/2026 Pago recibido ficticio $10.00
+"""])
+    secondary_review=make_review(secondary_data);secondary_review['card_account']='secundaria'
+    with Inbox(path) as inbox:secondary_doc=inbox.upload(secondary_data,'Plata crédito secundaria sintética.pdf')
     unmapped_data=synthetic_pdf(["""Banco Plata
 Estado de cuenta mensual · Tarjeta de Crédito
 Periodo 01 ene 2026 al 31 ene 2026
@@ -50,6 +66,8 @@ Fecha Fecha MXN
         print('PLATA_CREDIT_UNMAPPED_DOC='+json.dumps(unmapped_doc['id']),flush=True)
         print('PLATA_CREDIT_DOC='+json.dumps(doc['id']),flush=True)
         print('PLATA_CREDIT_REVIEW='+json.dumps(review,ensure_ascii=False),flush=True)
+        print('PLATA_CREDIT_SECOND_DOC='+json.dumps(secondary_doc['id']),flush=True)
+        print('PLATA_CREDIT_SECOND_REVIEW='+json.dumps(secondary_review,ensure_ascii=False),flush=True)
         print('PLATA_CASH_IDS='+json.dumps([movement.id for movement in movements]),flush=True)
         print('PLATA_CREDIT_URL=http://127.0.0.1:'+str(server.server_port),flush=True)
         try:server.serve_forever()

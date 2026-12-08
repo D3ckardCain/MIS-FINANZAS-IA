@@ -19,6 +19,8 @@ INCREASE = {"purchase", "cash_advance", "interest", "fee", "tax", "other_charge"
 DECREASE = {"payment", "refund", "reward", "other_credit"}
 MONEY = re.compile(r"[−-]?\s*\$?\s*(?:(?:\d{1,3}(?:,\d{3})+)|\d+)\.\d{2}")
 CURRENCY_AMOUNT = re.compile(r"[−-]?\s*\$\s*(?:(?:\d{1,3}(?:,\d{3})+)|\d+)\.\d{2}")
+CARD_ACCOUNT_KEY = re.compile(r"[a-z][a-z0-9._-]{0,63}")
+CARD_ACCOUNT_PREFIX = "plata:credit:"
 DATE_TOKEN = r"(?:\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{1,2}[- /]+(?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)[a-z]*[- /]+\d{2,4})"
 
 
@@ -159,6 +161,8 @@ class PlataCreditBook:
         """)
         # Backfill groups created before multiple card-payment support.
         self.db.execute("INSERT OR IGNORE INTO plata_credit_payment_group_payments(group_id,payment_id) SELECT group_id,payment_id FROM plata_credit_payment_groups")
+        # Older builds used one internal key for the only supported card.
+        self.db.execute("UPDATE plata_credit_periods SET account=? WHERE account='plata:credit:primary'", (CARD_ACCOUNT_PREFIX + "principal",))
 
     def close(self): self.store.close()
     def __enter__(self): return self
@@ -200,7 +204,11 @@ class PlataCreditBook:
             preview = PlataCreditReader().read_pages(pages,identifier)
             existing = self.db.execute("SELECT plan_json FROM plata_credit_batches WHERE document_id=?", (identifier,)).fetchone()
             if existing:
-                return json.loads(existing[0]) | {"status": "imported", "can_confirm": False, "duplicate": True}
+                stored=json.loads(existing[0])
+                period=self.db.execute("SELECT account FROM plata_credit_periods WHERE document_id=?",(identifier,)).fetchone()
+                account=period[0] if period else CARD_ACCOUNT_PREFIX+"principal"
+                return stored | {"card_account":account[len(CARD_ACCOUNT_PREFIX):] if account.startswith(CARD_ACCOUNT_PREFIX) else account,
+                    "status": "imported", "can_confirm": False, "duplicate": True}
             return self._plan(doc, preview, review, original)
 
     def _plan(self, doc, source, review, content):
@@ -219,6 +227,11 @@ class PlataCreditBook:
                 raise ValueError("Declara que revisaste todas las páginas y filas.")
             if review.get("ownership_confirmed") is not True:
                 raise ValueError("Confirma que esta tarjeta pertenece a una cuenta propia.")
+            card_account = str(review.get("card_account", "")).strip().lower()
+            if not CARD_ACCOUNT_KEY.fullmatch(card_account) or re.search(r"(?<!\d)\d{12,19}(?!\d)", card_account):
+                raise ValueError("Asigna un alias estable a esta tarjeta (por ejemplo, principal o plata-secundaria); no uses el número completo de tarjeta.")
+            plan["card_account"] = card_account
+            plan["review"] = dict(review, card_account=card_account)
             if review.get("unit") != "MXN":
                 raise ValueError("La unidad MXN debe revisarse explícitamente; no se convierte moneda.")
             currency_evidence = review.get("currency_evidence") or {}
@@ -312,13 +325,27 @@ class PlataCreditBook:
                     raise ValueError("La cita del total no contiene el importe declarado.")
             if any(not date.fromisoformat(source["period_start"]) <= date.fromisoformat(row["posting_date"]) <= date.fromisoformat(source["period_end"]) for row in prepared):
                 raise ValueError("Fecha de aplicación fuera del período: requiere revisión explícita.")
-            plan.update(opening_balance=str(opening), closing_balance=str(closing), movements=prepared, issues=[])
+            plan.update(card_account=card_account, opening_balance=str(opening), closing_balance=str(closing), movements=prepared, issues=[])
+            period_issue=self._card_period_issue(CARD_ACCOUNT_PREFIX+card_account,plan)
+            if period_issue:
+                raise ValueError(period_issue)
         except (InvalidOperation, KeyError, TypeError, ValueError) as error:
             plan["issues"] = [str(error) or "Revisión del estado Plata Crédito incompleta."]
         plan["can_confirm"] = not plan["issues"]
         plan["status"] = "ready" if plan["can_confirm"] else "blocked"
         plan["plan_hash"] = _hash(plan)
         return plan
+
+    def _card_period_issue(self, account, plan):
+        previous=self.db.execute("SELECT start,end,opening,closing FROM plata_credit_periods WHERE account=? ORDER BY start",(account,)).fetchall()
+        for start,end,opening,closing in previous:
+            if start<=plan["period_end"] and end>=plan["period_start"]:
+                return "Período de tarjeta superpuesto; revisa duplicados o documentos sustituidos."
+            if date.fromisoformat(end).toordinal()+1==date.fromisoformat(plan["period_start"]).toordinal() and Decimal(closing)!=Decimal(plan["opening_balance"]):
+                return "Saldo inicial no coincide con el cierre de la tarjeta anterior."
+            if date.fromisoformat(plan["period_end"]).toordinal()+1==date.fromisoformat(start).toordinal() and Decimal(plan["closing_balance"])!=Decimal(opening):
+                return "Saldo final no coincide con la apertura de la tarjeta siguiente."
+        return None
 
     def confirm(self, identifier, *, revision, plan_hash, review):
         with Inbox(self.inbox_path) as inbox:
@@ -340,18 +367,13 @@ class PlataCreditBook:
                     raise ValueError("El plan cambió; vuelve a prepararlo antes de confirmar.")
                 if self.db.execute("SELECT 1 FROM plata_credit_batches WHERE document_id=?", (identifier,)).fetchone():
                     return json.loads(self.db.execute("SELECT plan_json FROM plata_credit_batches WHERE document_id=?", (identifier,)).fetchone()[0]) | {"duplicate": True, "status": "imported"}
-                account = "plata:credit:primary"
+                account = CARD_ACCOUNT_PREFIX + plan["card_account"]
                 current_state = _hash(self.db.execute("SELECT account,start,end,opening,closing FROM plata_credit_periods ORDER BY account,start").fetchall())
                 if plan.get("state_hash") != current_state:
                     raise ValueError("El libro de tarjeta cambió; prepara otra vez el plan.")
-                previous = self.db.execute("SELECT start,end,opening,closing FROM plata_credit_periods WHERE account=? ORDER BY start", (account,)).fetchall()
-                for start, end, opening, closing in previous:
-                    if start <= plan["period_end"] and end >= plan["period_start"]:
-                        raise ValueError("Período de tarjeta superpuesto; revisa duplicados o documentos sustituidos.")
-                    if date.fromisoformat(end).toordinal()+1 == date.fromisoformat(plan["period_start"]).toordinal() and Decimal(closing) != Decimal(plan["opening_balance"]):
-                        raise ValueError("Saldo inicial no coincide con el cierre de la tarjeta anterior.")
-                    if date.fromisoformat(plan["period_end"]).toordinal()+1 == date.fromisoformat(start).toordinal() and Decimal(plan["closing_balance"]) != Decimal(opening):
-                        raise ValueError("Saldo final no coincide con la apertura de la tarjeta siguiente.")
+                period_issue=self._card_period_issue(account,plan)
+                if period_issue:
+                    raise ValueError(period_issue)
                 self.db.execute("BEGIN IMMEDIATE")
                 try:
                     self.db.execute("INSERT INTO plata_credit_periods VALUES(?,?,?,?,?,?)", (identifier, account, plan["period_start"], plan["period_end"], plan["opening_balance"], plan["closing_balance"]))
@@ -368,13 +390,14 @@ class PlataCreditBook:
 
     def summary(self):
         accounts = []
-        for account in [row[0] for row in self.db.execute("SELECT DISTINCT account FROM plata_credit_periods")]:
+        for account in [row[0] for row in self.db.execute("SELECT DISTINCT account FROM plata_credit_periods ORDER BY account")]:
             _, start, _, opening, _ = self.db.execute("SELECT account,start,end,opening,closing FROM plata_credit_periods WHERE account=? ORDER BY start LIMIT 1", (account,)).fetchone()
             _, _, end, _, closing = self.db.execute("SELECT account,start,end,opening,closing FROM plata_credit_periods WHERE account=? ORDER BY end DESC LIMIT 1", (account,)).fetchone()
             rows = self.db.execute("SELECT kind,amount FROM plata_credit_rows WHERE document_id IN (SELECT document_id FROM plata_credit_periods WHERE account=?)", (account,)).fetchall()
             sums = {kind: sum((Decimal(value) for row_kind, value in rows if row_kind == kind), Decimal(0)) for kind in KINDS}
             pending = sum(1 for kind, _ in rows if kind in ("other_charge", "other_credit", "unmapped"))
-            accounts.append(dict(account="Plata Crédito", unit="MXN", liability=str(Decimal(closing)), period_start=start, through=end,
+            card_account=account[len(CARD_ACCOUNT_PREFIX):] if account.startswith(CARD_ACCOUNT_PREFIX) else account
+            accounts.append(dict(account="Plata Crédito · " + card_account, card_account=card_account, unit="MXN", liability=str(Decimal(closing)), period_start=start, through=end,
                 purchases=str(sums["purchase"]), cash_advances=str(sums["cash_advance"]), interest=str(sums["interest"]),
                 fees=str(sums["fee"]), taxes=str(sums["tax"]), payments=str(sums["payment"]), refunds=str(sums["refund"]),
                 rewards=str(sums["reward"]), pending_categories=pending))
@@ -392,8 +415,9 @@ class PlataCreditBook:
         used_payments={r[0] for r in self.db.execute("SELECT payment_id FROM plata_credit_payment_links UNION SELECT payment_id FROM plata_credit_payment_group_payments")}
         used_cash={r[0] for r in self.db.execute("SELECT cash_movement_id FROM plata_credit_payment_links UNION SELECT cash_movement_id FROM plata_credit_payment_group_legs")}
         payments=[dict(id=r[0],document_id=r[1],operation_date=r[2],posting_date=r[3],amount=r[4],
+            card_account=r[8][len(CARD_ACCOUNT_PREFIX):] if r[8].startswith(CARD_ACCOUNT_PREFIX) else r[8],
             description=r[5],evidence=dict(document_id=r[1],locator=r[6],quote=r[7]))
-            for r in self.db.execute("SELECT row_id,document_id,operation_date,posting_date,amount,description,locator,quote FROM plata_credit_rows WHERE kind='payment' ORDER BY posting_date,row_id") if r[0] not in used_payments]
+            for r in self.db.execute("SELECT r.row_id,r.document_id,r.operation_date,r.posting_date,r.amount,r.description,r.locator,r.quote,p.account FROM plata_credit_rows r JOIN plata_credit_periods p ON p.document_id=r.document_id WHERE r.kind='payment' ORDER BY r.posting_date,r.row_id") if r[0] not in used_payments]
         with FinancialBook(self.inbox_path) as book:
             records={m["id"]:m for (payload,) in book.db.execute("SELECT plan_json FROM book_batches") for m in json.loads(payload).get("movements",[])}
             cash=[]
@@ -422,6 +446,11 @@ class PlataCreditBook:
             saved_plans=[json.loads(row[0]) for row in self.db.execute("SELECT plan_json FROM plata_credit_payment_links ORDER BY created_at,payment_id")]
             saved_plans.extend(json.loads(row[0]) for row in self.db.execute("SELECT plan_json FROM plata_credit_payment_groups ORDER BY created_at,group_id"))
             for saved in saved_plans:
+                for payment in saved.get("payments") or [saved.get("payment") or {}]:
+                    period=self.db.execute("SELECT account FROM plata_credit_periods WHERE document_id=?",(payment.get("document_id"),)).fetchone()
+                    if period:
+                        account=period[0]
+                        payment["card_account"]=account[len(CARD_ACCOUNT_PREFIX):] if account.startswith(CARD_ACCOUNT_PREFIX) else account
                 expected_cash=saved.get("cash_withdrawals") or [saved.get("cash_withdrawal") or {}]
                 current=[current_cash(expected) for expected in expected_cash]
                 valid=bool(expected_cash) and all(item is not None for item in current)
@@ -472,7 +501,7 @@ class PlataCreditBook:
                 issues=["Uno o más retiros cambiaron desde el vínculo guardado; requiere revisión y conserva su auditoría."])
         rows=[]
         for selected_id in selected_payment_ids:
-            row=self.db.execute("SELECT row_id,document_id,operation_date,posting_date,kind,amount,description,locator,quote FROM plata_credit_rows WHERE row_id=?",(selected_id,)).fetchone()
+            row=self.db.execute("SELECT r.row_id,r.document_id,r.operation_date,r.posting_date,r.kind,r.amount,r.description,r.locator,r.quote,p.account FROM plata_credit_rows r JOIN plata_credit_periods p ON p.document_id=r.document_id WHERE r.row_id=?",(selected_id,)).fetchone()
             if not row or row[4]!="payment":raise ValueError("Selecciona solo pagos de tarjeta importados.")
             rows.append(row)
         if len({row[1] for row in rows})!=1:
@@ -493,7 +522,9 @@ class PlataCreditBook:
                 effective_date=movement.effective_date.isoformat(),description=source.get("description",""),category=source.get("category"),
                 evidence=dict(document_id=movement.evidence.document_id,locator=movement.evidence.locator),version=version))
             cash_total+=movement.amount
-        payments=[dict(id=row[0],document_id=row[1],operation_date=row[2],posting_date=row[3],unit="MXN",amount=row[5],description=row[6],evidence=dict(document_id=row[1],locator=row[7],quote=row[8])) for row in rows]
+        payments=[dict(id=row[0],document_id=row[1],operation_date=row[2],posting_date=row[3],unit="MXN",amount=row[5],
+            card_account=row[9][len(CARD_ACCOUNT_PREFIX):] if row[9].startswith(CARD_ACCOUNT_PREFIX) else row[9],
+            description=row[6],evidence=dict(document_id=row[1],locator=row[7],quote=row[8])) for row in rows]
         payment_total=sum((Decimal(item["amount"]) for item in payments),Decimal(0))
         plan.update(payment=payments[0] if len(payments)==1 else None,payments=payments,payment_ids=selected_payment_ids,
             payment_total=str(payment_total),cash_withdrawal=cash[0] if len(cash)==1 else None,cash_withdrawals=cash,

@@ -124,9 +124,15 @@ Implementado localmente en la rama `codex/plata-credit-import-20261206` desde `m
 
 Validación local: 43 pruebas Plata/Crédito/intake y Chrome escritorio/móvil aprobados, incluida imagen sintética con Tesseract real. Suite completa: 929; 927 aprobadas. Dos fallos locales ajenos en Hey se reproducen con Tesseract 5.4.0: baja confianza y un `plan_hash` ausente derivado. Los resets HTTP vistos en ejecución anterior pasan aislados y en la suite final. Versiones/reproducción: [ENTORNO-TESSERACT-WINDOWS.md](ENTORNO-TESSERACT-WINDOWS.md). Issue #86 abierto. Actions y revisión remotas del SHA del PR pendientes.
 
-Límites: una tarjeta MXN; pagos fraccionados, varias tarjetas, moneda extranjera/conversión, MSI/diferimientos, cambios retroactivos y Escaneos reales y otros layouts de tarjeta quedan pendientes; Tesseract real pasó con una imagen sintética del formato. Las muestras locales se usaron solo para revisar compatibilidad de lectura; no se importaron ni publicaron.
+Límites base: MXN; moneda extranjera/conversión, MSI/diferimientos, cambios retroactivos y escaneos reales/otros layouts de tarjeta quedan pendientes; Tesseract real pasó con una imagen sintética del formato. Varias tarjetas se separan mediante alias local estable y revisión manual; no hay verificación automática de identidad. Las muestras locales solo se usaron para revisar formatos; no se importaron ni publicaron.
 # Estado vigente — 2026-12-07
 
 Plata Crédito básico está integrado en main (#87, commit c56a280341e70cd073b283ebde063a5a33834da4). Se implementó en rama separada la conciliación manual de un pago de tarjeta contra varios retiros MXN cuya suma exacta coincide, con auditoría, atomicidad e idempotencia. La validación focal 52/52 y Chrome escritorio/móvil pasó; suite completa 936/938. Quedan dos fallos OCR Hey bajo Tesseract Windows 5.4.0: baja confianza y error derivado de `plan_hash`; el reset HTTP de Fondeadora no se reprodujo. Actions/revisión remotas pendientes.
 
-Límites abiertos en #86: varias tarjetas, moneda extranjera/conversión, MSI/diferimientos, disputas/cancelaciones, más de diez retiros, varios pagos de tarjeta en un grupo y filas/layouts no reconocidos. Los casos incompletos permanecen pendientes.
+Límites abiertos en #86: alias de tarjeta mal asignados requieren revisión/corrección manual; moneda extranjera/conversión, MSI/diferimientos, disputas/cancelaciones, más de diez patas y filas/layouts no reconocidos siguen pendientes. Los casos incompletos permanecen pendientes.
+
+## Estado — 2026-12-08 — Varias tarjetas Plata Crédito
+
+En rama `codex/plata-credit-multiple-cards-20261208` desde `main` `9bc355dbab2819b74968359a0f87a2e0c01442be`. Cada estado ahora requiere alias local estable, ligado al plan/hash; cada alias lleva saldo, períodos y pagos separados. Los aliases antiguos se migran a `principal`. No se aceptan pagos de tarjetas/estados diferentes dentro de un grupo. Manual, UI y regresiones sintéticas añadidos.
+
+Validación local: Plata/Crédito/intake 61/61; Chrome real escritorio/móvil importó y separó dos tarjetas y mantuvo las conciliaciones de pagos dentro de una tarjeta; suite completa 947 con 944 aprobadas. Fallan dos casos ambientales Hey con Tesseract Windows 5.4.0 (OCR bajo umbral y error derivado de `plan_hash`). Un reset HTTP concurrente Fondeadora es intermitente; el caso pasó aislado 1/1. Actions/revisión y PR pendientes; issue #86 continúa abierto.
