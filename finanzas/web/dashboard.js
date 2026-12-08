@@ -1,5 +1,7 @@
 'use strict';
 
+let userSelectedInitialView=false;
+
 function dashboardDecimalParts(value) {
   const match=String(value).trim().match(/^([+-]?)(\d+)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/);
   if(!match)return null;
@@ -99,12 +101,13 @@ async function openFinancialDashboard() {
 $('dashboard-nav').addEventListener('click',()=>run(openFinancialDashboard));
 $('dashboard-refresh').addEventListener('click',()=>run(openFinancialDashboard));
 document.addEventListener('click',event=>{
-  if(event.target.closest('#dashboard-nav'))return;
+  if(event.target.closest('#dashboard-nav')){userSelectedInitialView=true;return;}
   if(event.target.closest('#all,#book-nav,#crypto-nav,#rate-nav,#navigation button')){
+    userSelectedInitialView=true;
     $('dashboard').hidden=true;$('dashboard-nav').classList.remove('selected');
   }
 },true);
 window.addEventListener('load',async()=>{
   for(let attempt=0;attempt<200&&(!state?.token||busy);attempt++)await new Promise(resolve=>setTimeout(resolve,50));
-  if(state?.token){const book=await api('/api/book');if(book.documents)run(openFinancialDashboard);else showList();}
+  if(state?.token){const book=await api('/api/book');if(userSelectedInitialView)return;if(book.documents)run(openFinancialDashboard);else showList();}
 });
